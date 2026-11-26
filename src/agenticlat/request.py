@@ -26,6 +26,7 @@ DEFAULTS = dict(
     ul_cl=0.95,
     ul_index=-2.0,
     galactic='free',                  # 'free' (norm 0.7-1.3) or 'none'
+    diffuse='free',                   # 'free': fit galactic + isotropic norms; 'fixed': freeze both at 1
     catalog_xml=None,                 # a 4FGL XML; sources inside catalog_radius_deg are frozen
     catalog_radius_deg=None,          # default roi_deg + 5
     gti_filter='(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)',
@@ -65,6 +66,8 @@ def load(path):
         an['catalog_radius_deg'] = float(an['roi_deg']) + 5.0
     if an['galactic'] not in ('free', 'none'):
         raise RequestError("analysis.galactic must be 'free' or 'none'")
+    if an['diffuse'] not in ('free', 'fixed'):
+        raise RequestError("analysis.diffuse must be 'free' or 'fixed'")
     wins = []
     for i, w in enumerate(an.get('windows') or [], 1):
         if isinstance(w, (list, tuple)):

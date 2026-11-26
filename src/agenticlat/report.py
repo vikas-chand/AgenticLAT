@@ -196,17 +196,34 @@ def run(req, out):
         fig.suptitle(f"{ev['name']}: AgenticLAT vs {ref_info.get('label', 'reference')}", fontsize=15, y=1.02)
         figC = style.save_fig(fig, str(rep / 'fig_agent_vs_reference'))
 
-    # ---- contract response
+    # ---- contract response (photons and evolution are folded in when they exist)
     products = [lc_path] + ([rep / 'comparison.ecsv'] if cmp_rows else []) + [Path(p) for p in figA + figC]
+    extra = {}
+    for fname in ('photons.ecsv', 'photons_summary.json', 'figB_photons.png', 'figB_photons.pdf',
+                  'evolution.json', 'figC_decay.png', 'figC_decay.pdf'):
+        if (rep / fname).exists():
+            products.append(rep / fname)
+    if (rep / 'photons_summary.json').exists():
+        ps = json.loads((rep / 'photons_summary.json').read_text())
+        extra.update(max_energy_photon=ps.get('max_energy'), first_photon_above_100MeV=ps.get('first_above_100MeV'),
+                     first_photon_above_1GeV=ps.get('first_above_1GeV'))
+    if (rep / 'evolution.json').exists():
+        evj = json.loads((rep / 'evolution.json').read_text())
+        extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'],
+                                preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
+                                BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
+                                delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL')))
     ok = [r for r in rows if r['status'] == 'ok']
     summary = dict(
         status='ok' if not failed and len(rows) == expected else 'incomplete', made_utc=utc_now(),
-        event=ev['name'], T0_MET=float(ev['t0_met']), steps_done=['check-data', 'prepare', 'fit', 'report'],
+        event=ev['name'], T0_MET=float(ev['t0_met']),
+        steps_done=['check-data', 'prepare', 'fit', 'report'] + [s for s, f in (('photons', 'photons_summary.json'),
+                    ('evolution', 'evolution.json')) if (rep / f).exists()],
         products=[dict(path=str(p), sha256=sha256(p)) for p in products],
         headline=dict(n_windows=len(rows), n_expected=expected, n_detected=len(det), failed=failed,
                       TS_max=max((r['TS'] for r in ok), default=None),
                       max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
-                      first_window_detected=det[0]['name'] if det else None),
+                      first_window_detected=det[0]['name'] if det else None, **extra),
         comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
                         median_TS_ratio=float(np.nanmedian([c['TS_ratio'] for c in cmp_rows])) if cmp_rows else None,
                         median_flux_ratio=float(np.nanmedian([c['flux_ratio'] for c in cmp_rows])) if cmp_rows else None,

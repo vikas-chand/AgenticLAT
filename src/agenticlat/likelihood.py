@@ -26,11 +26,12 @@ from pathlib import Path
 from .util import MEV_ERG, clean, sha256, utc_now, write_json
 
 
-def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic):
+def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic, diffuse='free'):
+    fr = '1' if diffuse == 'free' else '0'   # 'fixed': galactic and isotropic normalisations frozen at 1
     gal_block = '' if galactic == 'none' else f'''
   <source name="GalacticTemplate" type="DiffuseSource">
     <spectrum type="ConstantValue">
-      <parameter free="1" max="1.3" min="0.7" name="Value" scale="1" value="1"/>
+      <parameter free="{fr}" max="1.3" min="0.7" name="Value" scale="1" value="1"/>
     </spectrum>
     <spatialModel file="{gal}" type="MapCubeFunction">
       <parameter free="0" max="1000" min="0.001" name="Normalization" scale="1" value="1"/>
@@ -52,7 +53,7 @@ def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic):
   </source>{gal_block}
   <source name="IsotropicTemplate" type="DiffuseSource">
     <spectrum file="{iso}" type="FileFunction">
-      <parameter free="1" max="10" min="0.1" name="Normalization" scale="1" value="1"/>
+      <parameter free="{fr}" max="10" min="0.1" name="Normalization" scale="1" value="1"/>
     </spectrum>
     <spatialModel type="ConstantValue">
       <parameter free="0" max="10" min="0" name="Value" scale="1" value="1"/>
@@ -253,7 +254,7 @@ def _fit(req, row, work, summary):
     iso = gal.parent / irf.isotropicTemplate.split(',')[-1].strip()
     assert iso.is_file() and (an['galactic'] == 'none' or gal.is_file())
     model = work / 'model_in.xml'
-    _xml_model(model, RA, DEC, EMIN, EMAX, gal, iso, irf.name, an['galactic'])
+    _xml_model(model, RA, DEC, EMIN, EMAX, gal, iso, irf.name, an['galactic'], an['diffuse'])
     n_field = _append_catalog(model, summary['catalog']['path'])
     result = ld.doUnbinnedLikelihoodAnalysis(str(model), tsmin=TSMIN, emin=EMIN, emax=EMAX, clul=CL)
     result.update(n_events=len(evd), gti_segments_s=gti, good_time_s=sum(b - a for a, b in gti),
