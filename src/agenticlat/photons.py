@@ -74,7 +74,7 @@ def run(req, out, p_min=0.9):
     y0, y1 = ax.get_ylim()
     ax.set_ylim(y0, y1 * 4)                          # headroom so the legend never hides the top photons
     ax.legend(loc='upper right', fontsize=11)
-    ax.text(0.03, 0.96, name, transform=ax.transAxes, ha='left', va='top')
+    ax.set_title(name, loc='left', fontsize=16)
     figB = style.save_fig(fig, str(rep / 'figB_photons'))
     print(f"photons: {len(ph)} photons, {len(hi)} with P>{p_min}; max energy "
           f"{summ['max_energy']['energy_MeV']:.0f} MeV at t={summ['max_energy']['t']:.1f} s" if summ['max_energy'] else '')
