@@ -1,0 +1,32 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: name, datatype: string}
+# - {name: t0, datatype: int64}
+# - {name: t1, datatype: int64}
+# - {name: flux, datatype: float64}
+# - {name: flux_err, datatype: float64}
+# - {name: index, datatype: float64}
+# - {name: index_err, datatype: float64}
+# - {name: TS, datatype: int64}
+# meta: !!omap
+# - {label: 'Banerjee et al. 2026, arXiv:2607.26129, Table S1'}
+# - {flux_kind: 'energy flux 0.1-1 GeV [erg cm^-2 s^-1]'}
+# - {note: T0 = MET 793795080.958; gtburst unbinned likelihood; P8R3 TRANSIENT020; ROI 12 deg; zmax 100; isotropic + 4FGL fixed; 1-sigma
+#     flux errors; bin 0 index fixed at -2 in the paper}
+# schema: astropy-2.0
+name t0 t1 flux flux_err index index_err TS
+S1_00 14 18 2.88e-08 2.55e-08 -2.0 0.0 11
+S1_01 18 20 7.74e-08 4.32e-08 -4.55 1.81 20
+S1_02 20 23 2.96e-07 6.4e-08 -5.44 0.89 182
+S1_03 23 25 3.86e-06 3.6e-07 -2.72 0.17 1942
+S1_04 25 30 1.17e-06 1.2e-07 -3.76 0.24 1424
+S1_05 30 35 5.35e-07 8e-08 -3.33 0.33 548
+S1_06 35 45 3.56e-07 4.9e-08 -3.21 0.28 621
+S1_07 45 55 2.35e-07 4e-08 -2.49 0.28 387
+S1_08 55 65 9.16e-08 2.13e-08 -3.78 0.59 137
+S1_09 65 75 7.45e-08 1.72e-08 -5.61 0.95 155
+S1_10 75 85 7.66e-08 1.97e-08 -3.35 0.57 128
+S1_11 85 150 3.48e-08 5.3e-09 -3.23 0.32 280
+S1_12 150 300 1.52e-08 2.6e-09 -2.99 0.32 170
+S1_13 300 500 8.63e-09 1.72e-09 -2.58 0.34 94

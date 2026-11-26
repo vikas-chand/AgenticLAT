@@ -1,0 +1,132 @@
+"""prepare: event selection, good time intervals, frozen field-source catalogue, window table.
+
+Provenance: GRB 261029A results/lat/scripts/setup_analysis.py (2026-10-29), itself adapted from
+GRB 260924A extended_3d/setup_3d.py. Changes: parameters come from the request (ROI, energy band,
+class, zenith cut, catalogue radius, windows) instead of module constants; one event class per run;
+the observability plot is left out. Selection sequence unchanged: gtselect -> gtmktime with the
+quality filter and roicut=yes -> 4FGL point sources inside the catalogue radius, all parameters frozen.
+"""
+import copy
+import json
+import os
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from .util import angsep_deg, overlap, sha256, utc_now, write_json
+
+
+def runtime_env(out):
+    """Private PFILES / matplotlib / gtburst folders per run, so parallel runs never share state."""
+    rt = Path(out) / 'runtime'
+    for d in ('pfiles', 'mpl', 'tmp', 'gtburst'):
+        (rt / d).mkdir(parents=True, exist_ok=True)
+    os.environ.update(PFILES=f"{rt / 'pfiles'};{os.environ['FERMI_DIR']}/syspfiles",
+                      MPLCONFIGDIR=str(rt / 'mpl'), TMPDIR=str(rt / 'tmp'),
+                      GTBURST_DATA=str(rt / 'gtburst'))
+
+
+def frozen_catalog(xml_in, ra, dec, radius, xml_out):
+    root = ET.parse(xml_in).getroot()
+    lib = ET.Element('source_library', title='4FGL field sources, all parameters frozen')
+    rows, skipped = [], 0
+    for src in root.findall('source'):
+        spatial = src.find('spatialModel')
+        pars = {v.get('name'): float(v.get('value')) * float(v.get('scale', '1'))
+                for v in spatial.findall('parameter')}
+        if 'RA' not in pars or 'DEC' not in pars:
+            skipped += 1          # extended (template) sources carry no RA/DEC parameters
+            continue
+        sep = float(angsep_deg(pars['RA'], pars['DEC'], ra, dec))
+        if sep > radius:
+            continue
+        node = copy.deepcopy(src)
+        for p in node.findall('.//parameter'):
+            p.set('free', '0')
+            for k in ('priormean', 'priorsigma'):
+                p.attrib.pop(k, None)
+        lib.append(node)
+        rows.append(dict(name=src.get('name'), ra_deg=pars['RA'], dec_deg=pars['DEC'],
+                         separation_deg=sep, spectrum=src.find('spectrum').get('type')))
+    ET.ElementTree(lib).write(xml_out, encoding='unicode', xml_declaration=True)
+    return rows, skipped
+
+
+def run(req, out):
+    import numpy as np
+    from astropy.io import fits
+    from astropy.table import Table
+    from GtBurst.IRFS import IRFS
+
+    out = Path(out)
+    work = out / 'prepare'
+    summary_path = work / 'prepare_summary.json'
+    if summary_path.exists():
+        old = json.loads(summary_path.read_text())
+        if old.get('request_sha256') == req['_sha256']:
+            print(f'prepare: already done for this request ({summary_path}); reused')
+            return 0
+        print(f'prepare: {summary_path} exists for a different request; use a new --out folder')
+        return 2
+    work.mkdir(parents=True, exist_ok=True)
+    runtime_env(out)
+    ev, an = req['event'], req['analysis']
+    t0, ra, dec = float(ev['t0_met']), float(ev['ra_deg']), float(ev['dec_deg'])
+    irf = IRFS[an['irf_key']]
+    evclass = int(irf.evclass)
+    wins = an['windows']
+    tmin = t0 + min(w['t0'] for w in wins)
+    tmax = t0 + max(w['t1'] for w in wins)
+
+    commands = []
+    lst = work / 'events.txt'
+    lst.write_text('\n'.join(req['data']['ft1']) + '\n')
+    sel, mkt = work / 'selected.fits', work / 'selected_gti.fits'
+    infile = f'@{lst}' if len(req['data']['ft1']) > 1 else req['data']['ft1'][0]
+    cmd = ['gtselect', f'infile={infile}', f'outfile={sel}', f'ra={ra}', f'dec={dec}',
+           f"rad={an['roi_deg']}", f'tmin={tmin}', f'tmax={tmax}', f"emin={an['emin_mev']}",
+           f"emax={an['emax_mev']}", 'zmin=0', f"zmax={an['zmax_deg']}", f'evclass={evclass}',
+           f"evtype={an['evtype']}", 'convtype=-1', 'clobber=no']
+    subprocess.run(cmd, check=True)
+    commands.append(cmd)
+    cmd = ['gtmktime', f"scfile={req['data']['ft2']}", f'evfile={sel}', f'outfile={mkt}',
+           f"filter={an['gti_filter']}", f"roicut={'yes' if an['roicut'] else 'no'}",
+           'apply_filter=yes', 'overwrite=no', 'header_obstimes=yes', 'tstart=0', 'tstop=0', 'clobber=no']
+    subprocess.run(cmd, check=True)
+    commands.append(cmd)
+    with fits.open(mkt) as h:
+        evd = h['EVENTS'].data.copy()
+        gtis = [(float(a) - t0, float(b) - t0) for a, b in zip(h['GTI'].data['START'], h['GTI'].data['STOP'])]
+    tt = np.array(evd['TIME'], float) - t0
+
+    cat_rows, skipped, cat_xml = [], 0, None
+    if an.get('catalog_xml'):
+        cat_xml = work / 'catalog_roi.xml'
+        cat_rows, skipped = frozen_catalog(an['catalog_xml'], ra, dec, float(an['catalog_radius_deg']), cat_xml)
+        if cat_rows:
+            Table(rows=cat_rows).write(work / 'catalog_sources.ecsv', overwrite=True)
+
+    rows = []
+    for i, w in enumerate(wins, 1):
+        g = overlap(gtis, w['t0'], w['t1'])
+        rows.append(dict(bin=i, name=w['name'], tstart_s=w['t0'], tstop_s=w['t1'],
+                         n_events=int(np.sum((tt > w['t0']) & (tt <= w['t1']))),
+                         good_time_s=float(sum(b - a for a, b in g)),
+                         status='ready' if g else 'no_exposure'))
+    Table(rows=rows).write(work / 'windows.ecsv', overwrite=True)
+    summary = dict(step='prepare', utc=utc_now(), request=req['_path'], request_sha256=req['_sha256'],
+                   t0_met=t0, position_deg=[ra, dec], irf_key=an['irf_key'], irf=irf.name, evclass=evclass,
+                   selected=dict(path=str(mkt), sha256=sha256(mkt), n_events=len(evd)),
+                   ft2_path=req['data']['ft2'], gtis_relative_s=gtis,
+                   catalog=dict(path=str(cat_xml) if cat_xml else None,
+                                sha256=sha256(cat_xml) if cat_xml else None,
+                                n_point_sources=len(cat_rows), n_extended_skipped=skipped),
+                   windows=rows, commands=commands)
+    write_json(summary_path, summary)
+    ready = sum(r['status'] == 'ready' for r in rows)
+    print(f"prepare  {ev['name']}: {len(evd)} events after cuts; {len(gtis)} good-time intervals; "
+          f"{len(cat_rows)} frozen field sources; {ready} of {len(rows)} windows have exposure")
+    for r in rows:
+        print(f"  {r['name']:>14}  {r['tstart_s']:9.2f}-{r['tstop_s']:9.2f} s  N={r['n_events']:4d}  "
+              f"good={r['good_time_s']:8.2f} s  {r['status']}")
+    return 0

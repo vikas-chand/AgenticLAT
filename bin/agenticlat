@@ -1,0 +1,27 @@
+#!/bin/zsh
+# AgenticLAT launcher: activates the conda env that holds fermitools + threeML,
+# exports the fermitools/CALDB variables, and runs `python -m agenticlat`.
+# Provenance: GRB 261029A results/lat/scripts/run_heavy.zsh (2026-10-29), generalised:
+# the env name, conda location and repository path are no longer hard-coded.
+# Calling the env's python without this activation aborts on `import pyLikelihood`
+# (SIGABRT, exit 134; found in the Step 0 check, 2026-11-25).
+set -e
+REPO=${0:A:h:h}
+if [[ -z "$CONDA_SH" ]]; then
+  for c in "$HOME/anaconda3" "$HOME/miniconda3" "$HOME/miniforge3" "/opt/anaconda3"; do
+    [[ -f "$c/etc/profile.d/conda.sh" ]] && { CONDA_SH="$c/etc/profile.d/conda.sh"; break; }
+  done
+fi
+[[ -f "$CONDA_SH" ]] || { print -u2 "agenticlat: set CONDA_SH to your conda.sh"; exit 2; }
+source "$CONDA_SH"
+conda activate "${AGENTICLAT_ENV:-threeML}"
+export FERMI_DIR=$CONDA_PREFIX/share/fermitools
+export CALDB=$FERMI_DIR/data/caldb CALDBCONFIG=$FERMI_DIR/data/caldb/software/tools/caldb.config
+export CALDBALIAS=$FERMI_DIR/data/caldb/software/tools/alias_config.fits CALDBROOT=$FERMI_DIR/data/caldb
+export EXTFILESSYS=$FERMI_DIR/refdata/fermi
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export GTBURST_NCPUS=1 PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg
+export AGENTICLAT_HEAVY=1
+unset GTBURST_TEMPLATE_PATH
+export PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python -B -u -m agenticlat "$@"
