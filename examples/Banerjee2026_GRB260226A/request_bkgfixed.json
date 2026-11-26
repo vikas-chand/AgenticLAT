@@ -1,0 +1,100 @@
+{
+  "event": {
+    "name": "GRB 260226A (Banerjee et al. bins)",
+    "t0_met": 793795080.958,
+    "ra_deg": 41.93,
+    "dec_deg": 7.73
+  },
+  "data": {
+    "ft1": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft1_tr_bn260226443_v00.fit",
+    "ft2": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft2_tr_bn260226443_v00.fit"
+  },
+  "analysis": {
+    "irf_key": "p8_transient020",
+    "roi_deg": 12,
+    "zmax_deg": 100,
+    "emin_mev": 100,
+    "emax_mev": 1000,
+    "ts_detect": 9,
+    "catalog_xml": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/gll_psc_v32.xml",
+    "windows": [
+      {
+        "name": "S1_00",
+        "t0": 14.0,
+        "t1": 18.0
+      },
+      {
+        "name": "S1_01",
+        "t0": 18.0,
+        "t1": 20.0
+      },
+      {
+        "name": "S1_02",
+        "t0": 20.0,
+        "t1": 23.0
+      },
+      {
+        "name": "S1_03",
+        "t0": 23.0,
+        "t1": 25.0
+      },
+      {
+        "name": "S1_04",
+        "t0": 25.0,
+        "t1": 30.0
+      },
+      {
+        "name": "S1_05",
+        "t0": 30.0,
+        "t1": 35.0
+      },
+      {
+        "name": "S1_06",
+        "t0": 35.0,
+        "t1": 45.0
+      },
+      {
+        "name": "S1_07",
+        "t0": 45.0,
+        "t1": 55.0
+      },
+      {
+        "name": "S1_08",
+        "t0": 55.0,
+        "t1": 65.0
+      },
+      {
+        "name": "S1_09",
+        "t0": 65.0,
+        "t1": 75.0
+      },
+      {
+        "name": "S1_10",
+        "t0": 75.0,
+        "t1": 85.0
+      },
+      {
+        "name": "S1_11",
+        "t0": 85.0,
+        "t1": 150.0
+      },
+      {
+        "name": "S1_12",
+        "t0": 150.0,
+        "t1": 300.0
+      },
+      {
+        "name": "S1_13",
+        "t0": 300.0,
+        "t1": 500.0
+      }
+    ],
+    "diffuse": "fixed"
+  },
+  "reference": {
+    "table": "reference.ecsv",
+    "label": "Banerjee et al. 2026"
+  },
+  "gate": "human",
+  "note": "Variant of request.json with the galactic and isotropic normalisations fixed at 1 (background test, 26 Nov)."
+}

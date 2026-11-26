@@ -27,11 +27,14 @@ from .util import MEV_ERG, clean, sha256, utc_now, write_json
 
 
 def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic, diffuse='free'):
-    fr = '1' if diffuse == 'free' else '0'   # 'fixed': galactic and isotropic normalisations frozen at 1
+    # free: both normalisations fitted; fixed: both frozen at 1; galactic_fixed: Galactic frozen at 1, isotropic
+    # fitted (the LAT GRB catalogue convention, 2013ApJS..209...11A Sect. 3.2)
+    fg = '1' if diffuse == 'free' else '0'
+    fi = '0' if diffuse == 'fixed' else '1'
     gal_block = '' if galactic == 'none' else f'''
   <source name="GalacticTemplate" type="DiffuseSource">
     <spectrum type="ConstantValue">
-      <parameter free="{fr}" max="1.3" min="0.7" name="Value" scale="1" value="1"/>
+      <parameter free="{fg}" max="1.3" min="0.7" name="Value" scale="1" value="1"/>
     </spectrum>
     <spatialModel file="{gal}" type="MapCubeFunction">
       <parameter free="0" max="1000" min="0.001" name="Normalization" scale="1" value="1"/>
@@ -53,7 +56,7 @@ def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic, diffuse=
   </source>{gal_block}
   <source name="IsotropicTemplate" type="DiffuseSource">
     <spectrum file="{iso}" type="FileFunction">
-      <parameter free="{fr}" max="10" min="0.1" name="Normalization" scale="1" value="1"/>
+      <parameter free="{fi}" max="10" min="0.1" name="Normalization" scale="1" value="1"/>
     </spectrum>
     <spatialModel type="ConstantValue">
       <parameter free="0" max="10" min="0" name="Value" scale="1" value="1"/>

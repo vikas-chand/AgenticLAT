@@ -1,0 +1,75 @@
+{
+  "event": {
+    "name": "GRB 260226A",
+    "t0_met": 793795080.0,
+    "ra_deg": 41.93,
+    "dec_deg": 7.73
+  },
+  "data": {
+    "ft1": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft1_tr_bn260226443_v00.fit",
+    "ft2": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft2_tr_bn260226443_v00.fit"
+  },
+  "analysis": {
+    "irf_key": "p8_transient020e",
+    "roi_deg": 12,
+    "zmax_deg": 100,
+    "emin_mev": 100,
+    "emax_mev": 100000,
+    "ts_detect": 25,
+    "catalog_xml": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/gll_psc_v32.xml",
+    "windows": [
+      {
+        "name": "BB1",
+        "t0": 16.80212163925171,
+        "t1": 24.064805269241333
+      },
+      {
+        "name": "BB2",
+        "t0": 24.064805269241333,
+        "t1": 25.408405363559723
+      },
+      {
+        "name": "BB3",
+        "t0": 25.408405363559723,
+        "t1": 27.399243235588074
+      },
+      {
+        "name": "BB4",
+        "t0": 27.399243235588074,
+        "t1": 33.52753019332886
+      },
+      {
+        "name": "BB5",
+        "t0": 33.52753019332886,
+        "t1": 57.21300381422043
+      },
+      {
+        "name": "BB6",
+        "t0": 57.21300381422043,
+        "t1": 93.31890153884888
+      },
+      {
+        "name": "BB7",
+        "t0": 93.31890153884888,
+        "t1": 243.8758636713028
+      },
+      {
+        "name": "BB8",
+        "t0": 243.8758636713028,
+        "t1": 632.0613417625427
+      },
+      {
+        "name": "BB9",
+        "t0": 632.0613417625427,
+        "t1": 1112.5937966108322
+      }
+    ],
+    "diffuse": "galactic_fixed"
+  },
+  "reference": {
+    "table": "reference.ecsv",
+    "label": "by-hand (LATBright)"
+  },
+  "gate": "human",
+  "note": "Variant of request.json: Galactic normalisation fixed at 1, isotropic fitted (LAT GRB catalogue convention; background test, 26 Nov)."
+}
