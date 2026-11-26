@@ -93,6 +93,10 @@ def _fit(req, row, work, summary):
     os.environ.update(PFILES=f"{work / 'pfiles'};{os.environ['FERMI_DIR']}/syspfiles",
                       MPLCONFIGDIR=str(work / 'mplconfig'), GTBURST_DATA=str(work / 'gtburst_data'),
                       GTBURST_NCPUS='1', MPLBACKEND='Agg')
+    # prepare_summary.json may hold paths relative to the launch folder: pin them before chdir
+    summary = dict(summary, ft2_path=str(Path(summary['ft2_path']).resolve()),
+                   selected=dict(summary['selected'], path=str(Path(summary['selected']['path']).resolve())),
+                   catalog=dict(summary['catalog'], path=str(Path(summary['catalog']['path']).resolve())))
     os.chdir(work)
     irf = IRFS[an['irf_key']]
     assert irf.name == summary['irf'] and int(irf.evclass) == int(summary['evclass'])
@@ -276,7 +280,7 @@ def _fit(req, row, work, summary):
 
 def fit_window(req, out, name):
     """Fit one named window. Reuses a finished result with the same identity; never overwrites."""
-    out = Path(out)
+    out = Path(out).resolve()  # absolute: _fit chdirs into its work folder
     summary = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     rows = [r for r in summary['windows'] if r['name'] == name]
     if len(rows) != 1:
@@ -323,7 +327,7 @@ def fit_window(req, out, name):
 def fit_all(req, out, jobs=4, names=None):
     """Fit every window, `jobs` processes at a time (each window is its own process, its own folders)."""
     import sys
-    out = Path(out)
+    out = Path(out).resolve()  # absolute: _fit chdirs into its work folder
     summary = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     names = names or [r['name'] for r in summary['windows']]
     todo = [n for n in names if not (out / 'fits' / f'{n}.json').exists()]
