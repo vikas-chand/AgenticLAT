@@ -1,0 +1,226 @@
+"""Report for one event: light-curve table, Fig A (flux and index vs time), agent-vs-reference
+comparison (table + figure), and the contract response `<out>/summary.json`.
+
+Reads only `<out>/fits/*.json` (the per-window likelihood results) and the request's reference table.
+"""
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+from .util import sha256, utc_now, write_json
+
+
+def _num(x):
+    return float('nan') if x is None else float(x)
+
+
+def _windows(out):
+    rows = []
+    for f in (out / 'fits').glob('*.json'):
+        d = json.loads(f.read_text())
+        r = d['row']
+        rows.append(dict(
+            bin=int(r['bin']), name=d['window'], t0=float(r['tstart_s']), t1=float(r['tstop_s']),
+            status=d['status'], n_events=int(d.get('n_events', r['n_events'])),
+            good_time_s=_num(d.get('good_time_s', r.get('good_time_s'))),
+            TS=_num(d.get('TS')), upper_limit=bool(d.get('is_upper_limit', False)),
+            index=_num(d.get('index')), index_err=_num(d.get('index_err')),
+            photon_flux=_num(d.get('photon_flux')), photon_flux_err=_num(d.get('photon_flux_err')),
+            photon_flux_ul=_num(d.get('photon_flux_ul')),
+            energy_flux=_num(d.get('energy_flux')), energy_flux_err=_num(d.get('energy_flux_err')),
+            energy_flux_ul=_num(d.get('energy_flux_ul')),
+            Npred=_num(d.get('Npred')), n_P_gt_0p9=int(d.get('n_photons_P_gt_0p9') or 0),
+            max_photon_MeV=_num(d.get('highest_photon_energy_MeV')),
+            index_free=any(p['source'] == 'GRB' and p['name'] == 'Index' for p in d.get('parameters') or []),
+            index_at_bound=any(w.startswith('GRB.Index at bound') for w in d.get('warnings') or []),
+            warnings='; '.join(d.get('warnings') or [])))
+    return sorted(rows, key=lambda r: r['bin'])
+
+
+def _xpos(t0, t1):
+    """Plot position on a log time axis: geometric mid, or half the window if it starts at T0."""
+    x = math.sqrt(t0 * t1) if t0 > 0 else 0.5 * t1
+    lo = t0 if t0 > 0 else 0.5 * x
+    return x, x - lo, t1 - x
+
+
+def _flux_cols(kind):
+    return ('energy_flux', 'energy_flux_err', 'energy_flux_ul') if kind == 'energy' else \
+           ('photon_flux', 'photon_flux_err', 'photon_flux_ul')
+
+
+def _flux_label(kind, emin, emax):
+    band = f'{emin / 1e3:g}–{emax / 1e3:g} GeV'
+    return (rf'$F_E$ ({band}) [erg cm$^{{-2}}$ s$^{{-1}}$]' if kind == 'energy'
+            else rf'$F_{{\rm ph}}$ ({band}) [cm$^{{-2}}$ s$^{{-1}}$]')
+
+
+def run(req, out):
+    from astropy.table import Table
+
+    from . import style
+    out = Path(out).resolve()
+    rep = out / 'report'
+    rep.mkdir(exist_ok=True)
+    an, ev = req['analysis'], req['event']
+    emin, emax = float(an['emin_mev']), float(an['emax_mev'])
+    rows = _windows(out)
+    if not rows:
+        print('report: no fitted windows')
+        return 1
+    expected = len(an['windows'])
+    failed = [r['name'] for r in rows if r['status'] not in ('ok',)]
+
+    lc = Table(rows=rows)
+    lc.meta.update(event=ev['name'], T0_MET=float(ev['t0_met']), energy_band_MeV=[emin, emax],
+                   irf_key=an['irf_key'], ts_detect=float(an['ts_detect']), made_utc=utc_now(),
+                   request_sha256=req['_sha256'],
+                   index_convention='dN/dE proportional to E**index (negative index)',
+                   time_convention='t0, t1 in s from T0_MET')
+    lc_path = rep / 'lightcurve.ecsv'
+    lc.write(lc_path, overwrite=True)
+
+    # ---- reference comparison
+    ref_info = req.get('reference') or {}
+    ref, cmp_rows, kind = None, [], 'photon'
+    if ref_info.get('table'):
+        ref = Table.read(Path(req['_path']).resolve().parent / ref_info['table'])
+        kind = 'energy' if str(ref.meta.get('flux_kind', '')).startswith('energy') else 'photon'
+        fcol, ecol, _ = _flux_cols(kind)
+        by_name = {r['name']: r for r in rows}
+        for rr in ref:
+            a = by_name.get(str(rr['name']))
+            if a is None:
+                continue
+            rf, rfe = float(rr['flux']), float(rr['flux_err'])
+            af, afe = a[fcol], a[ecol]
+            sig_f = math.hypot(afe, rfe) if np.isfinite(afe) else float('nan')
+            rie = float(rr['index_err']) if np.isfinite(float(rr['index_err'])) else float('nan')
+            sig_i = math.hypot(a['index_err'], rie) if np.isfinite(a['index_err']) and rie > 0 else float('nan')
+            cmp_rows.append(dict(
+                name=a['name'], t0=a['t0'], t1=a['t1'], n_events=a['n_events'],
+                TS_agent=a['TS'], TS_ref=float(rr['TS']), TS_ratio=a['TS'] / float(rr['TS']) if float(rr['TS']) else float('nan'),
+                flux_agent=af, flux_agent_err=afe, flux_ref=rf, flux_ref_err=rfe,
+                flux_ratio=af / rf if rf else float('nan'), flux_diff_sigma=(af - rf) / sig_f if sig_f else float('nan'),
+                index_agent=a['index'], index_agent_err=a['index_err'],
+                index_ref=float(rr['index']), index_ref_err=rie,
+                index_free=a['index_free'], index_at_bound=a['index_at_bound'],
+                index_diff_sigma=(a['index'] - float(rr['index'])) / sig_i
+                if a['index_free'] and sig_i and np.isfinite(sig_i) else float('nan')))
+        if cmp_rows:
+            ct = Table(rows=cmp_rows)
+            ct.meta.update(reference=ref_info.get('label'), flux_kind=ref.meta.get('flux_kind'),
+                           note='sigma = agent and reference 1-sigma errors added in quadrature; the two '
+                                'analyses share most photons, so this overstates the independent error')
+            ct.write(rep / 'comparison.ecsv', overwrite=True)
+
+    # ---- figures
+    style.apply_pub_style()
+    import matplotlib.pyplot as plt
+    fcol, ecol, ucol = _flux_cols(kind)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 7.5), sharex=True, gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0.05))
+    det = [r for r in rows if r['status'] == 'ok' and not r['upper_limit']]
+    uls = [r for r in rows if r['status'] == 'ok' and r['upper_limit'] and np.isfinite(r[ucol])]
+    for group, is_ul in ((det, False), (uls, True)):
+        if not group:
+            continue
+        xs = np.array([_xpos(r['t0'], r['t1']) for r in group])
+        xerr = [xs[:, 1], xs[:, 2]]
+        if is_ul:
+            y = np.array([r[ucol] for r in group])
+            ax1.errorbar(xs[:, 0], y, xerr=xerr, yerr=0.35 * y, uplims=True, fmt='none',
+                         ecolor=style.COLORS['ul'], elinewidth=1.0, label=f'agent 95% UL (TS < {an["ts_detect"]:g})')
+        else:
+            ax1.errorbar(xs[:, 0], [r[fcol] for r in group], xerr=xerr, yerr=[r[ecol] for r in group], fmt='o',
+                         ms=5, color=style.COLORS['agent'], elinewidth=1.0, capsize=0, label='AgenticLAT', zorder=5)
+            for sel, kw, lab in (
+                    (lambda r: r['index_free'] and not r['index_at_bound'], dict(fmt='o'), None),
+                    (lambda r: r['index_free'] and r['index_at_bound'], dict(fmt='o', mfc='white'), 'index at fit limit'),
+                    (lambda r: not r['index_free'], dict(fmt='o', mfc='white', color=style.COLORS['ul']),
+                     'index fixed (too few photons)')):
+                ii = [k for k, r in enumerate(group) if sel(r)]
+                if not ii:
+                    continue
+                col = kw.pop('color', style.COLORS['agent'])
+                ax2.errorbar(xs[ii, 0], [group[k]['index'] for k in ii], xerr=[xs[ii, 1], xs[ii, 2]],
+                             yerr=[group[k]['index_err'] if group[k]['index_free'] else 0 for k in ii],
+                             ms=5, color=col, elinewidth=1.0, capsize=0, zorder=5, label=lab, **kw)
+    if cmp_rows:
+        xs = np.array([_xpos(c['t0'], c['t1']) for c in cmp_rows])
+        lab = ref_info.get('label', 'reference')
+        ax1.errorbar(xs[:, 0] * 1.04, [c['flux_ref'] for c in cmp_rows], yerr=[c['flux_ref_err'] for c in cmp_rows],
+                     fmt='s', ms=5, mfc='none', color=style.COLORS['reference'], elinewidth=0.9, label=lab, zorder=4)
+        ax2.errorbar(xs[:, 0] * 1.04, [c['index_ref'] for c in cmp_rows],
+                     yerr=[c['index_ref_err'] if np.isfinite(c['index_ref_err']) else 0 for c in cmp_rows],
+                     fmt='s', ms=5, mfc='none', color=style.COLORS['reference'], elinewidth=0.9, zorder=4)
+    ax1.set_xscale('log')
+    ax1.set_yscale('log')
+    ax1.set_ylabel(_flux_label(kind, emin, emax), fontsize=15)
+    ax2.set_ylabel(r'Photon index')
+    if any(h.get_label() and not h.get_label().startswith('_') for h in ax2.get_legend_handles_labels()[0]):
+        ax2.legend(loc='lower right', fontsize=11)
+    ax2.set_xlabel(rf'$t - T_0$ [s]   ($T_0$ = MET {float(ev["t0_met"]):.3f})')
+    ax1.legend(loc='lower left')
+    ax1.text(0.97, 0.93, ev['name'], transform=ax1.transAxes, ha='right', va='top')
+    figA = style.save_fig(fig, str(rep / 'figA_lightcurve'))
+
+    figC = []
+    if cmp_rows:
+        fig, axs = plt.subplots(1, 3, figsize=(15, 4.6), gridspec_kw=dict(wspace=0.32))
+        ts_a = np.array([c['TS_agent'] for c in cmp_rows])
+        ts_r = np.array([c['TS_ref'] for c in cmp_rows])
+        axs[0].loglog(ts_r, ts_a, 'o', color=style.COLORS['agent'], ms=6)
+        lim = [max(1, 0.5 * np.nanmin(np.r_[ts_a, ts_r])), 2 * np.nanmax(np.r_[ts_a, ts_r])]
+        axs[0].plot(lim, lim, '--', color='0.5', lw=0.9)
+        axs[0].set_xlim(lim)
+        axs[0].set_ylim(lim)
+        axs[0].set_xlabel('TS (reference)')
+        axs[0].set_ylabel('TS (AgenticLAT)')
+        xs = np.array([_xpos(c['t0'], c['t1'])[0] for c in cmp_rows])
+        for ax, key, ylab, ref_line in ((axs[1], 'flux_ratio', 'Flux ratio (agent / reference)', 1.0),
+                                        (axs[2], 'index_diff_sigma', r'$\Delta$ index / $\sigma$', 0.0)):
+            y = np.array([c[key] for c in cmp_rows])
+            if key == 'flux_ratio':
+                rel = np.array([math.hypot(c['flux_agent_err'] / c['flux_agent'], c['flux_ref_err'] / c['flux_ref'])
+                                if c['flux_agent'] > 0 and c['flux_ref'] > 0 else np.nan for c in cmp_rows])
+                ax.errorbar(xs, y, yerr=y * rel, fmt='o', ms=5, color=style.COLORS['agent'], elinewidth=1.0)
+            else:
+                ax.axhspan(-1, 1, color='0.9', zorder=0)
+                ax.plot(xs, y, 'o', ms=5, color=style.COLORS['agent'])
+            ax.axhline(ref_line, ls='--', color='0.5', lw=0.9)
+            ax.set_xscale('log')
+            ax.set_xlabel(r'$t - T_0$ [s]')
+            ax.set_ylabel(ylab)
+        fig.suptitle(f"{ev['name']}: AgenticLAT vs {ref_info.get('label', 'reference')}", fontsize=15, y=1.02)
+        figC = style.save_fig(fig, str(rep / 'fig_agent_vs_reference'))
+
+    # ---- contract response
+    products = [lc_path] + ([rep / 'comparison.ecsv'] if cmp_rows else []) + [Path(p) for p in figA + figC]
+    ok = [r for r in rows if r['status'] == 'ok']
+    summary = dict(
+        status='ok' if not failed and len(rows) == expected else 'incomplete', made_utc=utc_now(),
+        event=ev['name'], T0_MET=float(ev['t0_met']), steps_done=['check-data', 'prepare', 'fit', 'report'],
+        products=[dict(path=str(p), sha256=sha256(p)) for p in products],
+        headline=dict(n_windows=len(rows), n_expected=expected, n_detected=len(det), failed=failed,
+                      TS_max=max((r['TS'] for r in ok), default=None),
+                      max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
+                      first_window_detected=det[0]['name'] if det else None),
+        comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
+                        median_TS_ratio=float(np.nanmedian([c['TS_ratio'] for c in cmp_rows])) if cmp_rows else None,
+                        median_flux_ratio=float(np.nanmedian([c['flux_ratio'] for c in cmp_rows])) if cmp_rows else None,
+                        max_abs_index_diff_sigma=float(np.nanmax(np.abs([c['index_diff_sigma'] for c in cmp_rows])))
+                        if cmp_rows and np.isfinite([c['index_diff_sigma'] for c in cmp_rows]).any() else None),
+        warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']])
+    write_json(out / 'summary.json', summary)
+
+    print(f"report: {len(rows)}/{expected} windows, {len(det)} detected, failed={failed or 'none'}")
+    if cmp_rows:
+        print(f"{'window':>8} {'t0':>8} {'t1':>8} {'N':>4} {'TS agent':>9} {'TS ref':>7} {'flux ratio':>10} "
+              f"{'dF/sig':>7} {'idx agent':>9} {'idx ref':>8} {'dI/sig':>7}")
+        for c in cmp_rows:
+            print(f"{c['name']:>8} {c['t0']:8.2f} {c['t1']:8.2f} {c['n_events']:4d} {c['TS_agent']:9.1f} {c['TS_ref']:7.1f} "
+                  f"{c['flux_ratio']:10.3f} {c['flux_diff_sigma']:7.2f} {c['index_agent']:9.2f} {c['index_ref']:8.2f} "
+                  f"{c['index_diff_sigma']:7.2f}")
+    return 0 if summary['status'] == 'ok' else 1

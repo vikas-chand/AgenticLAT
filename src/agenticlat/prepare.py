@@ -68,6 +68,12 @@ def run(req, out):
             return 0
         print(f'prepare: {summary_path} exists for a different request; use a new --out folder')
         return 2
+    # Gate: prepare only after check-data passed for this exact request.
+    cd_path = out / 'check_data.json'
+    cd = json.loads(cd_path.read_text()) if cd_path.exists() else {}
+    if cd.get('status') == 'refused' or cd.get('request_sha256', req['_sha256']) != req['_sha256'] or not cd:
+        print(f'prepare: refused; run check-data for this request first and resolve any REFUSE ({cd_path})')
+        return 2
     work.mkdir(parents=True, exist_ok=True)
     runtime_env(out)
     ev, an = req['event'], req['analysis']

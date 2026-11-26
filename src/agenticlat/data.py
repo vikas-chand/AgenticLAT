@@ -99,10 +99,12 @@ def check(req):
                 cra, cdec, crad = map(float, m.groups())
                 sep = float(angsep_deg(cra, cdec, ev['ra_deg'], ev['dec_deg']))
                 short = float(an['roi_deg']) + sep - crad
-                if short > 0.05:
-                    add('refuse', 'roi', f'file ROI {crad} deg centred {sep:.3f} deg away cannot hold a {an["roi_deg"]} deg ROI')
-                elif short > 1e-6:
-                    add('warn', 'roi', f'file ROI {crad} deg centred {sep:.4f} deg away: a {short:.4f} deg sliver of the ROI edge is outside the file')
+                if short > 1e-6:
+                    # Even a sliver is fatal: two partly overlapping acceptance cones make gtexpmap
+                    # abort with "RoiCuts::sortCuts" (GRB 260924A, 26 Nov: 0.0003 deg offset, 12 deg cones).
+                    add('refuse', 'roi', f'file ROI {crad} deg centred {sep:.4f} deg away: a {short:.4f} deg sliver of the '
+                        f'{an["roi_deg"]} deg ROI lies outside the file, and gtexpmap cannot handle partly overlapping '
+                        f'cones; use the file ROI centre as the position, or a ROI of at most {crad - sep:.4f} deg')
                 else:
                     add('ok', 'roi', f'file ROI {crad} deg, centre {sep:.3f} deg from the request position')
         if ene:
