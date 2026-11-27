@@ -1,0 +1,111 @@
+"""bin: automatic time bins from the photons' source probabilities.
+
+1. The time-integrated window INT (the whole span) is fitted first; gtsrcprob gives P(GRB) per photon.
+2. Bins are built from the photons with P > p_min:
+   - log_merge (default, 2nd LAT GRB catalogue, 2019ApJ...878...52A): a log-spaced grid (per_decade bins per
+     decade) between the first and last such photon, merged forward until every bin holds >= N of them;
+     a short remainder at the end joins the previous bin.
+   - photons: a new bin every N such photons, edges midway between consecutive photons.
+   N = min_photons (3, 5, 10, ...) or 'auto': 3 below 100 such photons, 5 below 300, else 10.
+3. Each bin gets the same row as a prepared window (events, good time, status) and is fitted by `fit`.
+"""
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+from .util import overlap, sha256, utc_now, write_json
+
+
+def choose_n(n_hp, min_photons):
+    if min_photons != 'auto':
+        return int(min_photons)
+    return 3 if n_hp < 100 else (5 if n_hp < 300 else 10)
+
+
+def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
+    t = np.sort(np.asarray(t_hp, float))
+    if len(t) < n_min:
+        return []
+    eps = 1e-3
+    lo_span, hi_span = (span if span else (-np.inf, np.inf))
+    first, last = max(t[0] - eps, lo_span), min(t[-1] + eps, hi_span)
+    if scheme == 'photons':
+        cuts = [first]
+        for k in range(n_min, len(t) - n_min + 1, n_min):
+            cuts.append(0.5 * (t[k - 1] + t[k]))
+        cuts.append(last)
+        return list(zip(cuts[:-1], cuts[1:]))
+    # log_merge
+    if first <= 0:
+        raise ValueError('log_merge needs the first photon after T0; use scheme "photons" or a later span start')
+    n_grid = max(1, int(math.ceil(per_decade * math.log10(last / first))))
+    edges = np.geomspace(first, last, n_grid + 1)
+    counts, _ = np.histogram(t, edges)
+    bins, start, acc = [], edges[0], 0
+    for i, c in enumerate(counts):
+        acc += c
+        if acc >= n_min:
+            bins.append([start, edges[i + 1]])
+            start, acc = edges[i + 1], 0
+    if acc > 0:                       # remainder with fewer than n_min photons joins the previous bin
+        if bins:
+            bins[-1][1] = edges[-1]
+        else:
+            bins.append([start, edges[-1]])
+    return [tuple(b) for b in bins]
+
+
+def run(req, out):
+    from astropy.io import fits
+    out = Path(out).resolve()
+    an, T0 = req['analysis'], float(req['event']['t0_met'])
+    if not an.get('auto_binning'):
+        print('bin: request has explicit windows; nothing to do')
+        return 0
+    b = an['binning']
+    target = out / 'prepare' / 'binning.json'
+    if target.exists():
+        old = json.loads(target.read_text())
+        if old.get('request_sha256') == req['_sha256']:
+            print(f'bin: already done ({target}); reused')
+            return 0
+        print(f'bin: {target} exists for a different request; use a new --out folder')
+        return 2
+    intj = out / 'fits' / 'INT.json'
+    if not intj.exists():
+        print('bin: the time-integrated window INT has not been fitted; run `fit --window INT` first')
+        return 1
+    d = json.loads(intj.read_text())
+    if d.get('status') != 'ok' or not d.get('probability_file'):
+        print(f"bin: INT fit status {d.get('status')}; no probabilities, cannot bin")
+        return 1
+    with fits.open(d['probability_file']) as h:
+        ev = h['EVENTS'].data
+        t_all = ev['TIME'] - T0
+        p = ev['GRB']
+    t_hp = np.sort(t_all[p > float(b['p_min'])])
+    n_min = choose_n(len(t_hp), b['min_photons'])
+    bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=tuple(map(float, b['span'])))
+    summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
+    gtis = summ['gtis_relative_s']
+    with fits.open(summ['selected']['path'] if Path(summ['selected']['path']).is_absolute()
+                   else Path.cwd() / summ['selected']['path']) as h:
+        tt = np.array(h['EVENTS'].data['TIME'], float) - T0
+    rows = []
+    for i, (a, c) in enumerate(bins, 1):
+        g = overlap(gtis, a, c)
+        rows.append(dict(bin=i + 1, name=f'A{i:02d}', tstart_s=float(a), tstop_s=float(c),
+                         n_events=int(np.sum((tt > a) & (tt <= c))),
+                         n_P_gt_pmin_INT=int(np.sum((t_hp > a) & (t_hp <= c))),
+                         good_time_s=float(sum(y - x for x, y in g)), status='ready' if g else 'no_exposure'))
+    write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], params=b, n_min_used=n_min,
+                            n_photons_P_gt_pmin=int(len(t_hp)), source_probabilities=dict(path=d['probability_file'],
+                            sha256=sha256(d['probability_file'])), windows=rows))
+    print(f"bin: {len(t_hp)} photons with P>{b['p_min']} in INT -> {len(rows)} bins "
+          f"(scheme {b['scheme']}, >= {n_min} per bin)")
+    for r in rows:
+        print(f"  {r['name']:>5} {r['tstart_s']:10.3f}-{r['tstop_s']:10.3f} s  N={r['n_events']:4d}  "
+              f"N(P>{b['p_min']})={r['n_P_gt_pmin_INT']:4d}  good={r['good_time_s']:8.2f} s  {r['status']}")
+    return 0

@@ -1,0 +1,33 @@
+{
+  "event": {
+    "name": "GRB 260226A",
+    "t0_met": 793795080.0,
+    "ra_deg": 41.93,
+    "dec_deg": 7.73
+  },
+  "data": {
+    "ft1": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft1_tr_bn260226443_v00.fit",
+    "ft2": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft2_tr_bn260226443_v00.fit"
+  },
+  "analysis": {
+    "irf_key": "p8_transient020e",
+    "roi_deg": 12,
+    "zmax_deg": 100,
+    "emin_mev": 100,
+    "emax_mev": 100000,
+    "catalog_xml": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/gll_psc_v32.xml",
+    "windows": "auto",
+    "binning": {
+      "span": [
+        0,
+        2500
+      ]
+    }
+  },
+  "gate": "human",
+  "evolution": {
+    "t0_met": 793795080.95811,
+    "t0_source": "GBM trigger time, TRIGTIME in glg_tte_n7_bn260226443_v00.fit"
+  },
+  "note": "Automatic binning with the default (2nd LAT GRB catalogue) conventions: no windows given."
+}

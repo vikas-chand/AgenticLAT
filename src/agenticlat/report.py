@@ -19,6 +19,8 @@ def _num(x):
 def _windows(out):
     rows = []
     for f in (out / 'fits').glob('*.json'):
+        if f.stem.endswith('_spectra'):
+            continue
         d = json.loads(f.read_text())
         r = d['row']
         rows.append(dict(
@@ -36,7 +38,9 @@ def _windows(out):
             index_free=any(p['source'] == 'GRB' and p['name'] == 'Index' for p in d.get('parameters') or []),
             index_at_bound=any(w.startswith('GRB.Index at bound') for w in d.get('warnings') or []),
             warnings='; '.join(d.get('warnings') or [])))
-    return sorted(rows, key=lambda r: r['bin'])
+    rows = sorted(rows, key=lambda r: r['bin'])
+    # the time-integrated window of automatic binning is not a light-curve point
+    return [r for r in rows if r['name'] != 'INT'] or rows
 
 
 def _xpos(t0, t1):
@@ -70,7 +74,22 @@ def run(req, out):
     if not rows:
         print('report: no fitted windows')
         return 1
-    expected = len(an['windows'])
+    from .likelihood import all_windows
+    summ_prep = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
+    expected = len([w for w in all_windows(out, summ_prep) if w['name'] != 'INT']) or 1
+    intj = out / 'fits' / 'INT.json'
+    time_integrated = None
+    if intj.exists() and an.get('auto_binning'):
+        di = json.loads(intj.read_text())
+        time_integrated = {k: di.get(k) for k in ('status', 'TS', 'index', 'index_err', 'photon_flux', 'photon_flux_err',
+                                                 'energy_flux', 'energy_flux_err', 'n_events', 'Npred')}
+        time_integrated['span_s'] = [di['row']['tstart_s'], di['row']['tstop_s']]
+    binning_info = None
+    bj = out / 'prepare' / 'binning.json'
+    if bj.exists():
+        bjd = json.loads(bj.read_text())
+        binning_info = dict(scheme=bjd['params']['scheme'], n_min=bjd['n_min_used'], n_bins=len(bjd['windows']),
+                            n_photons_P_gt_pmin=bjd['n_photons_P_gt_pmin'])
     failed = [r['name'] for r in rows if r['status'] not in ('ok',)]
 
     lc = Table(rows=rows)
@@ -207,6 +226,36 @@ def run(req, out):
         ps = json.loads((rep / 'photons_summary.json').read_text())
         extra.update(max_energy_photon=ps.get('max_energy'), first_photon_above_100MeV=ps.get('first_above_100MeV'),
                      first_photon_above_1GeV=ps.get('first_above_1GeV'))
+    # spectral models per window (from the `spectra` step)
+    spec_rows = []
+    for f in sorted((out / 'fits').glob('*_spectra.json')):
+        sj = json.loads(f.read_text())
+        if sj['window'] == 'INT' and len(rows) > 1:
+            continue
+        m = sj['models']
+        c = (m.get('PLEC') or {}).get('parameters', {}).get('Cutoff') or {}
+        spec_rows.append(dict(window=sj['window'], preferred=sj['preferred'],
+                              TS_curv_PLEC=(m.get('PLEC') or {}).get('TS_curv', float('nan')),
+                              TS_curv_BPL=(m.get('BPL') or {}).get('TS_curv', float('nan')),
+                              cutoff_MeV=c.get('value', float('nan')), cutoff_err_MeV=c.get('error', float('nan')),
+                              cutoff_at_bound=bool(c.get('at_bound', False))))
+    if spec_rows:
+        Table(rows=spec_rows).write(rep / 'spectral_models.ecsv', overwrite=True)
+        products.append(rep / 'spectral_models.ecsv')
+        extra['spectral_models'] = dict(n_windows=len(spec_rows),
+                                        preferred_counts={k: sum(s['preferred'] == k for s in spec_rows)
+                                                          for k in ('PL', 'PLEC', 'BPL')},
+                                        windows_preferring_curvature=[s['window'] for s in spec_rows if s['preferred'] != 'PL'])
+    for fname, key in (('timing.json', 'timing'), ('localization.json', 'localization')):
+        if (rep / fname).exists():
+            products.append(rep / fname)
+            j = json.loads((rep / fname).read_text())
+            if key == 'timing':
+                extra['timing'] = dict(onset_s=j['onset']['first_photon_s'], T0_source=j['T0_source'],
+                                       **{k: j['aeff_corrected'][k] for k in ('T05', 'T95', 'T90', 'T95_is_lower_limit')})
+            else:
+                extra['localization'] = {k: j[k] for k in ('window', 'best_ra_deg', 'best_dec_deg', 'stat_radii_deg',
+                                                           'offset_from_request_deg', 'peak_TS')}
     if (rep / 'evolution.json').exists():
         evj = json.loads((rep / 'evolution.json').read_text())
         extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'],
@@ -218,12 +267,14 @@ def run(req, out):
         status='ok' if not failed and len(rows) == expected else 'incomplete', made_utc=utc_now(),
         event=ev['name'], T0_MET=float(ev['t0_met']),
         steps_done=['check-data', 'prepare', 'fit', 'report'] + [s for s, f in (('photons', 'photons_summary.json'),
-                    ('evolution', 'evolution.json')) if (rep / f).exists()],
+                    ('evolution', 'evolution.json'), ('spectra', 'spectral_models.ecsv'), ('timing', 'timing.json'),
+                    ('localize', 'localization.json')) if (rep / f).exists()],
         products=[dict(path=str(p), sha256=sha256(p)) for p in products],
         headline=dict(n_windows=len(rows), n_expected=expected, n_detected=len(det), failed=failed,
                       TS_max=max((r['TS'] for r in ok), default=None),
                       max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
-                      first_window_detected=det[0]['name'] if det else None, **extra),
+                      first_window_detected=det[0]['name'] if det else None,
+                      time_integrated=time_integrated, binning=binning_info, **extra),
         comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
                         median_TS_ratio=float(np.nanmedian([c['TS_ratio'] for c in cmp_rows])) if cmp_rows else None,
                         median_flux_ratio=float(np.nanmedian([c['flux_ratio'] for c in cmp_rows])) if cmp_rows else None,

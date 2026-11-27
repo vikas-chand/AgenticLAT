@@ -13,6 +13,7 @@ GRB 260924A extended_3d/fit_lat_bin.py and LATBright GRB 260226A s01j. Kept unch
 Changed: energy band, ROI, class, galactic-template choice, TS threshold and UL level come
 from the request; bound warnings and the window identity are recorded; one JSON per window.
 """
+import hashlib
 import json
 import math
 import os
@@ -282,18 +283,30 @@ def _fit(req, row, work, summary):
     return result
 
 
+def all_windows(out, summary):
+    """Prepared windows plus any automatic bins written by the `bin` step."""
+    rows = list(summary['windows'])
+    b = Path(out) / 'prepare' / 'binning.json'
+    if b.exists():
+        rows += json.loads(b.read_text())['windows']
+    return rows
+
+
 def fit_window(req, out, name):
     """Fit one named window. Reuses a finished result with the same identity; never overwrites."""
     out = Path(out).resolve()  # absolute: _fit chdirs into its work folder
     summary = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
-    rows = [r for r in summary['windows'] if r['name'] == name]
+    rows = [r for r in all_windows(out, summary) if r['name'] == name]
     if len(rows) != 1:
         raise SystemExit(f'unknown window {name!r}')
     row = rows[0]
     fits_dir = out / 'fits'
     fits_dir.mkdir(exist_ok=True)
     final = fits_dir / f'{name}.json'
+    # identity includes the resolved analysis settings, so a changed default can never reuse an old result
     identity = dict(engine_sha256=sha256(__file__), request_sha256=req['_sha256'], row=row,
+                    analysis_sha256=hashlib.sha256(json.dumps(req['analysis'], sort_keys=True, default=str)
+                                                   .encode()).hexdigest(),
                     selected_sha256=summary['selected']['sha256'])
     if final.exists():
         old = json.loads(final.read_text())
@@ -311,10 +324,13 @@ def fit_window(req, out, name):
     work = fits_dir / f'{name}_{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}_{uuid.uuid4().hex[:6]}'
     work.mkdir(parents=True)
     t = time.monotonic()
+    cwd = os.getcwd()
     try:
         base.update(_fit(req, row, work, summary))
     except Exception as exc:
         base.update(status='failed', error=repr(exc), traceback=traceback.format_exc())
+    finally:
+        os.chdir(cwd)          # _fit chdirs into its work folder; never leak that to the caller
     base['workdir'] = str(work)
     base['wall_time_s'] = time.monotonic() - t
     write_json(work / 'attempt_result.json', base, exclusive=True)
@@ -333,7 +349,7 @@ def fit_all(req, out, jobs=4, names=None):
     import sys
     out = Path(out).resolve()  # absolute: _fit chdirs into its work folder
     summary = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
-    names = names or [r['name'] for r in summary['windows']]
+    names = names or [r['name'] for r in all_windows(out, summary)]
     todo = [n for n in names if not (out / 'fits' / f'{n}.json').exists()]
     print(f'fit: {len(names)} windows, {len(names) - len(todo)} already done, {len(todo)} to run, {jobs} at a time')
     (out / 'logs').mkdir(exist_ok=True)

@@ -21,7 +21,10 @@ def run(req, out, p_min=0.9):
     rep.mkdir(exist_ok=True)
     T0, name = float(req['event']['t0_met']), req['event']['name']
     parts = []
-    for f in sorted((out / 'fits').glob('*.json')):
+    files = sorted((out / 'fits').glob('*.json'))
+    if len(files) > 1:                 # with automatic binning, use the bins, not the time-integrated window
+        files = [f for f in files if f.stem != 'INT']
+    for f in files:
         d = json.loads(f.read_text())
         pf = d.get('probability_file')
         if d.get('status') != 'ok' or not pf or not Path(pf).is_file():

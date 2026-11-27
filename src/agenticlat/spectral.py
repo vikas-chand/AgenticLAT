@@ -1,0 +1,162 @@
+"""spectra: per-window spectral model comparison — power law (PL), PL with exponential cutoff (PLEC),
+broken power law (BPL) — refitted on the files the `fit` step left in each window's work folder
+(filtered events, livetime cube, exposure map, best-fit model). The likelihood engine is not touched.
+
+- PLEC: dN/dE = K (E/E0)^Gamma exp(-E/Ec)  (PLSuperExpCutoff with Index2 = 1 fixed); reports Ec.
+- BPL:  BrokenPowerLaw2 with free break inside the band.
+- TS_curv = 2 (lnL_alt - lnL_PL) (one extra parameter for PLEC, two for BPL); Delta AIC against PL.
+- Only windows with TS >= ts_min and N >= n_min are refitted (cutoffs need photons).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .util import utc_now, write_json
+
+
+def _swap_spectrum(xml_text, new_spectrum):
+    """Replace the GRB source's <spectrum ...>...</spectrum> block in a gtlike XML."""
+    m = re.search(r'(<source[^>]*name="GRB"[^>]*>)(.*?)(</source>)', xml_text, re.S)
+    assert m, 'GRB source not found in model XML'
+    body = re.sub(r'<spectrum.*?</spectrum>', new_spectrum, m.group(2), count=1, flags=re.S)
+    return xml_text[:m.start(2)] + body + xml_text[m.end(2):]
+
+
+def _plec_xml(k0, gamma, e0, ec, emin, emax):
+    return (f'<spectrum type="PLSuperExpCutoff">\n'
+            f'  <parameter free="1" max="1e7" min="1e-7" name="Prefactor" scale="1e-9" value="{k0 / 1e-9:.6g}"/>\n'
+            f'  <parameter free="1" max="1" min="-6" name="Index1" scale="1" value="{gamma:.4f}"/>\n'
+            f'  <parameter free="0" max="1e6" min="1" name="Scale" scale="1" value="{e0:.6g}"/>\n'
+            f'  <parameter free="1" max="{10 * emax:.6g}" min="{0.3 * emin:.6g}" name="Cutoff" scale="1" value="{ec:.6g}"/>\n'
+            f'  <parameter free="0" max="2" min="0" name="Index2" scale="1" value="1"/>\n'
+            f'</spectrum>')
+
+
+def _bpl_xml(integral, gamma, eb, emin, emax):
+    return (f'<spectrum type="BrokenPowerLaw2">\n'
+            f'  <parameter free="1" max="1e6" min="0" name="Integral" scale="1e-3" value="{integral / 1e-3:.6g}"/>\n'
+            f'  <parameter free="1" max="1" min="-6" name="Index1" scale="1" value="{gamma + 0.3:.4f}"/>\n'
+            f'  <parameter free="1" max="1" min="-8" name="Index2" scale="1" value="{gamma - 0.5:.4f}"/>\n'
+            f'  <parameter free="1" max="{0.5 * emax:.6g}" min="{1.2 * emin:.6g}" name="BreakValue" scale="1" value="{eb:.6g}"/>\n'
+            f'  <parameter free="0" max="5e5" min="20" name="LowerLimit" scale="1" value="{emin:.6g}"/>\n'
+            f'  <parameter free="0" max="5e5" min="20" name="UpperLimit" scale="1" value="{emax:.6g}"/>\n'
+            f'</spectrum>')
+
+
+def refit_window(req, out, name):
+    import numpy as np
+    from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
+    out = Path(out).resolve()
+    d = json.loads((out / 'fits' / f'{name}.json').read_text())
+    res_path = out / 'fits' / f'{name}_spectra.json'
+    an = req['analysis']
+    emin, emax = float(an['emin_mev']), float(an['emax_mev'])
+    work = Path(d['workdir'])
+    os.chdir(work)
+    summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
+    irf = summ['irf']
+    ft2 = str(Path(summ['ft2_path']).resolve())
+    base_xml = Path(d['best_xml']).read_text()
+    gamma = float(d['index'])
+    integral = float(d['photon_flux'])
+    e0 = float(np.sqrt(emin * min(emax, 10 * emin)))
+    if abs(gamma + 1) > 1e-6:
+        k0 = integral * (gamma + 1) * e0 ** gamma / (emax ** (gamma + 1) - emin ** (gamma + 1))
+    else:
+        k0 = integral / (e0 * np.log(emax / emin))
+    obs = UnbinnedObs(d['event_file'], ft2, expMap=d['exposure_map'], expCube=d['livetime_cube'], irfs=irf)
+    out_models = {}
+    trials = [('PL', None),
+                        ('PLEC', _plec_xml(k0, max(gamma + 0.5, -5.5), e0, max(3 * emin, 0.3 * d['highest_photon_energy_MeV']),
+                                           emin, emax)),
+                        ('BPL', _bpl_xml(integral, gamma, float(np.sqrt(emin * max(d['highest_photon_energy_MeV'], 2 * emin))),
+                                         emin, emax))]
+    retry = {'PLEC': _plec_xml(k0, gamma, e0, 3 * float(d['highest_photon_energy_MeV']), emin, emax)}
+    while trials:
+        label, spec = trials.pop(0)
+        xml = work / f'model_{label}.xml'
+        xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
+        try:
+            like = UnbinnedAnalysis(obs, str(xml), optimizer='MINUIT')
+            neg = float(like.fit(verbosity=0, covar=True))
+            code = int(like.optObject.getRetCode())
+            spec_f = like['GRB'].funcs['Spectrum']
+            pars = {}
+            for p in spec_f.paramNames:
+                par = spec_f.getParam(p)
+                if par.isFree():
+                    lo, hi = par.getBounds()
+                    v = par.getValue()
+                    # indices: within 2% of their allowed range; energies/normalisations: within 1% of the limit
+                    near = (lambda b: abs(v - b) <= 0.02 * (hi - lo)) if p.startswith('Index') else \
+                           (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
+                    pars[p] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
+                                   bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
+            if code != 0 and label in retry:
+                trials.insert(0, (label, retry.pop(label)))
+                continue
+            out_models[label] = dict(status='ok' if code == 0 else f'optimizer code {code}', logL=-neg,
+                                     n_free_grb=len(pars), parameters=pars,
+                                     photon_flux=float(like.flux('GRB', emin, emax)),
+                                     energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
+        except Exception as exc:          # a failed alternative model is recorded, never fatal
+            out_models[label] = dict(status='failed', error=repr(exc))
+    pl = out_models.get('PL', {})
+    for label, k in (('PLEC', 1), ('BPL', 2)):
+        m = out_models.get(label, {})
+        if pl.get('status') == 'ok' and m.get('status') == 'ok':
+            m['TS_curv'] = 2 * (m['logL'] - pl['logL'])
+            m['delta_AIC_vs_PL'] = m['TS_curv'] - 2 * k       # > 0: the alternative is preferred
+    best = 'PL'
+    for m in out_models.values():
+        m['any_at_bound'] = any(p.get('at_bound') for p in (m.get('parameters') or {}).values())
+    cands = [(m['delta_AIC_vs_PL'], lab) for lab, m in out_models.items()
+             if lab != 'PL' and m.get('status') == 'ok' and m.get('delta_AIC_vs_PL', -1) > 2 and not m['any_at_bound']]
+    if cands:
+        best = max(cands)[1]
+    result = dict(window=name, made_utc=utc_now(), models=out_models, preferred=best,
+                  rule='alternative preferred if Delta AIC > 2 against PL and none of its parameters is at a fit limit',
+                  cutoff_MeV=out_models.get('PLEC', {}).get('parameters', {}).get('Cutoff'))
+    write_json(res_path, result)
+    ts_c = out_models.get('PLEC', {}).get('TS_curv')
+    print(f"{name}: preferred {best}; TS_curv(PLEC) = {ts_c if ts_c is None else round(ts_c, 1)}")
+    return 0
+
+
+def run(req, out, jobs=4, ts_min=25.0, n_min=15):
+    out = Path(out).resolve()
+    names = []
+    for f in sorted((out / 'fits').glob('*.json')):
+        if f.stem.endswith('_spectra'):
+            continue
+        d = json.loads(f.read_text())
+        if (d.get('status') == 'ok' and (d.get('TS') or 0) >= ts_min and (d.get('n_events') or 0) >= n_min
+                and d.get('workdir') and not (out / 'fits' / f'{f.stem}_spectra.json').exists()):
+            names.append(f.stem)
+    print(f'spectra: {len(names)} windows to refit (TS >= {ts_min:g}, N >= {n_min}), {jobs} at a time')
+    (out / 'logs').mkdir(exist_ok=True)
+    running, queue, failed = [], list(names), []
+    while queue or running:
+        while queue and len(running) < jobs:
+            n = queue.pop(0)
+            log = open(out / 'logs' / f'spectra_{n}.log', 'w')
+            p = subprocess.Popen([sys.executable, '-B', '-u', '-m', 'agenticlat', 'spectra', '--request', req['_path'],
+                                  '--out', str(out), '--window', n], stdout=log, stderr=subprocess.STDOUT)
+            running.append((n, p, log))
+        time.sleep(1)
+        for item in list(running):
+            n, p, log = item
+            if p.poll() is not None:
+                log.close()
+                running.remove(item)
+                tail = (out / 'logs' / f'spectra_{n}.log').read_text().strip().splitlines()[-1:]
+                print(tail[0] if tail else f'{n}: no output')
+                if p.returncode:
+                    failed.append(n)
+    if failed:
+        print(f"spectra: failed for {', '.join(failed)}")
+    return 0
