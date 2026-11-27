@@ -43,8 +43,9 @@ def run(req, out, p_onset=0.9, n_boot=1000, seed=1, t0_met=None, t0_source=None)
         if f.stem.endswith('_spectra'):
             continue
         d = json.loads(f.read_text())
-        if d.get('status') == 'ok' and d.get('source_response_cm2_s') and d.get('good_time_s'):
-            aeff[d['window']] = d['source_response_cm2_s'] / d['good_time_s']
+        resp = d.get('source_response_best_cm2_s') or d.get('source_response_cm2_s')   # best fit if recorded
+        if d.get('status') == 'ok' and resp and d.get('good_time_s'):
+            aeff[d['window']] = resp / d['good_time_s']
             end = d['row']['tstop_s'] - shift
             if d['window'] not in helpers and end > last[0]:
                 last = (end, not d.get('is_upper_limit', False))

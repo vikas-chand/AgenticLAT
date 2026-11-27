@@ -121,6 +121,14 @@
           ],
           "default": "galactic_fixed"
         },
+        "exposure": {
+          "enum": [
+            "cube",
+            "direct"
+          ],
+          "default": "cube",
+          "description": "Point-source exposure: livetime cube (gtltcube) or direct FT2 integration (expCube=None)."
+        },
         "windows": {
           "anyOf": [
             {

@@ -20,3 +20,6 @@ data/
 
 # local notes and Codex briefs/reports (hold local paths)
 notes/
+
+# credentials (ADS token etc.)
+.env

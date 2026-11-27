@@ -37,6 +37,13 @@ class RequestTests(FileCase):
         with self.assertRaisesRegex(request.RequestError, 'analysis.diffuse'):
             request.load(self.write_request(req))
 
+    def test_exposure_default_and_bad_value(self):
+        req = minimal_request()
+        self.assertEqual(request.load(self.write_request(req))['analysis']['exposure'], 'cube')
+        req['analysis']['exposure'] = 'unsupported'
+        with self.assertRaisesRegex(request.RequestError, 'analysis.exposure'):
+            request.load(self.write_request(req))
+
     def test_bad_binning_scheme_refused(self):
         req = minimal_request()
         req['analysis']['binning']['scheme'] = 'unsupported'

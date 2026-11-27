@@ -27,6 +27,7 @@ DEFAULTS = dict(
     ul_index=-2.0,
     galactic='free',                  # 'free' (norm 0.7-1.3) or 'none'
     diffuse='galactic_fixed',         # LAT GRB catalogues: galactic at 1, isotropic fitted; also 'free' or 'fixed' (both at 1)
+    exposure='cube',                  # point-source exposure: 'cube' (gtltcube) or 'direct' (FT2 integration, expCube=None)
     windows='auto',                   # 'auto' (see binning) or a list of {name, t0, t1} in s from t0_met
     binning=None,                     # auto: {span: [t0, t1], scheme: log_merge|photons, min_photons: 3|5|10|'auto',
                                       #        p_min: 0.9, per_decade: 20}; defaults in BINNING
@@ -73,6 +74,8 @@ def load(path):
         an['catalog_radius_deg'] = float(an['roi_deg']) + 5.0
     if an['galactic'] not in ('free', 'none'):
         raise RequestError("analysis.galactic must be 'free' or 'none'")
+    if an['exposure'] not in ('cube', 'direct'):
+        raise RequestError("analysis.exposure must be 'cube' or 'direct'")
     if an['diffuse'] not in ('free', 'fixed', 'galactic_fixed'):
         raise RequestError("analysis.diffuse must be 'free', 'fixed' or 'galactic_fixed'")
     wins = []

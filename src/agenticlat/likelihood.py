@@ -140,6 +140,13 @@ def _fit(req, row, work, summary):
             self.livetimeCube = params['outfile']
 
         def _doLikelihood(self, xmlmodel, tsmin, emin, emax, clul=.95):
+            if an['exposure'] == 'direct':
+                # point-source exposure by direct FT2 integration (expCube=None), as in the GRB 261029A record's
+                # final fits (results/lat/scripts/refit_direct.py); diffuse sources keep the exposure map
+                import UnbinnedAnalysis as UA
+                self.obs = UA.UnbinnedObs(self.eventFile, self.ft2File, expMap=self.exposureMap, expCube=None,
+                                          irfs=self.irf)
+                self.like1 = UA.UnbinnedAnalysis(self.obs, xmlmodel, optimizer='Minuit')
             like, _, _ = self.setup_likelihood_object(self.like1, xmlmodel)
             self.like1 = like
             n = int(like.total_nobs())
@@ -193,6 +200,10 @@ def _fit(req, row, work, summary):
                        index=float(index.getValue() * index.getScale()),
                        index_err=float(index.error() * abs(index.getScale())) if covariance and index.isFree() else None,
                        Npred=float(like.NpredValue('GRB')), photon_flux_ul=None, energy_flux_ul=None,
+                       source_response_best_cm2_s=float(like.NpredValue('GRB')) / float(like.flux('GRB', EMIN, EMAX))
+                       if float(like.flux('GRB', EMIN, EMAX)) > 0 else None,
+                       point_source_exposure='direct FT2 integration (expCube=None)' if an['exposure'] == 'direct'
+                       else 'livetime cube (gtltcube)',
                        parameters=params, warnings=warnings, best_xml=str(best_xml))
             ts = float(like.Ts('GRB', reoptimize=True, MaxIterations=10000))
             best.restore()
