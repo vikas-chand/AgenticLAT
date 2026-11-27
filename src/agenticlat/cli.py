@@ -28,7 +28,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='agenticlat', description=__doc__)
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name in ('check-data', 'prepare', 'fit', 'bin', 'spectra', 'report', 'photons', 'evolution', 'timing',
-                 'localize', 'run'):
+                 'soft', 'localize', 'run'):
         p = sub.add_parser(name)
         p.add_argument('--request', required=True)
         p.add_argument('--out', required=True)
@@ -98,6 +98,9 @@ def main(argv=None):
         if args.window:
             return spectral.refit_window(req, args.out, args.window)
         return spectral.run(req, args.out, jobs=args.jobs)
+    if args.cmd == 'soft':
+        from . import soft
+        return soft.run(_req(args), args.out)
     if args.cmd == 'timing':
         from . import timing
         return timing.run(_req(args), args.out, t0_met=args.t0_met, t0_source=args.t0_source)
@@ -112,7 +115,7 @@ def main(argv=None):
         return evolution.run(_req(args), args.out, t0_met=args.t0_met, t0_source=args.t0_source)
     if args.cmd == 'run':
         # Autonomous chain (PI decision 26 Nov: no human gates). A refusal or failure stops it.
-        from . import binning, data, evolution, likelihood, photons, prepare, report, spectral, timing
+        from . import binning, data, evolution, likelihood, photons, prepare, report, soft, spectral, timing
         req = _req(args)
         auto = req['analysis'].get('auto_binning')
         for step in (lambda: data.run(req, args.out), lambda: prepare.run(req, args.out),
@@ -124,6 +127,7 @@ def main(argv=None):
                      lambda: photons.run(req, args.out),
                      lambda: evolution.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source),
                      lambda: timing.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source),
+                     lambda: soft.run(req, args.out),
                      lambda: _sub(['localize', '--request', req['_path'], '--out', args.out,
                                    '--emin-loc', str(args.emin_loc)]),
                      lambda: report.run(req, args.out)):

@@ -259,6 +259,12 @@ def run(req, out):
                                         preferred_counts={k: sum(s['preferred'] == k for s in spec_rows)
                                                           for k in ('PL', 'PLEC', 'BPL')},
                                         windows_preferring_curvature=[s['window'] for s in spec_rows if s['preferred'] != 'PL'])
+    if (rep / 'soft_component.json').exists():
+        sc = json.loads((rep / 'soft_component.json').read_text())
+        products.append(rep / 'soft_component.json')
+        extra['soft_component'] = dict(flagged=sc.get('flagged'), status=sc.get('status'),
+                                       longest_soft_run={k: (sc.get('longest_soft_run') or {}).get(k) for k in
+                                                         ('t_start', 't_stop', 'duration_s', 'mean_index', 'mean_index_err')})
     for fname, key in (('timing.json', 'timing'), ('localization.json', 'localization')):
         if (rep / fname).exists():
             products.append(rep / fname)
