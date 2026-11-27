@@ -17,3 +17,6 @@ HANDOFF_*.md
 # local data links (symlinks to files outside the repo)
 data/
 .DS_Store
+
+# local notes and Codex briefs/reports (hold local paths)
+notes/
