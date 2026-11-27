@@ -21,8 +21,8 @@
        {\textbf{harness}: one skill (Markdown, VERIFY per phase) \;+\; tools (Fermitools, gtburst, pyLikelihood) \;+\; one command
         \\ driven by any coding agent: Claude Code, Codex, \dots};
   \node[note, above=10mm of fit, xshift=12mm, fill=orange!6] (rec)
-       {\textbf{checks, not gates}: refusals stop the run \;$\cdot$\; window identities \;$\cdot$\; SHA-256 of every product
-        \;$\cdot$\; \texttt{agenticlat verify}};
+       {\textbf{checks in code}: refusals stop the run \;$\cdot$\; window identities \;$\cdot$\; SHA-256 of every product
+        \;$\cdot$\; \texttt{agenticlat verify} \;$\cdot$\; \textbf{the human approves the results}};
   \foreach \s in {chk,bin,fit,evo,loc} \draw[arr, dashed, gray] (sk) -- (\s);
   \foreach \s in {chk,fit,out} \draw[arr, dotted, gray] (\s) -- (rec);
 \end{tikzpicture}
