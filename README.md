@@ -1,15 +1,20 @@
-# AgenticLAT
+# Fermi LAT Agent
 
-AgenticLAT runs a Fermi-LAT analysis of **one transient event per run**. A host
-agent supplies a JSON request and calls the CLI. The autonomous chain checks
-local data, prepares events, fits the light curve and spectra, computes photon
-probabilities, decay and timing, localizes the source, and writes a report.
-Failures or refusals stop the chain; there are no human gates in `run`.
+The Fermi LAT Agent is a harness for AI coding agents: a skill, tools and one command that run a Fermi-LAT analysis
+of **one transient event per run**. Any agent that can read files and run shell commands can drive it — Claude Code,
+Codex, Gemini-based agents and others. The method lives in the repository, not in the model.
 
-The repository also provides the Claude Code skill
-[`/agenticlat`](.claude/skills/agenticlat/SKILL.md). Hosts in other environments
-can use the same subprocess interface described in the
-[plugin contract](docs/PLUGIN_CONTRACT.md).
+The autonomous chain checks local data, prepares events, builds time bins, fits the light curve and spectra, computes
+photon probabilities, decay and timing, localizes the source, and writes a report with a machine-readable
+`summary.json`. Failures or refusals stop the chain; there are no human gates in `run`.
+
+- **Agents:** start from [`AGENTS.md`](AGENTS.md). The procedure is the skill
+  [`skills/fermi-lat-agent/SKILL.md`](skills/fermi-lat-agent/SKILL.md), linked for Claude Code (`/fermi-lat-agent`,
+  `.claude/skills/`) and Codex (`.agents/skills/`).
+- **Host agents and pipelines:** call the CLI as a subprocess; see the [plugin contract](docs/PLUGIN_CONTRACT.md).
+
+The Fermi LAT Agent is an independent tool. It is not a product of NASA, the Fermi Science Support Center or the
+Fermi-LAT Collaboration. The Python package and command are still named `agenticlat`.
 
 ## Installation
 

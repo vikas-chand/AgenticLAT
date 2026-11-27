@@ -1,1 +1,0 @@
-../../../.claude/skills/agenticlat/SKILL.md

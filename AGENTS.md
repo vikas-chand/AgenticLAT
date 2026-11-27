@@ -1,0 +1,27 @@
+# Fermi LAT Agent — instructions for AI coding agents
+
+The Fermi LAT Agent is a harness: a skill, tools and one command that any AI coding agent able to read files and run
+shell commands can drive (Claude Code, Codex, Gemini-based agents and others). The method lives in these files, not
+in the model. One run analyses ONE transient event; to cover a sample, run once per event.
+
+## Boot
+Read `skills/fermi-lat-agent/SKILL.md` first. It is the procedure: inputs, outputs, phases with commands, a VERIFY
+check after each phase, the quality checklist and the known pitfalls. Claude Code loads it as the skill
+`/fermi-lat-agent`; Codex finds it under `.agents/skills/`.
+
+## Run
+1. Write a request JSON (see `docs/PLUGIN_CONTRACT.md`, `schemas/request.schema.json`, `examples/*/request*.json`).
+2. `bin/agenticlat run --request REQ.json --out runs/<EVENT> --jobs <N>`
+3. Read `runs/<EVENT>/summary.json` and report from it, naming the file behind each number.
+
+Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or failure stops it by itself.
+
+## Rules
+- Run anything that imports the Fermitools only through `bin/agenticlat`; it activates the conda environment, and a
+  bare interpreter aborts on `import pyLikelihood`.
+- Never download data without the user's OK; state the file, the source and the size first.
+- A refusal (exit 2) means the request must change. Never work around a check.
+- Never overwrite a finished run; use a new `--out` folder.
+- Report only numbers that exist in the run's files. Say so when something could not be verified.
+- Ask the user before changing a method default (background treatment, exposure, binning, reference time T0).
+- Tests: `PYTHONPATH=src python -m unittest discover -s tests` (no Fermitools needed).

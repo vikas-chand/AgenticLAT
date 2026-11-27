@@ -1,0 +1,1 @@
+../../../skills/fermi-lat-agent/SKILL.md

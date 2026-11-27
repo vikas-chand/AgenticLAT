@@ -1,9 +1,9 @@
 ---
-name: agenticlat
+name: fermi-lat-agent
 description: Run a Fermi-LAT analysis of ONE gamma-ray burst (or other transient) end to end — data check, time-resolved unbinned likelihood, photon probabilities, flux decay fits, report with figures and summary.json. Use when asked to analyse LAT data for a burst, to compare a LAT light curve with a published or by-hand one, or when another agent sends an AgenticLAT request.json.
 ---
 
-# Skill: AgenticLAT — LAT analysis of one event
+# Skill: Fermi LAT Agent — LAT analysis of one event
 
 **Purpose:** turn a request (burst, T0, position, FT1/FT2 files, time windows) into a checked LAT light curve,
 photon list and decay fit. **Audience:** an AI agent (Claude Code, Codex) or a host agent calling the CLI.
