@@ -51,6 +51,8 @@ def main(argv=None):
     p.add_argument('--out', required=True)
     p.add_argument('--step', required=True)
     p.add_argument('--by', required=True)
+    p = sub.add_parser('verify', help='check that the products in summary.json are unchanged since the run')
+    p.add_argument('--out', required=True)
     p = sub.add_parser('status')
     p.add_argument('--out', required=True)
     args = ap.parse_args(argv)
@@ -114,6 +116,9 @@ def main(argv=None):
             if code:
                 return code
         return 0
+    if args.cmd == 'verify':
+        from . import verify
+        return verify.run(args.out)
     from . import gates
     if args.cmd == 'present':
         return gates.present(args.out, args.step, args.opener, args.products, args.by)
