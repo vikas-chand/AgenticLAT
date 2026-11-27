@@ -111,7 +111,7 @@ Analysis defaults, directly from `request.DEFAULTS`:
 | `ul_cl` | number | 0.95. |
 | `ul_index` | number | −2.0, using `dN/dE ∝ E**index`. |
 | `galactic` | string | `free`; allowed `free` or `none`. `none` removes the Galactic template; normalization freedom is controlled by `diffuse`. |
-| `diffuse` | string | `galactic_fixed`; allowed `free`, `fixed`, `galactic_fixed`. |
+| `diffuse` | string | `galactic_fixed`; allowed `free`, `fixed`, `galactic_fixed`, `isotropic_prior` (Galactic fixed, isotropic with a 15% Gaussian prior, as the 1st LAT GRB catalog). |
 | `exposure` | string | `direct`; allowed `direct` (default) or `cube` (gtltcube livetime cube); `direct` means (point-source exposure by direct FT2 integration, `expCube=None`). |
 | `windows` | `"auto"`, null, or nonempty array | `auto`; null also selects automatic mode. Explicit entries are `{name?, t0, t1}` or `[t0, t1]`. |
 | `binning` | object or null | null in `DEFAULTS`; automatic mode fills `BINNING` defaults and requires a span. Ignored in explicit-window mode. |

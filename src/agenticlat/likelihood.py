@@ -31,7 +31,7 @@ def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic, diffuse=
     # free: both normalisations fitted; fixed: both frozen at 1; galactic_fixed: Galactic frozen at 1, isotropic
     # fitted (the LAT GRB catalogue convention, 2013ApJS..209...11A Sect. 3.2)
     fg = '1' if diffuse == 'free' else '0'
-    fi = '0' if diffuse == 'fixed' else '1'
+    fi = '0' if diffuse == 'fixed' else '1'      # 'isotropic_prior': as galactic_fixed, plus a 15% prior on the isotropic
     gal_block = '' if galactic == 'none' else f'''
   <source name="GalacticTemplate" type="DiffuseSource">
     <spectrum type="ConstantValue">
@@ -148,6 +148,11 @@ def _fit(req, row, work, summary):
                                           irfs=self.irf)
                 self.like1 = UA.UnbinnedAnalysis(self.obs, xmlmodel, optimizer='Minuit')
             like, _, _ = self.setup_likelihood_object(self.like1, xmlmodel)
+            if an['diffuse'] == 'isotropic_prior':
+                # 1st LAT GRB catalog (2013ApJS..209...11A Sect. 3.2): isotropic normalisation fitted with a Gaussian
+                # prior (mean 1, sigma 0.15); the Galactic normalisation is fixed at 1
+                ii = like.par_index('IsotropicTemplate', 'Normalization')
+                like[ii].addGaussianPrior(1.0, 0.15)
             self.like1 = like
             n = int(like.total_nobs())
             flux0 = float(like.flux('GRB', EMIN, EMAX))

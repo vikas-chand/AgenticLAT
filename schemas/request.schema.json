@@ -121,7 +121,8 @@
           "enum": [
             "free",
             "fixed",
-            "galactic_fixed"
+            "galactic_fixed",
+            "isotropic_prior"
           ],
           "default": "galactic_fixed"
         },

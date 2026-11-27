@@ -83,8 +83,8 @@ def load(path):
         raise RequestError("analysis.galactic must be 'free' or 'none'")
     if an['exposure'] not in ('cube', 'direct'):
         raise RequestError("analysis.exposure must be 'cube' or 'direct'")
-    if an['diffuse'] not in ('free', 'fixed', 'galactic_fixed'):
-        raise RequestError("analysis.diffuse must be 'free', 'fixed' or 'galactic_fixed'")
+    if an['diffuse'] not in ('free', 'fixed', 'galactic_fixed', 'isotropic_prior'):
+        raise RequestError("analysis.diffuse must be 'free', 'fixed', 'galactic_fixed' or 'isotropic_prior'")
     wins = []
     if an.get('windows') in (None, 'auto'):
         b = dict(BINNING)
