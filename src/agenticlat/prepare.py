@@ -1,7 +1,7 @@
 """prepare: event selection, good time intervals, frozen field-source catalogue, window table.
 
 Provenance: GRB 261029A results/lat/scripts/setup_analysis.py (2026-10-29), itself adapted from
-GRB 260924A extended_3d/setup_3d.py. Changes: parameters come from the request (ROI, energy band,
+an earlier single-burst analysis (setup_3d.py). Changes: parameters come from the request (ROI, energy band,
 class, zenith cut, catalogue radius, windows) instead of module constants; one event class per run;
 the observability plot is left out. Selection sequence unchanged: gtselect -> gtmktime with the
 quality filter and roicut=yes -> 4FGL point sources inside the catalogue radius, all parameters frozen.

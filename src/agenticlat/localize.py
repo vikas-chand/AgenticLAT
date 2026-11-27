@@ -1,7 +1,7 @@
 """localize: LAT position of the burst from a native pyLikelihood positional profile.
 
 Ported from the GRB 261029A record (results/lat/scripts/localize.py + native_profile.py, 2026-10-29), itself
-from GRB 260924A tsmap/profile_grid.py. Method unchanged: delete the GRB source, fit the null model once;
+from an earlier single-burst analysis (profile_grid.py). Method unchanged: delete the GRB source, fit the null model once;
 for each trial position re-add the source there, re-optimise, TS = 2 (lnL - lnL_null); maximise TS over the
 position (Nelder-Mead in tangent-plane offsets), take the covariance from the numerical Hessian of -TS/2, and
 report equal-area radii at chi2(2 dof) quantiles. Statistical only: no systematic is folded in.

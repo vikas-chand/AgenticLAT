@@ -1,7 +1,7 @@
 """fit: unbinned likelihood in one time window (PowerLaw2 source + diffuse + frozen field).
 
 Provenance: GRB 261029A results/lat/scripts/fit_window.py (2026-10-29), itself from
-GRB 260924A extended_3d/fit_lat_bin.py and LATBright GRB 260226A s01j. Kept unchanged:
+an earlier single-burst analysis (fit_lat_bin.py) and LATBright GRB 260226A s01j. Kept unchanged:
 - the gtburst LATData chain and its native Minuit optimiser;
 - a livetime cube per window from an FT2 subset of +-300 s (gtltcube zmax=180, because the
   zenith cut is already applied to the good time intervals by gtmktime roicut=yes);
