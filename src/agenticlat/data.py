@@ -128,6 +128,8 @@ def check(req):
             s = h['SC_DATA'].data
             a = np.array(s['START'], float) - t0
             b = np.array(s['STOP'], float) - t0
+            zra = np.array(s['RA_ZENITH'], float) if 'RA_ZENITH' in s.columns.names else None
+            zdec = np.array(s['DEC_ZENITH'], float) if 'DEC_ZENITH' in s.columns.names else None
         cad = float(np.median(b - a))
         add('ok', 'ft2 rows', f'{len(a)} rows, cadence {cad:g} s, covers {a.min():.1f} to {b.max():.1f} s')
         if wlo < a.min() - 1e-6 or whi > b.max() + 1e-6:
@@ -136,6 +138,26 @@ def check(req):
         inside = [(float(b[i]), float(a[i + 1])) for i in gaps if b[i] < whi and a[i + 1] > wlo]
         if inside:
             add('warn', 'ft2 gaps', f'{len(inside)} gaps inside the windows, first {inside[0][0]:.1f}-{inside[0][1]:.1f} s')
+        # limb: with roicut, a window keeps good time only while the whole ROI is above the zenith limit, i.e. while
+        # the source zenith angle < zmax - roi (GRB 190114C, zenith 91 deg at trigger, lost every window)
+        if zra is not None and an.get('roicut', True):
+            zlim = float(an['zmax_deg']) - float(an['roi_deg'])
+            zen = angsep_deg(zra, zdec, ev['ra_deg'], ev['dec_deg'])
+            dead = []
+            for w in wins:
+                m = (b > w['t0']) & (a < w['t1'])
+                if m.any() and np.all(zen[m] > zlim):
+                    dead.append(w['name'])
+            zt0 = float(zen[np.argmin(np.abs(a))])
+            if dead and len(dead) == len(wins):
+                add('refuse', 'limb', f'source zenith > {zlim:g} deg (zmax - roi) in every window (zenith at T0 '
+                    f'{zt0:.1f} deg): the ROI cut leaves no good time. A limb analysis needs roicut off with the same '
+                    f'zenith cut in the exposure (not supported yet)')
+            elif dead:
+                add('warn', 'limb', f'{len(dead)} of {len(wins)} windows lose all good time to the ROI zenith cut '
+                    f'(source zenith > {zlim:g} deg): {", ".join(dead[:6])}')
+            else:
+                add('ok', 'limb', f'source zenith at T0 {zt0:.1f} deg (ROI cut limit {zlim:g} deg)')
         short = [w['name'] for w in wins if (w['t1'] - w['t0']) < cad]
         if short:
             add('warn', 'short windows', f'{len(short)} of {len(wins)} windows are shorter than one {cad:g}-s FT2 row; '

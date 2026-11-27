@@ -41,6 +41,10 @@ def run(req, out, p_min=0.9):
         return 1
     ph = vstack(parts)
     ph.sort('t')
+    # overlapping windows (e.g. catalog GBM/LAT/BEST) hold the same photon more than once: keep it once
+    from astropy.table import unique
+    ph = unique(ph, keys=['t', 'energy_MeV'], keep='first')
+    ph.sort('t')
     assert np.all(np.isfinite(ph['P_GRB'])) and np.all((ph['P_GRB'] >= -1e-6) & (ph['P_GRB'] <= 1 + 1e-6))
     ph.meta.update(event=name, T0_MET=T0, time_convention='t in s from T0_MET',
                    note="P_GRB from gtsrcprob with each window's best-fit model")

@@ -187,7 +187,8 @@ def run(req, out):
                      yerr=[c['index_ref_err'] if np.isfinite(c['index_ref_err']) else 0 for c in cmp_rows],
                      fmt='s', ms=5, mfc='none', color=style.COLORS['reference'], elinewidth=0.9, zorder=4)
     ax1.set_xscale('log')
-    ax1.set_yscale('log')
+    if det or uls:                      # nothing detected or limited: keep linear axes instead of failing
+        ax1.set_yscale('log')
     ax1.set_ylabel(_flux_label(kind, emin, emax), fontsize=15)
     ax2.set_ylabel(r'Photon index')
     if any(h.get_label() and not h.get_label().startswith('_') for h in ax2.get_legend_handles_labels()[0]):

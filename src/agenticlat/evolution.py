@@ -102,6 +102,13 @@ def run(req, out, t0_met=None, t0_source=None):
     fcol, ecol = ('energy_flux', 'energy_flux_err') if kind == 'energy' else ('photon_flux', 'photon_flux_err')
     det = (lc['status'] == 'ok') & (~lc['upper_limit']) & np.isfinite(lc[fcol]) & np.isfinite(lc[ecol]) & (lc[ecol] > 0)
     rows = lc[det]
+    srt = np.argsort(np.asarray(lc['t0']))
+    if np.any(np.asarray(lc['t0'])[srt][1:] < np.asarray(lc['t1'])[srt][:-1] - 1e-6):
+        write_json(rep / 'evolution.json', dict(made_utc=utc_now(), event=ev['name'], status='not a light curve',
+                   reason='the windows overlap (e.g. catalog GBM/LAT/BEST windows)', T0_decay_MET=T0d,
+                   T0_decay_source=src, preferred=None, PL={'alpha': None}))
+        print('evolution: windows overlap; not a light curve, no decay fit')
+        return 0
     ipk = int(np.argmax(rows[fcol])) if len(rows) else 0
     fit_rows = rows[ipk:]
     if len(fit_rows) < 3:      # 2nd LAT GRB catalogue: a decay fit needs >= 3 detected points

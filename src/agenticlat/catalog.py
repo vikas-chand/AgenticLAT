@@ -63,13 +63,16 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         t0 = _f(r['trigger_met'])
         with fits.open(ft1) as h:
             span_end = float(h['EVENTS'].header['TSTOP']) - t0
+        with fits.open(ft2) as h:                          # the span must also lie inside the spacecraft file
+            span_end = min(span_end, float(h['SC_DATA'].data['STOP'].max()) - t0)
+        irf_key = (r.get('irfs') or 'P8_TRANSIENT020E').strip().lower()   # the catalog's event class per burst
         event = dict(name=r.get('gcn_name') or r['name'], trigger_id=bn, t0_met=t0, t0_source='FERMILGRB trigger_met',
                      ra_deg=_f(r['ra']), dec_deg=_f(r['dec']), pos_err_deg=_f(r.get('error_radius')),
                      position_source='FERMILGRB ra/dec')
         data = dict(ft1=str(Path(ft1).resolve()), ft2=str(Path(ft2).resolve()))
         if pt:
             data['ft2_fine'] = str(Path(pt).resolve())
-        an_common = dict(catalog_xml=catalog_xml) if catalog_xml else {}
+        an_common = dict(irf_key=irf_key, **(dict(catalog_xml=catalog_xml) if catalog_xml else {}))
         # catalog windows
         wins, ref = [], []
         for tag in ('gbm', 'lat', 'best'):
