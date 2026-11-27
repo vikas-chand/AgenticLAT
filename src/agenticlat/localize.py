@@ -8,7 +8,7 @@ report equal-area radii at chi2(2 dof) quantiles. Statistical only: no systemati
 
 Change: photons below emin_loc (default 200 MeV) are cut first and the exposure map is recomputed, following
 the LAT on-orbit IRF paper (2012ApJS..203....4A) warning about a localisation bias near 100 MeV.
-Default window: the time-integrated INT window if present, else the window with the highest TS.
+Default window: the highest-TS window among INT and the probability parents (automatic binning), else among all.
 """
 import json
 import os
@@ -35,7 +35,9 @@ def run(req, out, window=None, emin_loc=200.0):
     if not cands:
         print('localize: no fitted windows')
         return 1
-    name = window or ('INT' if 'INT' in cands else max(cands, key=lambda k: cands[k].get('TS') or 0))
+    from .likelihood import helper_windows
+    pool = [k for k in cands if k in helper_windows(out)] or list(cands)   # INT and the parents, if any
+    name = window or max(pool, key=lambda k: cands[k].get('TS') or 0)
     d = cands[name]
     summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     ev = req['event']

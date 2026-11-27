@@ -286,10 +286,28 @@ def _fit(req, row, work, summary):
 def all_windows(out, summary):
     """Prepared windows plus any automatic bins written by the `bin` step."""
     rows = list(summary['windows'])
-    b = Path(out) / 'prepare' / 'binning.json'
-    if b.exists():
-        rows += json.loads(b.read_text())['windows']
+    for fname in ('parents.json', 'binning.json'):
+        b = Path(out) / 'prepare' / fname
+        if b.exists():
+            rows += json.loads(b.read_text())['windows']
     return rows
+
+
+def lightcurve_names(out):
+    """Windows that are light-curve points (explicit windows or automatic bins), without INT and parents."""
+    summary = json.loads((Path(out) / 'prepare' / 'prepare_summary.json').read_text())
+    helpers = helper_windows(out)
+    names = [r['name'] for r in all_windows(out, summary) if r['name'] not in helpers]
+    return names or [r['name'] for r in summary['windows']]
+
+
+def helper_windows(out):
+    """Names of windows that are not light-curve points: INT and the probability parents."""
+    names = {'INT'}
+    p = Path(out) / 'prepare' / 'parents.json'
+    if p.exists():
+        names |= {r['name'] for r in json.loads(p.read_text())['windows']}
+    return names
 
 
 def fit_window(req, out, name):

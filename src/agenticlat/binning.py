@@ -1,6 +1,9 @@
 """bin: automatic time bins from the photons' source probabilities.
 
-1. The time-integrated window INT (the whole span) is fitted first; gtsrcprob gives P(GRB) per photon.
+1. Probabilities: log-spaced parent windows (parents_per_decade, default 2) over the span are fitted, each with
+   its own time-local model, and gtsrcprob gives P(GRB) per photon from its parent. (A single model over a long
+   span averages the burst over hours of background and leaves almost no photon with P > 0.9: GRB 261029A over
+   0-30 ks gave 5. The by-hand analyses likewise took probabilities from parent windows.)
 2. Bins are built from the photons with P > p_min:
    - log_merge (default, 2nd LAT GRB catalogue, 2019ApJ...878...52A): a log-spaced grid (per_decade bins per
      decade) between the first and last such photon, merged forward until every bin holds >= N of them;
@@ -57,7 +60,7 @@ def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
     return [tuple(b) for b in bins]
 
 
-def run(req, out):
+def run(req, out, jobs=4):
     from astropy.io import fits
     out = Path(out).resolve()
     an, T0 = req['analysis'], float(req['event']['t0_met'])
@@ -73,26 +76,47 @@ def run(req, out):
             return 0
         print(f'bin: {target} exists for a different request; use a new --out folder')
         return 2
-    intj = out / 'fits' / 'INT.json'
-    if not intj.exists():
-        print('bin: the time-integrated window INT has not been fitted; run `fit --window INT` first')
-        return 1
-    d = json.loads(intj.read_text())
-    if d.get('status') != 'ok' or not d.get('probability_file'):
-        print(f"bin: INT fit status {d.get('status')}; no probabilities, cannot bin")
-        return 1
-    with fits.open(d['probability_file']) as h:
-        ev = h['EVENTS'].data
-        t_all = ev['TIME'] - T0
-        p = ev['GRB']
-    t_hp = np.sort(t_all[p > float(b['p_min'])])
-    n_min = choose_n(len(t_hp), b['min_photons'])
-    bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=tuple(map(float, b['span'])))
+    from .likelihood import fit_all
     summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     gtis = summ['gtis_relative_s']
-    with fits.open(summ['selected']['path'] if Path(summ['selected']['path']).is_absolute()
-                   else Path.cwd() / summ['selected']['path']) as h:
+    with fits.open(summ['selected']['path']) as h:
         tt = np.array(h['EVENTS'].data['TIME'], float) - T0
+    span = tuple(map(float, b['span']))
+    # parent windows: [span0, 10^(k/ppd)) ... up to span1, starting at 1 s
+    ppd = float(b.get('parents_per_decade', 2))
+    edges = [span[0]] + [10 ** (k / ppd) for k in range(0, 60) if span[0] < 10 ** (k / ppd) < span[1]] + [span[1]]
+    parents_path = out / 'prepare' / 'parents.json'
+    prow = []
+    for i, (a, c) in enumerate(zip(edges[:-1], edges[1:]), 1):
+        g = overlap(gtis, a, c)
+        n = int(np.sum((tt > a) & (tt <= c)))
+        prow.append(dict(bin=900 + i, name=f'P{i:02d}', tstart_s=float(a), tstop_s=float(c), n_events=n,
+                         good_time_s=float(sum(y - x for x, y in g)),
+                         status='ready' if (g and n > 0) else ('empty' if g else 'no_exposure')))
+    if not parents_path.exists():
+        write_json(parents_path, dict(step='bin-parents', utc=utc_now(), request_sha256=req['_sha256'],
+                                      parents_per_decade=ppd, windows=prow))
+    fit_all(req, out, jobs=jobs, names=[r['name'] for r in prow if r['status'] == 'ready'])
+    t_parts, p_parts, used = [], [], []
+    for r in prow:
+        fj = out / 'fits' / f"{r['name']}.json"
+        if r['status'] != 'ready' or not fj.exists():
+            continue
+        d = json.loads(fj.read_text())
+        if d.get('status') != 'ok' or not d.get('probability_file'):
+            continue
+        with fits.open(d['probability_file']) as h:
+            ev = h['EVENTS'].data
+            t_parts.append(ev['TIME'] - T0)
+            p_parts.append(ev['GRB'])
+        used.append(dict(name=r['name'], TS=d.get('TS'), sha256=sha256(d['probability_file'])))
+    if not t_parts:
+        print('bin: no parent window gave probabilities')
+        return 1
+    t_all, p = np.concatenate(t_parts), np.concatenate(p_parts)
+    t_hp = np.sort(t_all[p > float(b['p_min'])])
+    n_min = choose_n(len(t_hp), b['min_photons'])
+    bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=span)
     rows = []
     for i, (a, c) in enumerate(bins, 1):
         g = overlap(gtis, a, c)
@@ -101,9 +125,8 @@ def run(req, out):
                          n_P_gt_pmin_INT=int(np.sum((t_hp > a) & (t_hp <= c))),
                          good_time_s=float(sum(y - x for x, y in g)), status='ready' if g else 'no_exposure'))
     write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], params=b, n_min_used=n_min,
-                            n_photons_P_gt_pmin=int(len(t_hp)), source_probabilities=dict(path=d['probability_file'],
-                            sha256=sha256(d['probability_file'])), windows=rows))
-    print(f"bin: {len(t_hp)} photons with P>{b['p_min']} in INT -> {len(rows)} bins "
+                            n_photons_P_gt_pmin=int(len(t_hp)), probabilities_from_parents=used, windows=rows))
+    print(f"bin: {len(t_hp)} photons with P>{b['p_min']} from {len(used)} parent windows -> {len(rows)} bins "
           f"(scheme {b['scheme']}, >= {n_min} per bin)")
     for r in rows:
         print(f"  {r['name']:>5} {r['tstart_s']:10.3f}-{r['tstop_s']:10.3f} s  N={r['n_events']:4d}  "

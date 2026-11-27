@@ -33,7 +33,7 @@ def main(argv=None):
         p.add_argument('--out', required=True)
         if name in ('fit', 'spectra', 'localize', 'run'):
             p.add_argument('--window', help='only this window (fit, spectra, localize)')
-        if name == 'spectra':
+        if name in ('spectra', 'bin'):
             p.add_argument('--jobs', type=int, default=4)
         if name in ('localize', 'run'):
             p.add_argument('--emin-loc', type=float, default=200.0, help='localisation energy cut in MeV (default 200)')
@@ -74,7 +74,7 @@ def main(argv=None):
         return report.run(_req(args), args.out)
     if args.cmd == 'bin':
         from . import binning
-        return binning.run(_req(args), args.out)
+        return binning.run(_req(args), args.out, jobs=args.jobs)
     if args.cmd == 'spectra':
         from . import spectral
         req = _req(args)
@@ -100,8 +100,9 @@ def main(argv=None):
         auto = req['analysis'].get('auto_binning')
         for step in (lambda: data.run(req, args.out), lambda: prepare.run(req, args.out),
                      lambda: likelihood.fit_all(req, args.out, jobs=1, names=['INT']) if auto else 0,
-                     lambda: binning.run(req, args.out),
-                     lambda: likelihood.fit_all(req, args.out, jobs=args.jobs),
+                     lambda: binning.run(req, args.out, jobs=args.jobs),
+                     lambda: likelihood.fit_all(req, args.out, jobs=args.jobs,
+                                                names=likelihood.lightcurve_names(args.out)),
                      lambda: spectral.run(req, args.out, jobs=args.jobs), lambda: report.run(req, args.out),
                      lambda: photons.run(req, args.out),
                      lambda: evolution.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source),

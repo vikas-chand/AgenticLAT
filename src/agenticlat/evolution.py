@@ -102,8 +102,14 @@ def run(req, out, t0_met=None, t0_source=None):
     fcol, ecol = ('energy_flux', 'energy_flux_err') if kind == 'energy' else ('photon_flux', 'photon_flux_err')
     det = (lc['status'] == 'ok') & (~lc['upper_limit']) & np.isfinite(lc[fcol]) & np.isfinite(lc[ecol]) & (lc[ecol] > 0)
     rows = lc[det]
-    ipk = int(np.argmax(rows[fcol]))
+    ipk = int(np.argmax(rows[fcol])) if len(rows) else 0
     fit_rows = rows[ipk:]
+    if len(fit_rows) < 3:      # 2nd LAT GRB catalogue: a decay fit needs >= 3 detected points
+        write_json(rep / 'evolution.json', dict(made_utc=utc_now(), event=ev['name'], status='insufficient',
+                   reason=f'{len(fit_rows)} detected windows from the peak on; a decay fit needs >= 3',
+                   T0_decay_MET=T0d, T0_decay_source=src, preferred=None, PL={'alpha': None}))
+        print(f'evolution: only {len(fit_rows)} detected windows from the peak on; no decay fit (needs >= 3)')
+        return 0
     win = [(a - shift, b - shift) for a, b in zip(fit_rows['t0'], fit_rows['t1'])]
     if win[0][0] <= 0:
         print('evolution: the first fitted window starts before T0_decay; cannot fit a decay in log time')

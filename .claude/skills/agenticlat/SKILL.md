@@ -19,10 +19,11 @@ data:     {ft1: path, ft2: path}            # on disk; never download without th
 analysis:
   irf_key: p8_transient020e                 # GtBurst key -> P8R3_TRANSIENT020E_V3
   roi_deg: 12, zmax_deg: 100, emin_mev: 100, emax_mev: 100000
-  ts_detect: 25                             # below: 95% UL with index -2
-  diffuse: free                             # free | fixed (galactic + isotropic norms at 1)
+  ts_detect: 10                             # below: 95% UL with index -2 (2nd LAT GRB catalogue)
+  diffuse: galactic_fixed                   # LAT catalogues: Galactic at 1, isotropic fitted | free | fixed
   catalog_xml: path to a 4FGL XML
-  windows: [{name: BB1, t0: 16.80, t1: 24.06}, ...]   # s from event.t0_met
+  windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
+  binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
 evolution: {t0_met: ..., t0_source: "..."}  # optional decay T0 (else event T0)
 reference: {table: reference.ecsv, label: "..."}       # optional; columns name,t0,t1,TS,index,index_err,flux,flux_err
 ```
@@ -30,7 +31,8 @@ reference: {table: reference.ecsv, label: "..."}       # optional; columns name,
 ## Outputs (all under --out DIR)
 `check_data.json`, `prepare/`, `fits/<window>.json` (+ work folders), `report/lightcurve.ecsv`,
 `report/comparison.ecsv`, `report/figA_lightcurve.*`, `report/fig_agent_vs_reference.*`, `report/photons.ecsv`,
-`report/figB_photons.*`, `report/evolution.json`, `report/figC_decay.*`, and `summary.json` (the contract
+`report/figB_photons.*`, `report/evolution.json`, `report/figC_decay.*`, `prepare/binning.json`,
+`report/spectral_models.ecsv`, `report/timing.json`, `report/localization.json`, and `summary.json` (the contract
 response: status, products with sha256, headline numbers, warnings).
 
 ## One command
@@ -50,6 +52,11 @@ gtselect + gtmktime (quality, ROI-zenith), field sources frozen from the catalog
 Refuses unless Phase 1 passed for this exact request.
 VERIFY: recount events per window from `prepare/selected_gti.fits` (end point inclusive) and compare with the printed N.
 
+## Phase 2b — automatic bins (`bin`, when windows = auto)
+The whole span (window INT) is fitted first; photons with P(GRB) > 0.9 define the bins: log grid merged until
+each bin has >= N of them (2nd catalogue), or a bin every N (`scheme: photons`). N = 3/5/10, or auto by count.
+VERIFY: `python -c "import json;b=json.load(open('runs/EVENT/prepare/binning.json'));print(b['n_min_used'],len(b['windows']),min(w['n_P_gt_pmin_INT'] for w in b['windows']))"` (minimum >= N)
+
 ## Phase 3 — likelihood per window (`fit`)
 gtburst LATData chain, PowerLaw2 source, diffuse + frozen field, TS, fluxes, 95% UL below ts_detect, gtsrcprob with
 an assert that the GRB column exists. Never overwrites a finished window.
@@ -59,9 +66,20 @@ VERIFY: every `fits/*.json` has status ok; with a reference, `report/comparison.
 Per-photon P(GRB) from each window's model; highest-energy and first photons with P > 0.9; Fig B.
 VERIFY: sum of P(GRB) over photons ≈ sum of Npred(GRB) over windows (both in `report/`).
 
+## Phase 3b — spectral models (`spectra`)
+Windows with TS >= 25 and N >= 15 are refitted with a PL x exponential cutoff and a broken PL; a model with a
+parameter at a fit limit is never preferred (a 15-photon "cutoff" at the band edge is not a cutoff).
+VERIFY: `report/spectral_models.ecsv` — any preferred curvature has finite errors and no limit flags.
+
 ## Phase 5 — decay (`evolution`)
 PL and BPL fitted from the peak window on, models averaged over each window, AIC choice, T0 stated, T0 scan; Fig C.
 VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.json'));print(d['T0_decay_MET'],d['T0_decay_source'],d['preferred'])"`
+
+## Phase 6 — timing (`timing`) and position (`localize`)
+Onset = first photon with P > 0.9 after T0; LAT T05/T95/T90 from the P-weighted (and effective-area corrected)
+integral distribution, as in the 1st catalogue; T95 is a lower limit while the last window is a detection.
+Position: TS maximised over RA/Dec with photons > 200 MeV (bias near 100 MeV), statistical radii only.
+VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization.json'));print(l['offset_from_request_deg'],l['stat_radii_deg']['0.9'])"` (offset vs r90)
 
 ## Quality checklist
 - [ ] check-data status ok; warnings read (short windows, T0 differences)
@@ -79,6 +97,10 @@ VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.js
 - **T0:** the FT1 TRIGTIME can be a rounded value (GRB 260226A: 793795080.0 vs GBM 793795080.958).
 - **Windows from Bayesian blocks** end exactly on a photon: count end points inclusively.
 - **gtburst may freeze the index** at -2 for windows with a handful of photons.
+- **The decay index depends on the binning:** coarse bins over the peak smooth the steep early decay
+  (GRB 260226A: alpha1 = 7.6 with Bayesian-block windows, 4.9 with catalogue log bins); alpha2 is robust.
+- **Bayesian-block windows start on a photon:** gtselect drops it at the boundary; take onset and duration
+  from an automatic run, not from Bayesian-block windows.
 - **Downloads:** the FSSC data server may be down; use data on disk and ask before any download.
 
 ## Hand-off

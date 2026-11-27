@@ -21,9 +21,11 @@ def run(req, out, p_min=0.9):
     rep.mkdir(exist_ok=True)
     T0, name = float(req['event']['t0_met']), req['event']['name']
     parts = []
-    files = sorted((out / 'fits').glob('*.json'))
-    if len(files) > 1:                 # with automatic binning, use the bins, not the time-integrated window
-        files = [f for f in files if f.stem != 'INT']
+    from .likelihood import helper_windows
+    files = [f for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
+    helpers = helper_windows(out)
+    if any(f.stem not in helpers for f in files):   # automatic binning: use the bins, not INT or the parents
+        files = [f for f in files if f.stem not in helpers]
     for f in files:
         d = json.loads(f.read_text())
         pf = d.get('probability_file')

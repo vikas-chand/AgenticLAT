@@ -129,9 +129,11 @@ def refit_window(req, out, name):
 
 def run(req, out, jobs=4, ts_min=25.0, n_min=15):
     out = Path(out).resolve()
+    from .likelihood import helper_windows
+    parents = helper_windows(out) - {'INT'}
     names = []
     for f in sorted((out / 'fits').glob('*.json')):
-        if f.stem.endswith('_spectra'):
+        if f.stem.endswith('_spectra') or f.stem in parents:
             continue
         d = json.loads(f.read_text())
         if (d.get('status') == 'ok' and (d.get('TS') or 0) >= ts_min and (d.get('n_events') or 0) >= n_min

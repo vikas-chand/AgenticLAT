@@ -39,8 +39,10 @@ def _windows(out):
             index_at_bound=any(w.startswith('GRB.Index at bound') for w in d.get('warnings') or []),
             warnings='; '.join(d.get('warnings') or [])))
     rows = sorted(rows, key=lambda r: r['bin'])
-    # the time-integrated window of automatic binning is not a light-curve point
-    return [r for r in rows if r['name'] != 'INT'] or rows
+    # INT and the probability parents of automatic binning are not light-curve points
+    from .likelihood import helper_windows
+    helpers = helper_windows(out)
+    return [r for r in rows if r['name'] not in helpers] or rows
 
 
 def _xpos(t0, t1):
@@ -76,7 +78,8 @@ def run(req, out):
         return 1
     from .likelihood import all_windows
     summ_prep = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
-    expected = len([w for w in all_windows(out, summ_prep) if w['name'] != 'INT']) or 1
+    from .likelihood import helper_windows
+    expected = len([w for w in all_windows(out, summ_prep) if w['name'] not in helper_windows(out)]) or 1
     intj = out / 'fits' / 'INT.json'
     time_integrated = None
     if intj.exists() and an.get('auto_binning'):
@@ -230,7 +233,7 @@ def run(req, out):
     spec_rows = []
     for f in sorted((out / 'fits').glob('*_spectra.json')):
         sj = json.loads(f.read_text())
-        if sj['window'] == 'INT' and len(rows) > 1:
+        if sj['window'] in helper_windows(out) and len(rows) > 1:
             continue
         m = sj['models']
         c = (m.get('PLEC') or {}).get('parameters', {}).get('Cutoff') or {}
