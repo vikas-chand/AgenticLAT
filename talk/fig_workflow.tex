@@ -1,0 +1,29 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning}
+\begin{document}
+\begin{tikzpicture}[box/.style={draw, rounded corners, align=center, minimum height=11mm, minimum width=21mm,
+                    font=\sffamily\small, fill=blue!4}, arr/.style={-{Stealth[length=2.2mm]}, thick},
+                    note/.style={draw, rounded corners, align=center, font=\sffamily\small, minimum width=150mm}]
+  \node[box, fill=gray!10] (req) {request\\(JSON)};
+  \node[box, right=4mm of req] (chk) {data\\check};
+  \node[box, right=4mm of chk] (prep) {selection\\+ sky model};
+  \node[box, right=4mm of prep] (bin) {parent\\windows, bins};
+  \node[box, right=4mm of bin] (fit) {likelihood\\per bin};
+  \node[box, right=4mm of fit] (spec) {spectral\\models};
+  \node[box, right=4mm of spec] (pho) {photon\\probabilities};
+  \node[box, right=4mm of pho] (evo) {decay,\\onset, T90};
+  \node[box, right=4mm of evo] (loc) {position};
+  \node[box, right=4mm of loc, fill=gray!10] (out) {report +\\summary.json};
+  \foreach \a/\b in {req/chk,chk/prep,prep/bin,bin/fit,fit/spec,spec/pho,pho/evo,evo/loc,loc/out} \draw[arr] (\a) -- (\b);
+  \node[note, below=10mm of fit, xshift=12mm, fill=green!5] (sk)
+       {\textbf{harness}: one skill (Markdown, VERIFY per phase) \;+\; tools (Fermitools, gtburst, pyLikelihood) \;+\; one command
+        \\ driven by any coding agent: Claude Code, Codex, \dots};
+  \node[note, above=10mm of fit, xshift=12mm, fill=orange!6] (rec)
+       {\textbf{checks, not gates}: refusals stop the run \;$\cdot$\; window identities \;$\cdot$\; SHA-256 of every product
+        \;$\cdot$\; \texttt{agenticlat verify}};
+  \foreach \s in {chk,bin,fit,evo,loc} \draw[arr, dashed, gray] (sk) -- (\s);
+  \foreach \s in {chk,fit,out} \draw[arr, dotted, gray] (\s) -- (rec);
+\end{tikzpicture}
+\end{document}
