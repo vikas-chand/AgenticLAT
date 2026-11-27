@@ -95,6 +95,15 @@ def run(req, out):
                             n_photons_P_gt_pmin=bjd['n_photons_P_gt_pmin'])
     failed = [r['name'] for r in rows if r['status'] not in ('ok',)]
 
+    # windows shorter than one row of the spacecraft file get an uncertain exposure (up to 27% for 1-s windows
+    # with 30-s rows, GRB 260226A referee test); flag them
+    from astropy.io import fits as _fits
+    with _fits.open(json.loads((out / 'prepare' / 'prepare_summary.json').read_text())['ft2_path']) as h:
+        sc = h['SC_DATA'].data
+        cadence = float(np.median(sc['STOP'] - sc['START']))
+    for r in rows:
+        r['ft2_cadence_s'] = cadence
+        r['short_window'] = bool((r['t1'] - r['t0']) < cadence)
     lc = Table(rows=rows)
     lc.meta.update(event=ev['name'], T0_MET=float(ev['t0_met']), energy_band_MeV=[emin, emax],
                    irf_key=an['irf_key'], ts_detect=float(an['ts_detect']), made_utc=utc_now(),
@@ -283,7 +292,10 @@ def run(req, out):
                         median_flux_ratio=float(np.nanmedian([c['flux_ratio'] for c in cmp_rows])) if cmp_rows else None,
                         max_abs_index_diff_sigma=float(np.nanmax(np.abs([c['index_diff_sigma'] for c in cmp_rows])))
                         if cmp_rows and np.isfinite([c['index_diff_sigma'] for c in cmp_rows]).any() else None),
-        warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']])
+        warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']]
+        + ([f"{sum(r['short_window'] for r in rows)} windows are shorter than one {cadence:.0f}-s row of the spacecraft "
+            f"file: their exposure may be off by up to ~27% (use a 1-s pointing file, data.ft2_fine)"]
+           if cadence > 2 and any(r['short_window'] for r in rows) else []))
     write_json(out / 'summary.json', summary)
 
     print(f"report: {len(rows)}/{expected} windows, {len(det)} detected, failed={failed or 'none'}")

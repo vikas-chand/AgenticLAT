@@ -60,6 +60,10 @@
         },
         "ft2": {
           "type": "string"
+        },
+        "ft2_fine": {
+          "type": "string",
+          "description": "1-s pointing file (FT2 format); replaces ft2 everywhere when given"
         }
       }
     },
@@ -126,7 +130,7 @@
             "cube",
             "direct"
           ],
-          "default": "cube",
+          "default": "direct",
           "description": "Point-source exposure: livetime cube (gtltcube) or direct FT2 integration (expCube=None)."
         },
         "windows": {

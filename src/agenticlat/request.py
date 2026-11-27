@@ -27,7 +27,8 @@ DEFAULTS = dict(
     ul_index=-2.0,
     galactic='free',                  # 'free' (norm 0.7-1.3) or 'none'
     diffuse='galactic_fixed',         # LAT GRB catalogues: galactic at 1, isotropic fitted; also 'free' or 'fixed' (both at 1)
-    exposure='cube',                  # point-source exposure: 'cube' (gtltcube) or 'direct' (FT2 integration, expCube=None)
+    exposure='direct',                # point-source exposure: 'direct' (FT2 integration, expCube=None) or 'cube' (gtltcube)
+                                      # PI decision 26 Nov, from the 1-s pointing referee test on GRB 260226A
     windows='auto',                   # 'auto' (see binning) or a list of {name, t0, t1} in s from t0_met
     binning=None,                     # auto: {span: [t0, t1], scheme: log_merge|photons, min_photons: 3|5|10|'auto',
                                       #        p_min: 0.9, per_decade: 20}; defaults in BINNING
@@ -66,6 +67,12 @@ def load(path):
     ft1 = data['ft1'] if isinstance(data['ft1'], list) else [data['ft1']]
     data['ft1'] = [_resolve(base, p) for p in ft1]
     data['ft2'] = _resolve(base, data['ft2'])
+    if data.get('ft2_fine'):
+        # a 1-s pointing file (FT2 format) replaces the 30-s file everywhere: windows shorter than one 30-s row
+        # get their exposure wrong by up to 27% otherwise (GRB 260226A referee test, 26 Nov)
+        data['ft2_coarse'] = data['ft2']
+        data['ft2'] = _resolve(base, data['ft2_fine'])
+        data['ft2_fine'] = data['ft2']
     an = dict(DEFAULTS)
     an.update(req.get('analysis') or {})
     if an['catalog_xml']:

@@ -39,7 +39,7 @@ class RequestTests(FileCase):
 
     def test_exposure_default_and_bad_value(self):
         req = minimal_request()
-        self.assertEqual(request.load(self.write_request(req))['analysis']['exposure'], 'cube')
+        self.assertEqual(request.load(self.write_request(req))['analysis']['exposure'], 'direct')
         req['analysis']['exposure'] = 'unsupported'
         with self.assertRaisesRegex(request.RequestError, 'analysis.exposure'):
             request.load(self.write_request(req))
