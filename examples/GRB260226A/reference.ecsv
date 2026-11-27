@@ -12,7 +12,7 @@
 # meta: !!omap
 # - {label: 'by-hand gtburst analysis (LATBright s01j, canonical)'}
 # - {flux_kind: 'photon flux 0.1-100 GeV [ph cm^-2 s^-1]'}
-# - {source: /Users/salim/Desktop/LATBright/GRB260226A/results/lat_bb_parent_likelihood_gtburst.ecsv}
+# - {source: LATBright/GRB260226A/results/lat_bb_parent_likelihood_gtburst.ecsv (external project provenance)}
 # - {source_sha256: 8dba34d0014b57a35a23dd7f5f1adc96602f72209e12751dc8685f0444b89ff6}
 # - {note: T0 = MET 793795080.0; P8R3_TRANSIENT020E_V3; ROI 12 deg; zmax 100; 4FGL v17 in the original}
 # schema: astropy-2.0

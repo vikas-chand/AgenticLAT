@@ -36,8 +36,14 @@ def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
     first, last = max(t[0] - eps, lo_span), min(t[-1] + eps, hi_span)
     if scheme == 'photons':
         cuts = [first]
-        for k in range(n_min, len(t) - n_min + 1, n_min):
+        k = n_min
+        while k <= len(t) - n_min:
+            # Equal-time photons cannot be separated by a time boundary.
+            k = int(np.searchsorted(t, t[k - 1], side='right'))
+            if k > len(t) - n_min:
+                break
             cuts.append(0.5 * (t[k - 1] + t[k]))
+            k += n_min
         cuts.append(last)
         return list(zip(cuts[:-1], cuts[1:]))
     # log_merge
@@ -45,7 +51,8 @@ def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
         raise ValueError('log_merge needs the first photon after T0; use scheme "photons" or a later span start')
     n_grid = max(1, int(math.ceil(per_decade * math.log10(last / first))))
     edges = np.geomspace(first, last, n_grid + 1)
-    counts, _ = np.histogram(t, edges)
+    # Match the (start, stop] convention used to count fitted windows.
+    counts = np.diff(np.searchsorted(t, edges, side='right'))
     bins, start, acc = [], edges[0], 0
     for i, c in enumerate(counts):
         acc += c

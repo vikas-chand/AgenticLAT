@@ -6,8 +6,8 @@
     "dec_deg": 7.73
   },
   "data": {
-    "ft1": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft1_tr_bn260226443_v00.fit",
-    "ft2": "/Users/salim/Desktop/LATBright/GRB260226A/bn260226443/gll_ft2_tr_bn260226443_v00.fit"
+    "ft1": "../../data/GRB260226A/gll_ft1_tr_bn260226443_v00.fit",
+    "ft2": "../../data/GRB260226A/gll_ft2_tr_bn260226443_v00.fit"
   },
   "analysis": {
     "irf_key": "p8_transient020e",
@@ -16,7 +16,7 @@
     "emin_mev": 100,
     "emax_mev": 100000,
     "ts_detect": 25,
-    "catalog_xml": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/gll_psc_v32.xml",
+    "catalog_xml": "../../data/catalog/gll_psc_v32.xml",
     "windows": [
       {
         "name": "BB1",

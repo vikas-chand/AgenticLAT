@@ -6,8 +6,8 @@
     "dec_deg": 34.500138
   },
   "data": {
-    "ft1": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/raw/L261029110155F357373F87_EV00.fits",
-    "ft2": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/raw/L261029110155F357373F87_SC00.fits"
+    "ft1": "../../data/GRB261029A/L261029110155F357373F87_EV00.fits",
+    "ft2": "../../data/GRB261029A/L261029110155F357373F87_SC00.fits"
   },
   "analysis": {
     "irf_key": "p8_transient020e",
@@ -15,7 +15,7 @@
     "zmax_deg": 100,
     "emin_mev": 100,
     "emax_mev": 100000,
-    "catalog_xml": "/Users/salim/Desktop/Projects/GRB261029A/data/lat/gll_psc_v32.xml",
+    "catalog_xml": "../../data/catalog/gll_psc_v32.xml",
     "catalog_radius_deg": 15,
     "windows": "auto",
     "binning": {

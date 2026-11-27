@@ -33,7 +33,7 @@ def main(argv=None):
         p.add_argument('--out', required=True)
         if name in ('fit', 'spectra', 'localize', 'run'):
             p.add_argument('--window', help='only this window (fit, spectra, localize)')
-        if name in ('spectra', 'bin'):
+        if name in ('fit', 'spectra', 'bin'):
             p.add_argument('--jobs', type=int, default=4)
         if name in ('localize', 'run'):
             p.add_argument('--emin-loc', type=float, default=200.0, help='localisation energy cut in MeV (default 200)')

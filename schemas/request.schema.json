@@ -1,0 +1,340 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AgenticLAT request: one event per run",
+  "description": "Typed input contract for request.load. Defaults are annotations, not inserted by JSON Schema. The loader additionally checks interval ordering and unique window names, resolves paths, and accepts some numeric coercions. Unknown extension fields are retained.",
+  "type": "object",
+  "required": [
+    "event",
+    "data",
+    "analysis"
+  ],
+  "properties": {
+    "event": {
+      "type": "object",
+      "required": [
+        "name",
+        "t0_met",
+        "ra_deg",
+        "dec_deg"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "t0_met": {
+          "type": "number"
+        },
+        "ra_deg": {
+          "type": "number"
+        },
+        "dec_deg": {
+          "type": "number"
+        },
+        "err_deg": {
+          "type": "number"
+        },
+        "position_source": {
+          "type": "string"
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "ft1",
+        "ft2"
+      ],
+      "properties": {
+        "ft1": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "ft2": {
+          "type": "string"
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "properties": {
+        "irf_key": {
+          "type": "string",
+          "default": "p8_transient020e"
+        },
+        "roi_deg": {
+          "type": "number",
+          "default": 12.0
+        },
+        "zmax_deg": {
+          "type": "number",
+          "default": 100.0
+        },
+        "emin_mev": {
+          "type": "number",
+          "default": 100.0
+        },
+        "emax_mev": {
+          "type": "number",
+          "default": 100000.0
+        },
+        "evtype": {
+          "type": "integer",
+          "default": 3
+        },
+        "ts_detect": {
+          "type": "number",
+          "default": 10.0
+        },
+        "ts_merge": {
+          "type": "number",
+          "default": 9.0
+        },
+        "ul_cl": {
+          "type": "number",
+          "default": 0.95
+        },
+        "ul_index": {
+          "type": "number",
+          "default": -2.0
+        },
+        "galactic": {
+          "enum": [
+            "free",
+            "none"
+          ],
+          "default": "free"
+        },
+        "diffuse": {
+          "enum": [
+            "free",
+            "fixed",
+            "galactic_fixed"
+          ],
+          "default": "galactic_fixed"
+        },
+        "windows": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                null
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/definitions/window"
+              }
+            }
+          ],
+          "description": "Seconds from event.t0_met. Null or omitted means auto; requires binning.span. Explicit windows need unique names and t1 > t0 (checked by request.load).",
+          "default": "auto"
+        },
+        "binning": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Used and validated only for automatic windows; ignored for explicit windows.",
+          "default": null
+        },
+        "catalog_xml": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "catalog_radius_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Null or omitted resolves to roi_deg + 5.",
+          "default": null
+        },
+        "gti_filter": {
+          "type": "string",
+          "default": "(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)"
+        },
+        "roicut": {
+          "type": "boolean",
+          "default": true
+        },
+        "ft2_margin_s": {
+          "type": "number",
+          "default": 300.0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "windows": {
+                "enum": [
+                  "auto",
+                  null
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "binning"
+            ],
+            "properties": {
+              "binning": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/binning"
+                  },
+                  {
+                    "required": [
+                      "span"
+                    ],
+                    "properties": {
+                      "span": {
+                        "type": "array"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "evolution": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "t0_met": {
+          "type": "number",
+          "description": "Defaults to event.t0_met at execution."
+        },
+        "t0_source": {
+          "type": "string",
+          "description": "Provenance for the decay/timing origin."
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "gate": {
+      "type": "string",
+      "default": "human",
+      "description": "Legacy metadata; human or auto by convention, not validated by request.load. The run chain is autonomous regardless of this value."
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "definitions": {
+    "window": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "t0",
+            "t1"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Omitted names become w01, w02, ..."
+            },
+            "t0": {
+              "type": "number"
+            },
+            "t1": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    },
+    "binning": {
+      "type": "object",
+      "properties": {
+        "span": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Required for automatic windows; stop > start is checked by request.load.",
+          "default": null
+        },
+        "scheme": {
+          "enum": [
+            "log_merge",
+            "photons"
+          ],
+          "default": "log_merge"
+        },
+        "min_photons": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "default": "auto"
+        },
+        "p_min": {
+          "type": "number",
+          "default": 0.9
+        },
+        "per_decade": {
+          "type": "integer",
+          "default": 20
+        },
+        "parents_per_decade": {
+          "type": "number",
+          "default": 2,
+          "description": "Consumer default from binning.run; request.load preserves this extension."
+        }
+      }
+    }
+  }
+}

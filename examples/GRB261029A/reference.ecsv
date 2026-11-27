@@ -13,7 +13,7 @@
 # meta: !!omap
 # - {label: GRB 261029A record analysis (final light curve)}
 # - {flux_kind: 'photon flux 0.1-100 GeV [ph cm^-2 s^-1]'}
-# - {source: /Users/salim/Desktop/Projects/GRB261029A/results/lat/lightcurve.ecsv}
+# - {source: GRB261029A/results/lat/lightcurve.ecsv (external project provenance)}
 # - {source_sha256: a115d5637fa96c3a82360e33e05dbc4fa158c44895545dbb9e00339c1cbdc0d3}
 # - {note: 'P8R3_TRANSIENT020E_V3; ROI 10 deg; zmax 100; 4FGL-DR4 frozen within 15 deg; TS<25 -> 95% UL, index -2'}
 # schema: astropy-2.0

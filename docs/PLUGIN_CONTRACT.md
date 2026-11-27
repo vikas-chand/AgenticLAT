@@ -1,0 +1,194 @@
+# AgenticLAT host-agent contract
+
+## Invocation and lifecycle
+
+A host calls the repository launcher as a **subprocess**, without importing
+AgenticLAT. Each request describes one event and each run has its own output
+directory. From the repository root:
+
+```sh
+bin/agenticlat run --request examples/GRB260226A/request_auto.json \
+  --out runs/host_example --jobs 4
+```
+
+For a Python host, `repo` is its configured repository directory:
+
+```python
+import json
+import subprocess
+from pathlib import Path
+
+result = subprocess.run(
+    ["bin/agenticlat", "run", "--request",
+     "examples/GRB260226A/request_auto.json", "--out", "runs/host_example",
+     "--jobs", "4"],
+    cwd=repo, text=True, capture_output=True,
+)
+if result.returncode != 0:
+    raise RuntimeError((result.returncode, result.stdout, result.stderr))
+summary = json.loads((Path(repo) / "runs/host_example/summary.json").read_text())
+```
+
+The launcher activates the conda environment and configures fermitools. Calling
+the environment's Python interpreter alone does not replace this setup. The
+installed console script dispatches directly to `agenticlat.cli:main` and does
+not activate conda. `AGENTICLAT_ENV` selects the environment (default `threeML`);
+`CONDA_SH` selects the conda initialization script when discovery is insufficient.
+
+`run` chains `check-data → prepare → INT fit (automatic mode) → bin → fit →
+spectra → report → photons → evolution → timing → localize → report`. It has no
+human approval gates, including when the request contains `gate: "human"`.
+Each stage stops the chain on a nonzero return. Use a fresh output directory
+when changing requests; preparation and fit identities bind existing products
+to request hashes. Do not rewrite a completed run to bypass identity checks.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The command completed successfully; inspect product status and warnings. |
+| 1 | Failure, including an incomplete report. Preserve logs and partial products. |
+| 2 | Refusal, such as an invalid request, data mismatch or preparation identity mismatch; also CLI usage errors. |
+
+These are the analysis interface's normal codes. Uncaught errors and legacy
+string-valued `SystemExit` refusals can surface as code 1; retain diagnostics
+instead of classifying solely from text. The separate legacy `present` command
+returns 3 for awaiting approval; it is not part of `run`. `approve` and `status`
+are auxiliary gate-record commands. Never treat a pre-existing summary as proof
+that the latest process succeeded.
+
+Step-specific flags are `--jobs` (integer, default 4: `fit`, `bin`, `spectra`,
+`localize`, `run`; currently unused by standalone `localize`), `--window`
+(`fit`, `spectra`, `localize`; accepted but unused by `run`), `--emin-loc`
+(number, default 200 MeV: `localize`, `run`), and `--t0-met` / `--t0-source`
+(`evolution`, `timing`, `run`). The latter override the request's decay/timing
+origin without moving the event-relative analysis windows.
+
+## Request fields
+
+The source of truth is [`request.py`](../src/agenticlat/request.py).
+[`request.schema.json`](../schemas/request.schema.json) is a draft-07 typed
+input schema. Schema defaults are annotations: the loader inserts defaults.
+Unknown fields are retained. The loader also accepts some numeric coercions;
+hosts should send the types below. Neither schema validation nor loading checks
+that input files exist; `check-data` performs the data checks.
+
+Paths may be absolute or relative; relative paths are resolved against the
+request's directory, including catalogue and reference paths. Public requests
+should use relative paths. FT1 strings normalize to lists. The loader adds
+`_path` and `_sha256` internally; hosts do not need to supply them.
+
+| Field | Type | Required/default and meaning |
+| --- | --- | --- |
+| `event` | object | Required; one event. |
+| `event.name` | string | Required; event label. |
+| `event.t0_met` | number | Required; event time origin in mission elapsed seconds. |
+| `event.ra_deg`, `event.dec_deg` | number | Required; source coordinates in degrees. |
+| `event.err_deg` | number | Optional metadata; no loader default. |
+| `event.position_source` | string | Optional position provenance; no loader default. |
+| `data` | object | Required. |
+| `data.ft1` | string or array of strings | Required; local event FITS files. |
+| `data.ft2` | string | Required; local spacecraft FITS file. |
+| `analysis` | object | Supply explicit windows or an automatic binning span. Omitting this object leaves the default automatic mode without its required span. |
+| `reference` | object | Optional; comparison table and label. |
+| `reference.table` | string or null | Optional ECSV path; null/absent means no reference. |
+| `reference.label` | string | Optional reference label. |
+| `evolution` | object or null | Optional; passed through by the loader. |
+| `evolution.t0_met` | number | Consumer default: event T0. Applies to decay and timing. |
+| `evolution.t0_source` | string | Consumer default: event-T0 description when equal, otherwise `not stated`. |
+| `gate` | string | Loader default `human`; `human`/`auto` are legacy conventions, not a loader-validated enum. Does not gate `run`. |
+| `note` | string | Optional metadata, retained. |
+
+Analysis defaults, directly from `request.DEFAULTS`:
+
+| Field under `analysis` | Type | Default / behavior |
+| --- | --- | --- |
+| `irf_key` | string | `p8_transient020e` (GtBurst IRF key). |
+| `roi_deg` | number | 12.0. |
+| `zmax_deg` | number | 100.0. |
+| `emin_mev`, `emax_mev` | number | 100.0, 100000.0. |
+| `evtype` | integer | 3. |
+| `ts_detect` | number | 10.0; lower TS gives an upper limit. |
+| `ts_merge` | number | 9.0; retained setting, currently not used by the automatic binning implementation. |
+| `ul_cl` | number | 0.95. |
+| `ul_index` | number | −2.0, using `dN/dE ∝ E**index`. |
+| `galactic` | string | `free`; allowed `free` or `none`. `none` removes the Galactic template; normalization freedom is controlled by `diffuse`. |
+| `diffuse` | string | `galactic_fixed`; allowed `free`, `fixed`, `galactic_fixed`. |
+| `windows` | `"auto"`, null, or nonempty array | `auto`; null also selects automatic mode. Explicit entries are `{name?, t0, t1}` or `[t0, t1]`. |
+| `binning` | object or null | null in `DEFAULTS`; automatic mode fills `BINNING` defaults and requires a span. Ignored in explicit-window mode. |
+| `catalog_xml` | string or null | null; optional field-source XML. |
+| `catalog_radius_deg` | number or null | null becomes `roi_deg + 5.0`. |
+| `gti_filter` | string | `(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)`. |
+| `roicut` | boolean | true. |
+| `ft2_margin_s` | number | 300.0. |
+
+Window times are seconds from `event.t0_met`. Names omitted from explicit
+entries become `w01`, `w02`, etc. The loader rejects empty lists, repeated names
+and intervals with `t1 <= t0`. It does not enforce contiguity or non-overlap of
+explicit windows. Automatic mode creates an `INT` window spanning the requested
+range and sets the internal `analysis.auto_binning` flag. `bin` later writes
+the actual light-curve windows to the output directory.
+
+| Field under `analysis.binning` | Type | Default / behavior |
+| --- | --- | --- |
+| `span` | array of two numbers | null in `BINNING`; required in automatic mode, with stop > start. |
+| `scheme` | string | `log_merge`; alternative `photons`. |
+| `min_photons` | positive integer or `"auto"` | `auto`: 3 below 100 selected photons, 5 below 300, else 10. Explicit positive integers are retained. |
+| `p_min` | number | 0.9; probability selection is strictly greater than this value. |
+| `per_decade` | integer | 20; logarithmic grid density. |
+| `parents_per_decade` | number | 2 in `binning.run`, not `request.BINNING`; retained extension controlling parent-window density. |
+
+Draft-07 cannot compare array endpoints or enforce uniqueness of one property
+across array objects. Interval ordering and unique window names therefore
+remain loader checks, tested separately. Physical ranges and IRF availability
+are not all validated by the loader; consult `check_data.json` findings.
+
+## Response: `summary.json`
+
+These fields are written by [`report.py`](../src/agenticlat/report.py), after
+reading fit results and any available optional products. Nonfinite numbers are
+serialized as JSON null. Optional sections may be absent; older saved summaries
+can predate newer fields.
+
+| Top-level field | Type | Meaning |
+| --- | --- | --- |
+| `status` | string | `ok` when all expected reported windows are present and none failed; otherwise `incomplete`. This alone does not certify every later analysis step or scientific quality. |
+| `made_utc` | string | Report creation timestamp. |
+| `event` | string | Event name. |
+| `T0_MET` | number | Event/window time origin. |
+| `steps_done` | array of strings | Base list `check-data`, `prepare`, `fit`, `report`; adds `photons`, `evolution`, `spectra`, `timing`, `localize` when their report products exist. `bin` is not listed. |
+| `products` | array of objects | Each has `path` (string) and `sha256` (string). Lists report products, not every work file. Paths are absolute in current reports. |
+| `headline` | object | Fields below. |
+| `comparison` | object | Reference label and comparison statistics below; present even without a reference. |
+| `warnings` | array of strings | Window-prefixed fit warnings. These are not an aggregation of all data-check findings; read `check_data.json` too. |
+
+Headline fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `n_windows`, `n_expected`, `n_detected` | integer | Reported, expected and detected light-curve windows; helpers excluded when light-curve rows exist. |
+| `failed` | array of strings | Names of reported windows whose status is not `ok`. Missing rows are reflected by the expected count. |
+| `TS_max` | number or null | Maximum TS among successful reported windows. |
+| `max_photon_MeV` | number or null | Highest event energy in those windows, without a source-probability cut. |
+| `first_window_detected` | string or null | First detected window in report order. |
+| `time_integrated` | object or null | Automatic-mode `INT` result: `status`, `TS`, `index`, `index_err`, `photon_flux`, `photon_flux_err`, `energy_flux`, `energy_flux_err`, `n_events`, `Npred`, `span_s`. Individual values may be null. |
+| `binning` | object or null | `scheme`, `n_min`, `n_bins`, `n_photons_P_gt_pmin` when the binning record exists. |
+| `max_energy_photon`, `first_photon_above_100MeV`, `first_photon_above_1GeV` | optional object or null | Probability-selected photons: numeric `t`, `energy_MeV`, `P_GRB`, and string `window`. `t` uses event T0. |
+| `decay` | optional object | `T0_decay_MET`, `T0_decay_source`, `preferred`, `PL_alpha`, `BPL`, `delta_AIC_PL_minus_BPL`. `BPL` is null or `{alpha1, alpha2, t_break}`; fit results can be null for insufficient data. Break time is in seconds from decay T0. Full errors and scan live in `report/evolution.json`. |
+| `spectral_models` | optional object | Integer `n_windows`; `preferred_counts` mapping `PL`, `PLEC`, `BPL` to counts; `windows_preferring_curvature` list. |
+| `timing` | optional object | `onset_s` (number/null), `T0_source` (string), `T05`, `T95`, `T90` (numbers/null, seconds from timing T0), `T95_is_lower_limit` (boolean). Full origin and errors are in `report/timing.json`. |
+| `localization` | optional object | `window`, `best_ra_deg`, `best_dec_deg`, `stat_radii_deg` (keys `0.68`, `0.9`, `0.95`), `offset_from_request_deg`, `peak_TS`. All radii and coordinates are in degrees; radii are statistical only. |
+
+Photon flux is in photons cm^-2 s^-1; energy flux is in erg cm^-2 s^-1. Spectral
+indices use the negative-index convention. `T90` is a duration rather than an
+absolute timestamp. The generic maximum-energy event and the
+probability-selected maximum-energy photon need not be the same event.
+
+`comparison` contains `reference` (string/null), `n_matched` (integer),
+`median_TS_ratio`, `median_flux_ratio`, and `max_abs_index_diff_sigma`
+(numbers/null). Ratios are agent/reference. Differences use errors added in
+quadrature; shared photons mean these errors do not represent independent
+analyses. The comparison flux type follows the reference table's `flux_kind`
+metadata. No reference produces a zero match count and null statistics.
+
+After a successful process, inspect `status`, window counts, warnings, relevant
+optional sections, and product hashes. Detailed numerical products remain in
+the ECSV/JSON report files; stdout is a progress log, not the machine contract.
