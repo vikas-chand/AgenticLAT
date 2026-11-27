@@ -3,6 +3,7 @@
 Exit codes (the plugin contract): 0 ok, 1 failed, 2 refused, 3 awaiting approval.
 """
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -51,6 +52,20 @@ def main(argv=None):
     p.add_argument('--out', required=True)
     p.add_argument('--step', required=True)
     p.add_argument('--by', required=True)
+    p = sub.add_parser('catalog-requests', help='write benchmark requests from the LAT GRB catalog table')
+    p.add_argument('--catalog', required=True)
+    p.add_argument('--data-root', required=True, help='folder with one sub-folder per trigger (bnYYMMDDFFF)')
+    p.add_argument('--out', required=True)
+    p.add_argument('--bn', nargs='*', help='only these triggers')
+    p.add_argument('--catalog-xml', help='4FGL XML for the field sources')
+    p = sub.add_parser('batch', help='run several requests, one output folder each; finished runs are skipped')
+    p.add_argument('requests', nargs='+')
+    p.add_argument('--out-root', required=True)
+    p.add_argument('--jobs', type=int, default=4)
+    p = sub.add_parser('catalog-compare', help='population comparison of finished benchmark runs with the catalog')
+    p.add_argument('--runs', required=True)
+    p.add_argument('--catalog', required=True)
+    p.add_argument('--out', required=True)
     p = sub.add_parser('verify', help='check that the products in summary.json are unchanged since the run')
     p.add_argument('--out', required=True)
     p = sub.add_parser('status')
@@ -116,6 +131,26 @@ def main(argv=None):
             if code:
                 return code
         return 0
+    if args.cmd == 'catalog-requests':
+        from . import catalog
+        made, _ = catalog.make_requests(args.catalog, args.data_root, args.out, bns=args.bn, catalog_xml=args.catalog_xml)
+        return 0 if made else 1
+    if args.cmd == 'catalog-compare':
+        from . import catalog
+        return catalog.compare(args.runs, args.catalog, args.out)
+    if args.cmd == 'batch':
+        codes = {}
+        for r in args.requests:
+            o = Path(args.out_root) / Path(r).stem
+            if (o / 'summary.json').exists() and json.loads((o / 'summary.json').read_text()).get('status') == 'ok':
+                print(f'batch: {o.name} already done; skipped')
+                codes[o.name] = 0
+                continue
+            codes[o.name] = _sub(['run', '--request', r, '--out', str(o), '--jobs', str(args.jobs)])
+            print(f'batch: {o.name} -> exit {codes[o.name]}')
+        bad = {k: v for k, v in codes.items() if v}
+        print(f'batch: {len(codes) - len(bad)} of {len(codes)} runs ok' + (f'; not ok: {bad}' if bad else ''))
+        return 1 if bad else 0
     if args.cmd == 'verify':
         from . import verify
         return verify.run(args.out)
