@@ -185,7 +185,7 @@ def run(req, out):
         ax2.legend(loc='lower right', fontsize=11)
     ax2.set_xlabel(rf'$t - T_0$ [s]   ($T_0$ = MET {float(ev["t0_met"]):.3f})')
     ax1.legend(loc='lower left')
-    ax1.text(0.97, 0.93, ev['name'], transform=ax1.transAxes, ha='right', va='top')
+    ax1.set_title(ev['name'], loc='left', fontsize=16)
     figA = style.save_fig(fig, str(rep / 'figA_lightcurve'))
 
     figC = []

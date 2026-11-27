@@ -182,7 +182,7 @@ def run(req, out, t0_met=None, t0_source=None):
     axr.set_ylabel(rf"$\chi$ ({res['preferred']})", fontsize=15)
     axr.set_xlabel(rf'$t - T_0$ [s]   ($T_0$ = MET {T0d:.3f}, {src.split(",")[0]})', fontsize=14)
     ax.legend(loc='lower left', fontsize=10)
-    ax.text(0.97, 0.95, ev['name'], transform=ax.transAxes, ha='right', va='top')
+    ax.set_title(ev['name'], loc='left', fontsize=16)
     d = np.array([s['t0_shift_s'] for s in scan])
     axs.plot(d, [s['alpha_PL'] for s in scan], 'o--', color='0.35', ms=4, label=r'PL $\alpha$')
     if scan[0]['alpha1'] is not None:
