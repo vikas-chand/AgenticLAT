@@ -15,12 +15,14 @@ The run is autonomous (no human gates). It stops by itself on a refusal (exit 2)
 ## Inputs (request.json; relative paths resolve against the request's folder)
 ```yaml
 event:    {name: "GRB 260226A", t0_met: 793795080.0, ra_deg: 41.93, dec_deg: 7.73, position_source: "GCN ..."}
-data:     {ft1: path, ft2: path}            # on disk; never download without the user's OK
+data:     {ft1: path, ft2: path, ft2_fine: path}   # on disk; ft2_fine = 1-s pointing file; never download without OK
 analysis:
   irf_key: p8_transient020e                 # GtBurst key -> P8R3_TRANSIENT020E_V3
   roi_deg: 12, zmax_deg: 100, emin_mev: 100, emax_mev: 100000
   ts_detect: 10                             # below: 95% UL with index -2 (2nd LAT GRB catalogue)
-  diffuse: galactic_fixed                   # LAT catalogues: Galactic at 1, isotropic fitted | free | fixed
+  diffuse: galactic_fixed                   # LAT catalogues: Galactic at 1, isotropic fitted | free | fixed | isotropic_prior
+  exposure: direct                          # direct FT2 integration | cube (gtltcube)
+  roicut: true                              # false = limb mode (photon zenith cut, same cut in the cube; needs exposure cube)
   catalog_xml: path to a 4FGL XML
   windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
   binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
@@ -81,6 +83,19 @@ integral distribution, as in the 1st catalogue; T95 is a lower limit while the l
 Position: TS maximised over RA/Dec with photons > 200 MeV (bias near 100 MeV), statistical radii only.
 VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization.json'));print(l['offset_from_request_deg'],l['stat_radii_deg']['0.9'])"` (offset vs r90)
 
+## Phase 6b — soft component (`soft`)
+After the peak, a sliding window of >= 40 s: flag the burst if the weighted mean photon index is <= -3 and >= 2 sigma
+softer than -2.5 (GRB 260226A-like long, soft LAT emission; typical extended emission has an index near -2).
+VERIFY: `python -c "import json;print(json.load(open('runs/EVENT/report/soft_component.json'))['flagged'])"`
+
+## Benchmark against the LAT GRB catalog (many events)
+`bin/agenticlat catalog-requests --catalog fermilgrb.csv --data-root DATA --out runs/bench/requests` writes, per burst,
+the catalog's own windows (GBM, LAT, BEST; the catalog's event class; limb mode above zenith 88 deg) and an automatic
+request; `bin/agenticlat batch runs/bench/requests/*.json --out-root runs/bench` runs them (finished runs are skipped);
+`bin/agenticlat catalog-compare --runs runs/bench --catalog fermilgrb.csv --out runs/bench/compare` tabulates agent vs
+catalog and writes NARRATIVE.md per run. On a cluster: hpc/ scripts, one burst per array task — only through the
+channel the user names, never on a login node.
+
 ## Quality checklist
 - [ ] check-data status ok; warnings read (short windows, T0 differences)
 - [ ] all windows fitted; indices fixed or at a fit limit are flagged in Fig A, not reported as measurements
@@ -102,6 +117,11 @@ VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization
 - **Bayesian-block windows start on a photon:** gtselect drops it at the boundary; take onset and duration
   from an automatic run, not from Bayesian-block windows.
 - **Downloads:** the FSSC data server may be down; use data on disk and ask before any download.
+- **Limb bursts** (source zenith > zmax - ROI): the ROI cut leaves no good time; check-data refuses and names limb mode.
+- **TS vs the LAT GRB catalog:** flux and index agree within a few percent, TS does not — it depends on how the
+  isotropic background is constrained (free: ~30% lower; 15% prior: ~10% higher). Report it, do not tune to it.
+- **Near the limb, good-time conventions differ:** GRB 190114C's catalog GBM-window flux implies good time ending
+  near 40 s; ours runs while the source is above the 100 deg limit.
 
 ## Hand-off
 `summary.json` is the response a host agent reads (see the plugin contract). Light curves feed population work
