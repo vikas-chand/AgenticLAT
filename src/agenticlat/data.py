@@ -151,8 +151,8 @@ def check(req):
             zt0 = float(zen[np.argmin(np.abs(a))])
             if dead and len(dead) == len(wins):
                 add('refuse', 'limb', f'source zenith > {zlim:g} deg (zmax - roi) in every window (zenith at T0 '
-                    f'{zt0:.1f} deg): the ROI cut leaves no good time. A limb analysis needs roicut off with the same '
-                    f'zenith cut in the exposure (not supported yet)')
+                    f'{zt0:.1f} deg): the ROI cut leaves no good time. Use limb mode: analysis.roicut false with analysis.exposure '
+                    f'"cube" (photon zenith cut, the same cut in the livetime cube)')
             elif dead:
                 add('warn', 'limb', f'{len(dead)} of {len(wins)} windows lose all good time to the ROI zenith cut '
                     f'(source zenith > {zlim:g} deg): {", ".join(dead[:6])}')

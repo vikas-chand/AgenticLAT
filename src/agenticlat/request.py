@@ -83,6 +83,10 @@ def load(path):
         raise RequestError("analysis.galactic must be 'free' or 'none'")
     if an['exposure'] not in ('cube', 'direct'):
         raise RequestError("analysis.exposure must be 'cube' or 'direct'")
+    if not an.get('roicut', True) and an['exposure'] != 'cube':
+        # limb mode: photons are cut at zmax one by one, so the exposure must carry the same zenith cut, which only
+        # the livetime cube can (gtltcube zmax); direct FT2 integration cannot apply it
+        raise RequestError("analysis.roicut false (limb mode) needs analysis.exposure 'cube'")
     if an['diffuse'] not in ('free', 'fixed', 'galactic_fixed', 'isotropic_prior'):
         raise RequestError("analysis.diffuse must be 'free', 'fixed', 'galactic_fixed' or 'isotropic_prior'")
     wins = []

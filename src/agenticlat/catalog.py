@@ -66,6 +66,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         with fits.open(ft2) as h:                          # the span must also lie inside the spacecraft file
             span_end = min(span_end, float(h['SC_DATA'].data['STOP'].max()) - t0)
         irf_key = (r.get('irfs') or 'P8_TRANSIENT020E').strip().lower()   # the catalog's event class per burst
+        zen = _f(r.get('zenith'))
+        limb = zen is not None and zen > 100.0 - 12.0                     # zmax - roi with the default cuts
         event = dict(name=r.get('gcn_name') or r['name'], trigger_id=bn, t0_met=t0, t0_source='FERMILGRB trigger_met',
                      ra_deg=_f(r['ra']), dec_deg=_f(r['dec']), pos_err_deg=_f(r.get('error_radius')),
                      position_source='FERMILGRB ra/dec')
@@ -73,6 +75,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         if pt:
             data['ft2_fine'] = str(Path(pt).resolve())
         an_common = dict(irf_key=irf_key, **(dict(catalog_xml=catalog_xml) if catalog_xml else {}))
+        if limb:   # burst near the Earth's limb at trigger: photon zenith cut with the same cut in the livetime cube
+            an_common.update(roicut=False, exposure='cube')
         # catalog windows
         wins, ref = [], []
         for tag in ('gbm', 'lat', 'best'):

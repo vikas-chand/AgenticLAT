@@ -44,6 +44,14 @@ class RequestTests(FileCase):
         with self.assertRaisesRegex(request.RequestError, 'analysis.exposure'):
             request.load(self.write_request(req))
 
+    def test_limb_mode_needs_cube_exposure(self):
+        req = minimal_request()
+        req['analysis']['roicut'] = False
+        with self.assertRaisesRegex(request.RequestError, 'limb mode'):
+            request.load(self.write_request(req))
+        req['analysis']['exposure'] = 'cube'
+        self.assertFalse(request.load(self.write_request(req))['analysis']['roicut'])
+
     def test_bad_binning_scheme_refused(self):
         req = minimal_request()
         req['analysis']['binning']['scheme'] = 'unsupported'

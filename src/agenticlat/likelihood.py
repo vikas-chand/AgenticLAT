@@ -4,7 +4,8 @@ Provenance: GRB 261029A results/lat/scripts/fit_window.py (2026-10-29), itself f
 an earlier single-burst analysis (fit_lat_bin.py) and LATBright GRB 260226A s01j. Kept unchanged:
 - the gtburst LATData chain and its native Minuit optimiser;
 - a livetime cube per window from an FT2 subset of +-300 s (gtltcube zmax=180, because the
-  zenith cut is already applied to the good time intervals by gtmktime roicut=yes);
+  zenith cut is already applied to the good time intervals by gtmktime roicut=yes; with roicut off — limb mode —
+  the cube takes the photons' zenith cut instead, zmax = analysis.zmax_deg);
 - the printer replaced, so TS is not ceil()-ed and fields are not rounded;
 - native 95% upper limits with the index fixed at -2 (Bayesian UL; IntegralUpperLimit for
   zero events);
@@ -133,7 +134,8 @@ def _fit(req, row, work, summary):
                 h['SC_DATA'].header['TSTOP'] = self.tmax + m
                 h.flush()
             params = dict(evfile=self.eventFile, scfile=str(temp), outfile=f'{self.rootName}_ltcube.fit',
-                          dcostheta=.025, binsz=1, phibins=1, clobber='no', zmax=180)
+                          dcostheta=.025, binsz=1, phibins=1, clobber='no',
+                          zmax=180 if an.get('roicut', True) else float(an['zmax_deg']))
             for k, v in params.items():
                 self.gtltcube[k] = v
             self.gtltcube.run()
