@@ -2,8 +2,10 @@
 
 - Time origin T0_decay is stated explicitly: request "evolution": {"t0_met", "t0_source"}, or the CLI
   --t0-met/--t0-source, or else the event T0. It need not equal the T0 used to define the windows.
-- Fitted windows: detections from the peak-flux window onward. Each model is averaged over each window
-  (not evaluated at the window centre), which matters for the long late windows.
+- Fitted windows: detections from the peak-flux window onward. Each model is averaged over the GOOD TIME inside each
+  window (not evaluated at the window centre, and not over gaps), assuming a constant effective area within the good
+  time; the exact observable would weight by A_eff(t), which is not computed here (29 Nov review, answer d).
+- Observable: photon flux unless the request says evolution.flux_kind = 'energy'; never inferred from other files.
 - Fit statistic: chi^2 on log10 flux with symmetric log errors; model choice by AIC (Delta AIC = PL - BPL).
 - The decay index depends on T0_decay, so the fit is repeated over a scan of T0 shifts.
 """
@@ -15,9 +17,25 @@ import numpy as np
 from .util import utc_now, write_json
 
 
-def _avg(f, t0, t1):
-    t = np.geomspace(t0, t1, 257)
-    return np.trapz(f(t), t) / (t1 - t0)
+def _avg(f, t0, t1, pieces=None):
+    """Mean of f over the good-time pieces of [t0, t1] (the whole window when pieces is None or empty)."""
+    pieces = pieces or [(t0, t1)]
+    num = 0.0
+    for a, b in pieces:
+        t = np.geomspace(a, b, 257)
+        num += np.trapz(f(t), t)
+    return num / sum(b - a for a, b in pieces)
+
+
+def good_pieces(win, gti):
+    """Good-time pieces of each window; gti None means the whole window is good."""
+    if not gti:
+        return [None] * len(win)
+    out = []
+    for a, b in win:
+        pc = [(max(x, a), min(y, b)) for x, y in gti if min(y, b) > max(x, a)]
+        out.append(pc or None)
+    return out
 
 
 def _pl(p, tref):
@@ -29,11 +47,12 @@ def _bpl(p):
     return lambda t: 10 ** p[0] * np.where(t < tb, (t / tb) ** (-p[1]), (t / tb) ** (-p[2]))
 
 
-def _fit(win, y, sy, model, p0, bounds):
+def _fit(win, y, sy, model, p0, bounds, pieces=None):
     from scipy.optimize import least_squares
+    pieces = pieces or [None] * len(win)
 
     def resid(p):
-        m = np.array([_avg(model(p), a, b) for a, b in win])
+        m = np.array([_avg(model(p), a, b, pc) for (a, b), pc in zip(win, pieces)])
         return (np.log10(np.clip(m, 1e-300, None)) - y) / sy
     lo, hi = np.asarray(bounds[0], float), np.asarray(bounds[1], float)
     p0 = np.clip(np.asarray(p0, float), lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo))   # grid edges can sit a hair outside
@@ -48,15 +67,17 @@ def _fit(win, y, sy, model, p0, bounds):
     return r.x, err, chi2
 
 
-def fit_decay(win, flux, ferr, tmin_allowed=None):
-    """win: list of (t0, t1) in s from T0_decay (t0 > 0); flux, ferr: linear values. Returns dict."""
+def fit_decay(win, flux, ferr, tmin_allowed=None, gti=None):
+    """win: list of (t0, t1) in s from T0_decay (t0 > 0); flux, ferr: linear values; gti: good-time intervals in the
+    same time frame (None: whole windows). Returns dict."""
     win = [(float(a), float(b)) for a, b in win]
+    pcs = good_pieces(win, gti)
     y = np.log10(flux)
     sy = np.asarray(ferr) / np.asarray(flux) / np.log(10)
     n = len(win)
     tref = float(np.sqrt(win[0][0] * win[-1][1]))
     out = dict(n_points=n, t_ref=tref)
-    p, e, chi2 = _fit(win, y, sy, lambda q: _pl(q, tref), [float(np.median(y)), 1.5], ([-30, -5], [5, 15]))
+    p, e, chi2 = _fit(win, y, sy, lambda q: _pl(q, tref), [float(np.median(y)), 1.5], ([-30, -5], [5, 15]), pcs)
     out['PL'] = dict(log10_F_ref=p[0], alpha=p[1], alpha_err=e[1], chi2=chi2, dof=n - 2, AIC=chi2 + 4)
     if n >= 6:
         mids = np.sqrt([a * b for a, b in win])
@@ -64,10 +85,10 @@ def fit_decay(win, flux, ferr, tmin_allowed=None):
         best = None
         for ltb in np.linspace(lo, hi, 25):     # profile the break time, then free it
             q, _, c = _fit(win, y, sy, _bpl, [float(np.interp(ltb, np.log10(mids), y)), 3.0, 1.5, ltb],
-                           ([-30, -5, -5, ltb - 1e-6], [5, 15, 15, ltb + 1e-6]))
+                           ([-30, -5, -5, ltb - 1e-6], [5, 15, 15, ltb + 1e-6]), pcs)
             if best is None or c < best[1]:
                 best = (q, c)
-        q, e, chi2 = _fit(win, y, sy, _bpl, best[0], ([-30, -5, -5, lo], [5, 15, 15, hi]))
+        q, e, chi2 = _fit(win, y, sy, _bpl, best[0], ([-30, -5, -5, lo], [5, 15, 15, hi]), pcs)
         tb = 10 ** q[3]
         if min(abs(q[3] - lo), abs(q[3] - hi)) < 0.01:
             out['BPL_warning'] = 'break time at the edge of its allowed range (second to second-last window centre)'
@@ -78,7 +99,22 @@ def fit_decay(win, flux, ferr, tmin_allowed=None):
     else:
         out['preferred'] = 'PL'
         out['note'] = f'BPL not fitted: {n} points (needs >= 6)'
+    out['adequacy'] = adequacy(out[out['preferred']], n, out.get('BPL_warning') if out['preferred'] == 'BPL' else None)
     return out
+
+
+def adequacy(m, n, warning=None):
+    """Separate from the AIC preference (29 Nov review, #13): goodness of fit of the preferred model. The p-value is
+    descriptive only: bins and the peak are chosen from the data and upper limits are left out, so this is not a
+    calibrated chi-square test."""
+    from scipy.stats import chi2 as chi2_dist
+    dof = int(m['dof'])
+    p = float(chi2_dist.sf(m['chi2'], dof)) if dof > 0 else None
+    k = n - dof
+    aicc = m['AIC'] + (2 * k * (k + 1) / (n - k - 1) if n - k - 1 > 0 else float('inf'))
+    return dict(chi2=float(m['chi2']), dof=dof, chi2_per_dof=float(m['chi2'] / dof) if dof > 0 else None,
+                p_nominal=p, AICc=float(aicc), poor_fit=bool(p is not None and p < 0.01),
+                break_at_edge=bool(warning), note='descriptive; relative preference (AIC) is not adequacy')
 
 
 def run(req, out, t0_met=None, t0_source=None):
@@ -94,11 +130,12 @@ def run(req, out, t0_met=None, t0_source=None):
     src = t0_source or evo.get('t0_source') or ('event T0 (window T0)' if T0d == T0w else 'not stated')
     shift = T0d - T0w                       # t_decay = t_window - shift
     lc = Table.read(rep / 'lightcurve.ecsv')
-    ref_kind = None
-    cmp = rep / 'comparison.ecsv'
-    if cmp.exists():
-        ref_kind = str(Table.read(cmp).meta.get('flux_kind', ''))
-    kind = 'energy' if ref_kind and ref_kind.startswith('energy') else 'photon'
+    kind = str(evo.get('flux_kind', 'photon'))
+    if kind not in ('photon', 'energy'):
+        print(f"evolution: evolution.flux_kind must be 'photon' or 'energy', not {kind!r}")
+        return 2
+    gti_w = json.loads((out / 'prepare' / 'prepare_summary.json').read_text()).get('gtis_relative_s')
+    gti = [(float(a) - shift, float(b) - shift) for a, b in gti_w] if gti_w else None
     fcol, ecol = ('energy_flux', 'energy_flux_err') if kind == 'energy' else ('photon_flux', 'photon_flux_err')
     det = (lc['status'] == 'ok') & (~lc['upper_limit']) & np.isfinite(lc[fcol]) & np.isfinite(lc[ecol]) & (lc[ecol] > 0)
     rows = lc[det]
@@ -121,14 +158,15 @@ def run(req, out, t0_met=None, t0_source=None):
     if win[0][0] <= 0:
         print('evolution: the first fitted window starts before T0_decay; cannot fit a decay in log time')
         return 1
-    res = fit_decay(win, np.asarray(fit_rows[fcol]), np.asarray(fit_rows[ecol]))
+    res = fit_decay(win, np.asarray(fit_rows[fcol]), np.asarray(fit_rows[ecol]), gti=gti)
 
     # T0 scan: shift the origin from well before the trigger to just before the first fitted window
     t_first = win[0][0]
     scan = []
     for d in np.linspace(-0.5 * t_first, 0.9 * t_first, 15):
         w2 = [(a - d, b - d) for a, b in win]
-        r2 = fit_decay(w2, np.asarray(fit_rows[fcol]), np.asarray(fit_rows[ecol]))
+        g2 = [(a - d, b - d) for a, b in gti] if gti else None
+        r2 = fit_decay(w2, np.asarray(fit_rows[fcol]), np.asarray(fit_rows[ecol]), gti=g2)
         scan.append(dict(t0_shift_s=float(d), alpha_PL=r2['PL']['alpha'], chi2_PL=r2['PL']['chi2'],
                          alpha1=r2.get('BPL', {}).get('alpha1'), alpha2=r2.get('BPL', {}).get('alpha2'),
                          t_break=r2.get('BPL', {}).get('t_break'), chi2_BPL=r2.get('BPL', {}).get('chi2')))
@@ -139,8 +177,10 @@ def run(req, out, t0_met=None, t0_source=None):
         if ps.get('first_above_100MeV'):
             first_photon = ps['first_above_100MeV']['t'] - shift
     result = dict(made_utc=utc_now(), event=ev['name'], T0_decay_MET=T0d, T0_decay_source=src,
-                  T0_windows_MET=T0w, flux_kind=kind, fitted_windows=list(fit_rows['name']),
-                  fit_statistic='chi2 on log10 flux; models averaged over each window', **res,
+                  T0_windows_MET=T0w, flux_kind=kind,
+                  flux_kind_source='request evolution.flux_kind' if 'flux_kind' in evo else 'default (photon flux)',
+                  window_average='model averaged over the good time in each window, constant A_eff assumed', fitted_windows=list(fit_rows['name']),
+                  fit_statistic='chi2 on log10 flux; models averaged over the good time in each window', **res,
                   first_LAT_photon_P_gt_0p9_s=first_photon, t0_scan=scan)
     write_json(rep / 'evolution.json', result)
 
@@ -176,7 +216,7 @@ def run(req, out, t0_met=None, t0_source=None):
                 label=rf"BPL: $\alpha_1$ = {b['alpha1']:.2f}, $\alpha_2$ = {b['alpha2']:.2f}, $t_b$ = {b['t_break']:.0f} s"
                       rf"  ($\chi^2$/dof = {b['chi2']:.1f}/{b['dof']})")
     best = curves[res['preferred']]
-    model = np.array([_avg(best, a, c) for a, c in win])
+    model = np.array([_avg(best, a, c, pc) for (a, c), pc in zip(win, good_pieces(win, gti))])
     axr.errorbar(mid, (F - model) / E, xerr=[mid - t0s, t1s - mid], fmt='o', ms=5, color=style.COLORS['agent'], elinewidth=1.0)
     axr.axhline(0, color='0.5', ls='--', lw=0.9)
     for a in (ax, axr):

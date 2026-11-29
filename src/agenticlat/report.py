@@ -309,6 +309,12 @@ def run(req, out, run_status=None, stages=None):
     from .request import effective_sha256
     bj = out / 'prepare' / 'binning.json'
     failed_parents = json.loads(bj.read_text()).get('failed_parents', []) if bj.exists() else []
+    psj = out / 'prepare' / 'prepare_summary.json'
+    near = (json.loads(psj.read_text()).get('catalog') or {}).get('extended_templates_not_modelled_in_field', []) \
+        if psj.exists() else []
+    if near:
+        summary['warnings'].append('extended template source(s) within the field are not in the sky model: '
+                                   + ', '.join(x['name'] for x in near))
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

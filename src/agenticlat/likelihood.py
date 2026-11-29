@@ -102,7 +102,8 @@ def _fit(req, row, work, summary):
     # prepare_summary.json may hold paths relative to the launch folder: pin them before chdir
     summary = dict(summary, ft2_path=str(Path(summary['ft2_path']).resolve()),
                    selected=dict(summary['selected'], path=str(Path(summary['selected']['path']).resolve())),
-                   catalog=dict(summary['catalog'], path=str(Path(summary['catalog']['path']).resolve())))
+                   catalog=dict(summary['catalog'], path=str(Path(summary['catalog']['path']).resolve())
+                                if summary['catalog'].get('path') else None))
     os.chdir(work)
     irf = IRFS[an['irf_key']]
     assert irf.name == summary['irf'] and int(irf.evclass) == int(summary['evclass'])
@@ -212,8 +213,15 @@ def _fit(req, row, work, summary):
                        point_source_exposure='direct FT2 integration (expCube=None)' if an['exposure'] == 'direct'
                        else 'livetime cube (gtltcube)',
                        parameters=params, warnings=warnings, best_xml=str(best_xml))
-            ts = float(like.Ts('GRB', reoptimize=True, MaxIterations=10000))
+            ts, null = explicit_ts(like, 'GRB')
             best.restore()
+            out['null_fit'] = null
+            if null['status'] != 'ok':
+                return dict(status='null_fit_failed', TS=None, TS_raw=float(ts), null_fit=null,
+                            reason=f"null-model fit did not converge (return code {null['return_code']}, "
+                                   f"{null['attempts']} attempts); TS not published")
+            if null['nuisance_at_bound']:
+                warnings.append('null fit: ' + ', '.join(null['nuisance_at_bound']) + ' at a bound')
             out['TS_raw'] = ts
             out['TS'] = max(0., ts)
             out['is_upper_limit'] = bool(ts < TSMIN)
@@ -352,6 +360,59 @@ def helper_windows(out):
     if p.exists():
         names |= {r['name'] for r in json.loads(p.read_text())['windows']}
     return names
+
+
+def explicit_ts(like, name, attempts=3):
+    """TS = 2 (logL with the source - logL without it), the null model refitted explicitly with its convergence
+    recorded. The same steps as pyLikelihood AnalysisBase.Ts(reoptimize=True), which retries the null fit but never
+    reads its optimizer return code (installed Fermitools: AnalysisBase.py lines 222-285; 29 Nov review, #6).
+    Returns (TS, null_record)."""
+    import pyLikelihood as pyLike
+    from LikelihoodState import LikelihoodState
+    from SrcModel import SourceModel
+    saved = LikelihoodState(like)
+    attrs = like.getExtraSourceAttributes()
+    like.logLike.syncParams()
+    free = pyLike.DoubleVector()
+    like.logLike.getFreeParamValues(free)
+    n_free_src = len(like.freePars(name))
+    n_free_base = len(free) - n_free_src
+    logl1 = like.logLike.value()
+    src = like.logLike.deleteSource(name)
+    logl0_start = like.logLike.value()
+    rec = dict(attempts=0, return_code=None, errors=[], n_free_nuisance=n_free_base)
+    try:
+        if n_free_base > 0:
+            opt = pyLike.OptimizerFactory_instance().create(like.optimizer, like.logLike)
+            for k in range(1, attempts + 1):
+                rec['attempts'] = k
+                try:
+                    opt.find_min(0, like.tol)
+                    rec['return_code'] = int(opt.getRetCode())
+                    if rec['return_code'] == 0:
+                        break
+                except RuntimeError as exc:
+                    rec['errors'].append(str(exc)[:200])
+        like.logLike.syncParams()
+        logl0 = like.logLike.value()
+        rec['nuisance'] = {f'{s_}.{p_.getName()}': float(p_.getValue())
+                           for s_ in like.sourceNames() if s_ != name for p_ in like.freePars(s_)}
+        rec['nuisance_at_bound'] = [k for s_ in like.sourceNames() if s_ != name for p_ in like.freePars(s_)
+                                    for k in [f'{s_}.{p_.getName()}']
+                                    if min(abs(p_.getValue() - b) for b in p_.getBounds())
+                                    <= 1e-3 * max(abs(p_.getValue()), 1e-12)]
+    finally:
+        like.logLike.addSource(src)
+        like.logLike.setFreeParamValues(free)
+        saved.restore()
+        like.model = SourceModel(like.logLike)
+        for s_ in attrs:
+            like.model[s_].__dict__.update(attrs[s_])
+        like.logLike.value()
+    converged = n_free_base == 0 or rec['return_code'] == 0
+    rec.update(status='ok' if converged else 'not converged', logL_source=float(logl1),
+               logL_null=float(max(logl0, logl0_start)), logL_null_unrefitted=float(logl0_start))
+    return 2.0 * (logl1 - max(logl0, logl0_start)), rec
 
 
 def fit_window(req, out, name):

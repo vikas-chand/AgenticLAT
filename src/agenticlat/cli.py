@@ -55,8 +55,12 @@ def main(argv=None):
             p.add_argument('--emin-loc', type=float, default=200.0, help='localisation energy cut in MeV (default 200)')
             p.add_argument('--jobs', type=int, default=4)
         if name in ('evolution', 'timing', 'run'):
-            p.add_argument('--t0-met', type=float, help='decay time origin (MET); default: request evolution.t0_met or event T0')
-            p.add_argument('--t0-source', help='where --t0-met comes from (recorded in evolution.json)')
+            p.add_argument('--t0-met', type=float,
+                           help=('timing origin (MET); default: event.trigger_met, evolution.t0_met or event T0'
+                                 if name == 'timing' else
+                                 'decay-fit time origin (MET); default: evolution.t0_met or event T0. In run it sets '
+                                 'the decay origin only; the timing origin comes from the request'))
+            p.add_argument('--t0-source', help='where --t0-met comes from (recorded in the output)')
     p = sub.add_parser('present')
     p.add_argument('--out', required=True)
     p.add_argument('--step', required=True)
@@ -150,7 +154,7 @@ def main(argv=None):
         optional = [('spectra', lambda: spectral.run(req, args.out, jobs=args.jobs)),
                     ('photons', lambda: photons.run(req, args.out)),
                     ('evolution', lambda: evolution.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source)),
-                    ('timing', lambda: timing.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source)),
+                    ('timing', lambda: timing.run(req, args.out)),        # own origin, independent of the decay T0
                     ('soft', lambda: soft.run(req, args.out)),
                     ('localize', lambda: _sub(['localize', '--request', req['_path'], '--out', args.out,
                                                '--emin-loc', str(args.emin_loc)]))]
@@ -162,7 +166,11 @@ def main(argv=None):
                 stages[name] = 1
         bad = [n for n, c in stages.items() if c]
         report.run(req, args.out, run_status='partial' if bad else 'complete', stages=stages)
-        print(f"run: {'complete' if not bad else 'partial (failed: ' + ', '.join(bad) + ')'}")
+        final = json.loads((Path(args.out) / 'summary.json').read_text())
+        why = ([f'failed steps: {", ".join(bad)}'] if bad else []) + \
+              ([f"failed parent windows: {', '.join(f['name'] for f in final.get('failed_parents', []))}"]
+               if final.get('failed_parents') else [])
+        print(f"run: {final['run_status']}" + (f" ({'; '.join(why)})" if why else ''))
         return 0
     if args.cmd == 'catalog-requests':
         from . import catalog

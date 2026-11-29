@@ -1,9 +1,10 @@
 """soft: flag long, soft LAT emission like that of GRB 260226A (a GeV tail of an afterglow peaking in the MeV gap,
 Banerjee et al. 2026, arXiv:2607.26129, where the LAT photon index stays near -3 to -4 for ~100 s).
 
-After the peak-flux window, slide a window over the detected bins: from each start bin, add bins until the span lasts
->= `t_min` s (default 40) and holds >= 3 bins with a free index inside its fit range; compute their error-weighted mean
-photon index mu +- sigma. The burst is flagged if any such window has mu <= `gamma_mean` (default -3.0) and is softer
+After the peak-flux window, slide a window over CONSECUTIVE bins (upper limits and bins without a measured index stay in
+the span): from each start bin, add bins until the span lasts >= `t_min` s (default 40), holds >= 3 bins with a free
+index inside its fit range, and those bins cover >= half of the span; compute their error-weighted mean photon index
+mu +- sigma. The burst is flagged if any such window has mu <= `gamma_mean` (default -3.0) and is softer
 than `gamma_soft` (default -2.5; typical LAT extended emission has an index near -2) by >= `n_sigma` (default 2) sigma.
 Single noisy bins do not decide (a first version based on runs of consecutive soft bins missed GRB 260226A in its
 automatic bins). The most significant window is reported.
@@ -42,6 +43,64 @@ def summarise(run, gamma_soft):
                 softer_than_threshold_sigma=float((gamma_soft - mu) / sig))
 
 
+def _valid(r):
+    return bool(r['status'] == 'ok' and not r['upper_limit'] and r['index_free'] and not r['index_at_bound']
+                and np.isfinite(r['index']) and np.isfinite(r['index_err']) and r['index_err'] > 0)
+
+
+def evaluate(rows, gamma_soft=-2.5, gamma_mean=-3.0, t_min=40.0, n_sigma=2.0, min_coverage=0.5, max_gap=1.0):
+    """rows: light-curve rows sorted by time (every bin: detections, upper limits, failed fits). Returns the result dict.
+
+    A candidate is a run of CONSECUTIVE bins after the peak (no gap > max_gap s between one bin's end and the next
+    bin's start) that starts and ends on a measured bin; upper limits and bins without a measured index inside it stay
+    in its span but not in its measured coverage. It qualifies when it
+    lasts >= t_min s, holds >= 3 measured indices, and the measured bins cover >= min_coverage of its span. So a few
+    short soft bins separated by long gaps or upper limits never count as long soft emission (29 Nov review, #14).
+    """
+    crit = dict(gamma_soft=gamma_soft, gamma_mean=gamma_mean, t_min_s=t_min, n_sigma=n_sigma,
+                min_coverage=min_coverage, max_gap_s=max_gap, start='peak-flux detected bin',
+                measured='free index, inside its fit range, finite error; upper limits and other bins stay in the span')
+    det = [i for i, r in enumerate(rows) if r['status'] == 'ok' and not r['upper_limit']]
+    if len(det) < 3:
+        return dict(status='not tested', reason=f'{len(det)} detected bins (needs >= 3)', flagged=None, criteria=crit)
+    ipk = max(det, key=lambda i: rows[i]['photon_flux'])
+    after = rows[ipk:]
+    cands = []
+    for a in range(len(after)):
+        if not _valid(after[a]):
+            continue                                      # a span starts and ends on a measured bin
+        meas = []
+        for b in range(a, len(after)):
+            if b > a and after[b]['t0'] - after[b - 1]['t1'] > max_gap:
+                break                                     # a gap ends the run
+            if not _valid(after[b]):
+                continue                                  # inside the span, not in the measured coverage
+            meas.append(after[b])
+            span = after[b]['t1'] - after[a]['t0']
+            if span >= t_min and len(meas) >= 3:
+                cov = sum(r['t1'] - r['t0'] for r in meas) / span
+                if cov >= min_coverage:
+                    c = summarise(meas, gamma_soft)
+                    c.update(t_start=float(after[a]['t0']), t_stop=float(after[b]['t1']), duration_s=float(span),
+                             n_bins_in_span=b - a + 1, measured_coverage=float(cov))
+                    cands.append(c)
+                break
+    if not cands:
+        return dict(status='not tested', flagged=None, criteria=crit, n_bins_after_peak=len(after),
+                    reason=f'no continuous run of >= {t_min:g} s after the peak with >= 3 measured indices covering '
+                           f'>= {min_coverage:.0%} of it')
+    soft_c = [c for c in cands if c['mean_index'] <= gamma_mean]
+    best = max(soft_c or cands, key=lambda c: c['softer_than_threshold_sigma'])
+    flagged = bool(best['mean_index'] <= gamma_mean and best['softer_than_threshold_sigma'] >= n_sigma)
+    allv = [r for r in after if _valid(r)]
+    return dict(status='tested', flagged=flagged, criteria=crit, longest_soft_run=best, n_windows_tested=len(cands),
+                after_peak_overall=summarise(allv, gamma_soft) if len(allv) >= 2 else None,
+                n_bins_after_peak=len(after),
+                note='a retrieval flag: sufficient LAT emission with an unusually soft fitted index; not by itself a '
+                     'second component, and the maximised local score is a ranking statistic, not a calibrated '
+                     'significance')
+
+
 def run(req, out, gamma_soft=-2.5, gamma_mean=-3.0, t_min=40.0, n_sigma=2.0):
     from astropy.table import Table
     out = Path(out).resolve()
@@ -50,47 +109,20 @@ def run(req, out, gamma_soft=-2.5, gamma_mean=-3.0, t_min=40.0, n_sigma=2.0):
     t0s = np.asarray(lc['t0'])
     srt = np.argsort(t0s)
     if np.any(t0s[srt][1:] < np.asarray(lc['t1'])[srt][:-1] - 1e-6):
-        write_json(rep / 'soft_component.json', dict(made_utc=utc_now(), status='not a light curve (overlapping windows)'))
-        print('soft: windows overlap; not a light curve')
+        write_json(rep / 'soft_component.json', dict(made_utc=utc_now(), status='not tested', flagged=None,
+                                                     reason='not a light curve (overlapping windows)'))
+        print('soft: windows overlap; not a light curve; not tested')
         return 0
     rows = [dict(zip(lc.colnames, [r[c] for c in lc.colnames])) for r in lc[srt]]
-    det = [r for r in rows if r['status'] == 'ok' and not r['upper_limit']]
-    if len(det) < 3:
-        write_json(rep / 'soft_component.json', dict(made_utc=utc_now(), status='too few detected bins', flagged=False))
-        print('soft: fewer than 3 detected bins; not tested')
-        return 0
-    flux = np.array([r['photon_flux'] for r in det])
-    after = det[int(np.argmax(flux)):]                       # from the peak-flux window on
-    valid = lambda r: (r['index_free'] and not r['index_at_bound'] and np.isfinite(r['index'])
-                       and np.isfinite(r['index_err']) and r['index_err'] > 0)
-    cands = []
-    for a in range(len(after)):
-        acc = []
-        for b in range(a, len(after)):
-            if valid(after[b]):
-                acc.append(after[b])
-            if after[b]['t1'] - after[a]['t0'] >= t_min and len(acc) >= 3:
-                c = summarise(acc, gamma_soft)
-                c.update(t_start=float(after[a]['t0']), t_stop=float(after[b]['t1']),
-                         duration_s=float(after[b]['t1'] - after[a]['t0']))
-                cands.append(c)
-                break
-    soft_c = [c for c in cands if c['mean_index'] <= gamma_mean]
-    best = max(soft_c or cands, key=lambda c: c['softer_than_threshold_sigma']) if cands else None
-    flagged = bool(best and best['mean_index'] <= gamma_mean and best['softer_than_threshold_sigma'] >= n_sigma)
-    allv = [r for r in after if valid(r)]
-    overall = summarise(allv, gamma_soft) if len(allv) >= 2 else None
-    res = dict(made_utc=utc_now(), status='tested', flagged=flagged,
-               criteria=dict(gamma_soft=gamma_soft, gamma_mean=gamma_mean, t_min_s=t_min, n_sigma=n_sigma,
-                             start='peak-flux window', skipped='bins with fixed or at-limit index'),
-               longest_soft_run=best, n_windows_tested=len(cands), after_peak_overall=overall,
-               n_detected_after_peak=len(after))
+    res = evaluate(rows, gamma_soft, gamma_mean, t_min, n_sigma)
+    res['made_utc'] = utc_now()
     write_json(rep / 'soft_component.json', res)
+    best = res.get('longest_soft_run')
     if best:
-        print(f"soft: {'FLAGGED' if flagged else 'not flagged'}; softest >= {t_min:g}-s window {best['n_bins']} bins, "
-              f"{best['t_start']:.1f}-{best['t_stop']:.1f} s ({best['duration_s']:.0f} s), mean index "
-              f"{best['mean_index']:.2f} +- {best['mean_index_err']:.2f} ({best['softer_than_threshold_sigma']:.1f} sigma "
-              f"softer than {gamma_soft})")
+        print(f"soft: {'FLAGGED' if res['flagged'] else 'not flagged'}; softest window {best['n_bins']} measured bins, "
+              f"{best['t_start']:.1f}-{best['t_stop']:.1f} s ({best['duration_s']:.0f} s, coverage "
+              f"{best['measured_coverage']:.0%}), mean index {best['mean_index']:.2f} +- {best['mean_index_err']:.2f} "
+              f"({best['softer_than_threshold_sigma']:.1f} sigma softer than {gamma_soft})")
     else:
-        print(f'soft: not tested; no window of >= {t_min:g} s with >= 3 measured indices after the peak')
+        print(f"soft: not tested; {res['reason']}")
     return 0

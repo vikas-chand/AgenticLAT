@@ -35,6 +35,13 @@
         },
         "position_source": {
           "type": "string"
+        },
+        "trigger_met": {
+          "type": "number",
+          "description": "Trigger time (MET), the timing origin for onset and duration. Default: evolution.t0_met, then t0_met."
+        },
+        "trigger_source": {
+          "type": "string"
         }
       }
     },
@@ -240,7 +247,7 @@
         },
         "t0_source": {
           "type": "string",
-          "description": "Provenance for the decay/timing origin."
+          "description": "Provenance for the decay origin (and the timing origin when event.trigger_met is absent)."
         }
       }
     },

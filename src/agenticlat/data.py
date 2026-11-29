@@ -33,6 +33,39 @@ def heavy_env_status():
     return ok, fd
 
 
+def ft1_coverage(spans, all_times, wlo, whi):
+    """Findings (level, check, detail) for FT1 time coverage over the UNION of the files (time-partitioned files are
+    valid input) and for events shared between files. spans: [(tstart, tstop, name)] relative to T0."""
+    import numpy as np
+    out = []
+    if not spans:
+        return out
+    gaps, cur = [], wlo
+    for a, b, _ in sorted(spans):
+        if a > cur + 1e-6 and cur < whi:
+            gaps.append((cur, min(a, whi)))
+        cur = max(cur, b)
+    if cur < whi - 1e-6:
+        gaps.append((cur, whi))
+    if gaps:
+        out.append(('refuse', 'ft1 coverage', f'windows span {wlo:g}-{whi:g} s; the FT1 file(s) leave gaps: '
+                    + ', '.join(f'{a:.1f}-{b:.1f} s' for a, b in gaps)))
+    else:
+        out.append(('ok', 'ft1 coverage', f'{len(spans)} file(s) cover the windows {wlo:g}-{whi:g} s'))
+    if len(spans) > 1:
+        tt_all = np.concatenate(all_times) if all_times else np.array([])
+        ndup = int(len(tt_all) - len(np.unique(tt_all)))
+        ss = sorted(spans)
+        over = [(x[2], y[2]) for x, y in zip(ss[:-1], ss[1:]) if y[0] < x[1] - 1e-6]
+        if ndup:
+            out.append(('refuse', 'ft1 duplicates', f'{ndup} events appear in more than one FT1 file (same TIME); '
+                        'they would be counted twice'))
+        elif over:
+            out.append(('warn', 'ft1 overlap', 'FT1 files overlap in time without shared events: '
+                        + ', '.join(f'{a}/{b}' for a, b in over)))
+    return out
+
+
 def check(req):
     import numpy as np
     from astropy.io import fits
@@ -64,6 +97,7 @@ def check(req):
 
     files = []
     all_times = []
+    spans = []
     for p in req['data']['ft1']:
         if not Path(p).is_file():
             add('refuse', 'ft1', f'missing: {p}')
@@ -82,8 +116,7 @@ def check(req):
             pos = _dss(H, 'POS(RA,DEC)')
             ene = _dss(H, 'ENERGY')
         add('ok', 'ft1 events', f'{Path(p).name}: {n} events, covers {tstart:.1f} to {tstop:.1f} s')
-        if wlo < tstart - 1e-6 or whi > tstop + 1e-6:
-            add('refuse', 'ft1 coverage', f'windows span {wlo:g}-{whi:g} s; file covers {tstart:.1f}-{tstop:.1f} s')
+        spans.append((tstart, tstop, Path(p).name))
         if mask is not None and evclass is not None:
             # P8R3 standard classes (bits 1-1024) are nested: a file cut on a looser class
             # still holds every stricter one. gtselect re-checks this when it runs.
@@ -118,6 +151,9 @@ def check(req):
         if ra_obj is not None:
             sep = float(angsep_deg(float(ra_obj), float(dec_obj), ev['ra_deg'], ev['dec_deg']))
             add('ok' if sep < 0.05 else 'warn', 'position', f'request position is {sep:.4f} deg from the file RA_OBJ/DEC_OBJ')
+
+    for f in ft1_coverage(spans, all_times, wlo, whi):
+        add(*f)
 
     p = req['data']['ft2']
     if not Path(p).is_file():

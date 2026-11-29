@@ -14,8 +14,10 @@ The run is autonomous (no human gates). It stops by itself on a refusal (exit 2)
 
 ## Inputs (request.json; relative paths resolve against the request's folder)
 ```yaml
-event:    {name: "GRB 260226A", t0_met: 793795080.0, ra_deg: 41.93, dec_deg: 7.73, position_source: "GCN ..."}
-data:     {ft1: path, ft2: path, ft2_fine: path}   # on disk; ft2_fine = 1-s pointing file; never download without OK
+event:    {name: "GRB 260226A", t0_met: 793795080.0, ra_deg: 41.93, dec_deg: 7.73, position_source: "GCN ...",
+           trigger_met: 793795080.958}             # optional timing origin (onset, duration); else evolution.t0_met
+data:     {ft1: path or [paths], ft2: path, ft2_fine: path}   # on disk; time-partitioned FT1 files are fine;
+                                                  # ft2_fine = 1-s pointing file; never download without OK
 analysis:
   irf_key: p8_transient020e                 # GtBurst key -> P8R3_TRANSIENT020E_V3
   roi_deg: 12, zmax_deg: 100, emin_mev: 100, emax_mev: 100000
@@ -26,7 +28,7 @@ analysis:
   catalog_xml: path to a 4FGL XML
   windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
   binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
-evolution: {t0_met: ..., t0_source: "..."}  # optional decay T0 (else event T0)
+evolution: {t0_met: ..., t0_source: "...", flux_kind: photon}  # optional decay T0 (else event T0); photon | energy
 reference: {table: reference.ecsv, label: "..."}       # optional; columns name,t0,t1,TS,index,index_err,flux,flux_err
 ```
 
@@ -35,14 +37,20 @@ reference: {table: reference.ecsv, label: "..."}       # optional; columns name,
 `report/comparison.ecsv`, `report/figA_lightcurve.*`, `report/fig_agent_vs_reference.*`, `report/photons.ecsv`,
 `report/figB_photons.*`, `report/evolution.json`, `report/figC_decay.*`, `prepare/binning.json`,
 `report/spectral_models.ecsv`, `report/timing.json`, `report/localization.json`, and `summary.json` (the contract
-response: status, products with sha256, headline numbers, warnings).
+response: run_status, per-step exit codes, products with sha256, headline numbers, warnings).
+`run_status` is `running` mid-chain, then `complete` or `partial` (a failed optional step, a failed parent window or a
+missing window). Report a partial run as partial, naming the failed steps from `stages`.
 
 ## One command
 ```bash
 bin/agenticlat run --request REQ.json --out runs/EVENT --jobs 6 [--t0-met MET --t0-source "..."]
 ```
 `bin/agenticlat` activates the conda env (fermitools need an *activated* env: a bare interpreter aborts on
-`import pyLikelihood`). Exit codes: 0 ok, 1 failed, 2 refused.
+`import pyLikelihood`). Exit codes: 0 ok (read `run_status`: complete or partial), 1 failed, 2 refused.
+Required steps (check-data, prepare, bin, fit, report) stop the run on failure; optional steps (spectra, photons,
+evolution, timing, soft, localize) are recorded in `stages` and the run goes on. `--t0-met` on `run` sets the decay
+origin only. A cached result whose identity (engine, request, resolved settings, window, events) differs is refused,
+never reused: use a new --out folder.
 
 ## Phase 1 — data check (`check-data`)
 Files exist; event class, ROI, energy range and time span of FT1; FT2 cadence and coverage; T0 against the file
@@ -74,19 +82,26 @@ parameter at a fit limit is never preferred (a 15-photon "cutoff" at the band ed
 VERIFY: `report/spectral_models.ecsv` — any preferred curvature has finite errors and no limit flags.
 
 ## Phase 5 — decay (`evolution`)
-PL and BPL fitted from the peak window on, models averaged over each window, AIC choice, T0 stated, T0 scan; Fig C.
-VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.json'));print(d['T0_decay_MET'],d['T0_decay_source'],d['preferred'])"`
+PL and BPL fitted from the peak window on, models averaged over the good time in each window, AIC choice, T0 stated,
+T0 scan; Fig C. Photon flux unless `evolution.flux_kind` says energy. `adequacy` (chi2, dof, nominal p) is separate from
+the AIC preference and is descriptive only: a preferred model can still fit poorly.
+VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.json'));print(d['T0_decay_MET'],d['T0_decay_source'],d['preferred'],d['adequacy'])"`
 
 ## Phase 6 — timing (`timing`) and position (`localize`)
-Onset = first photon with P > 0.9 after T0; LAT T05/T95/T90 from the P-weighted (and effective-area corrected)
-integral distribution, as in the 1st catalogue; T95 is a lower limit while the last window is a detection.
+Onset = first photon with P > 0.9 after the timing origin (event.trigger_met, else evolution.t0_met, else event T0;
+independent of the decay T0). LAT T05/T95/T90 from the P-weighted (and effective-area corrected) cumulative
+distribution: related to, not the same as, the 1st-catalogue estimator; errors are conditional on the analysed
+windows. T95 is a lower limit while the last window is a detection. Weak sources give 'unavailable', not a crash.
 Position: TS maximised over RA/Dec with photons > 200 MeV (bias near 100 MeV), statistical radii only.
 VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization.json'));print(l['offset_from_request_deg'],l['stat_radii_deg']['0.9'])"` (offset vs r90)
 
 ## Phase 6b — soft component (`soft`)
-After the peak, a sliding window of >= 40 s: flag the burst if the weighted mean photon index is <= -3 and >= 2 sigma
-softer than -2.5 (GRB 260226A-like long, soft LAT emission; typical extended emission has an index near -2).
-VERIFY: `python -c "import json;print(json.load(open('runs/EVENT/report/soft_component.json'))['flagged'])"`
+After the peak, a window of >= 40 s over consecutive bins, starting and ending on a measured index, with measured bins
+covering >= half of it: flag the burst if the weighted mean photon index is <= -3 and >= 2 sigma softer than -2.5
+(GRB 260226A-like long, soft LAT emission; typical extended emission has an index near -2). `flagged` is true, false,
+or null (= not tested; never count it as a negative). A retrieval flag, not proof of a second component; GRB 260226A
+was used to develop it, so it is not an independent test case.
+VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/soft_component.json'));print(d['status'],d['flagged'])"`
 
 ## Benchmark against the LAT GRB catalog (many events)
 `bin/agenticlat catalog-requests --catalog fermilgrb.csv --data-root DATA --out runs/bench/requests` writes, per burst,
@@ -101,7 +116,8 @@ channel the user names, never on a login node.
 - [ ] all windows fitted; indices fixed or at a fit limit are flagged in Fig A, not reported as measurements
 - [ ] T0 for the decay stated (GBM trigger unless the user says otherwise) and the T0 scan shown
 - [ ] one plotted point re-derived from `fits/<window>.json`
-- [ ] summary.json status ok and its products' sha256 match the files
+- [ ] summary.json run_status complete (or partial with the failed steps named) and `agenticlat verify` passes
+- [ ] warnings read: failed parent windows, extended template sources in the field, null-fit or bound diagnostics
 
 ## Common pitfalls
 - **Partly overlapping ROI cones** abort gtexpmap (`RoiCuts::sortCuts`): use the FT1 ROI centre as the position.
@@ -118,10 +134,14 @@ channel the user names, never on a login node.
   from an automatic run, not from Bayesian-block windows.
 - **Downloads:** the FSSC data server may be down; use data on disk and ask before any download.
 - **Limb bursts** (source zenith > zmax - ROI): the ROI cut leaves no good time; check-data refuses and names limb mode.
+  In limb mode, check the isotropic normalisation: at its upper bound (GRB 190114C: 10) TS and P(GRB) are suspect.
+- **Extended 4FGL sources with a spatial template** (22 SpatialMap sources) are not in the sky model; prepare and
+  summary.json warn when one lies within the field. Treat such a field as preliminary.
 - **TS vs the LAT GRB catalog:** flux and index agree within a few percent, TS does not — it depends on how the
   isotropic background is constrained (free: ~30% lower; 15% prior: ~10% higher). Report it, do not tune to it.
-- **Near the limb, good-time conventions differ:** GRB 190114C's catalog GBM-window flux implies good time ending
-  near 40 s; ours runs while the source is above the 100 deg limit.
+- **Near the limb, good-time conventions differ:** GRB 190114C's catalog GBM-window flux is consistent with good time
+  ending near 40 s, but a flux ratio cannot prove it; the catalog GTIs are needed.
+- **Exposure:** "cube and direct agree with a 1-s pointing file" is a consistency statement, not an absolute accuracy.
 
 ## Hand-off
 `summary.json` is the response a host agent reads (see the plugin contract). Light curves feed population work

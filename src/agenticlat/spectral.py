@@ -47,6 +47,50 @@ def _bpl_xml(integral, gamma, eb, emin, emax):
             f'</spectrum>')
 
 
+def apply_priors(like, an):
+    """Nuisance priors matching the main fit: isotropic 15% Gaussian prior for diffuse='isotropic_prior'; the gtburst
+    15% Galactic prior when the Galactic normalisation is free (diffuse='free')."""
+    names = like.sourceNames()
+    if an.get('diffuse') == 'isotropic_prior' and 'IsotropicTemplate' in names:
+        like[like.par_index('IsotropicTemplate', 'Normalization')].addGaussianPrior(1.0, 0.15)
+    if an.get('diffuse') == 'free' and 'GalacticTemplate' in names:
+        i = like.par_index('GalacticTemplate', 'Value')
+        if like[i].isFree():
+            like[i].addGaussianPrior(1.0, 0.15)
+
+
+def _valid(m):
+    import math
+    pars = (m.get('parameters') or {}).values()
+    return (m.get('status') == 'ok' and m.get('logL') is not None and math.isfinite(m['logL']) and bool(pars)
+            and all(p.get('error') is not None and math.isfinite(p['error']) and p['error'] > 0 for p in pars)
+            and not any(p.get('at_bound') for p in pars))
+
+
+def choose_model(models):
+    """Validity first, ranking second. Returns (preferred or None, reason) and annotates each model in place."""
+    for m in models.values():
+        m['any_at_bound'] = any(p.get('at_bound') for p in (m.get('parameters') or {}).values())
+        m['valid'] = _valid(m)
+    pl = models.get('PL', {})
+    if not pl.get('valid'):
+        return None, 'PL baseline not valid (failed fit, non-finite errors or a parameter at a limit)'
+    cands = []
+    for label in ('PLEC', 'BPL'):
+        m = models.get(label, {})
+        if m.get('status') != 'ok' or m.get('logL') is None:
+            continue
+        k = int(m.get('n_free_grb', 0)) - int(pl.get('n_free_grb', 0))
+        m['n_extra_free'] = k
+        m['TS_curv'] = 2 * (m['logL'] - pl['logL'])
+        m['delta_AIC_vs_PL'] = m['TS_curv'] - 2 * k          # > 0: the alternative is preferred
+        if m['valid'] and k > 0 and m['delta_AIC_vs_PL'] > 2:
+            cands.append((m['delta_AIC_vs_PL'], label))
+    if cands:
+        return max(cands)[1], 'valid alternative with Delta AIC > 2'
+    return 'PL', 'no valid alternative improves AIC by more than 2'
+
+
 def refit_window(req, out, name):
     import numpy as np
     from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
@@ -68,7 +112,9 @@ def refit_window(req, out, name):
         k0 = integral * (gamma + 1) * e0 ** gamma / (emax ** (gamma + 1) - emin ** (gamma + 1))
     else:
         k0 = integral / (e0 * np.log(emax / emin))
-    obs = UnbinnedObs(d['event_file'], ft2, expMap=d['exposure_map'], expCube=d['livetime_cube'], irfs=irf)
+    # the same exposure as the main fit: direct FT2 integration (expCube=None) or the livetime cube
+    obs = UnbinnedObs(d['event_file'], ft2, expMap=d['exposure_map'],
+                      expCube=None if an['exposure'] == 'direct' else d['livetime_cube'], irfs=irf)
     out_models = {}
     trials = [('PL', None),
                         ('PLEC', _plec_xml(k0, max(gamma + 0.5, -5.5), e0, max(3 * emin, 0.3 * d['highest_photon_energy_MeV']),
@@ -82,6 +128,7 @@ def refit_window(req, out, name):
         xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
         try:
             like = UnbinnedAnalysis(obs, str(xml), optimizer='MINUIT')
+            apply_priors(like, an)                    # the same nuisance priors as the main fit
             neg = float(like.fit(verbosity=0, covar=True))
             code = int(like.optObject.getRetCode())
             spec_f = like['GRB'].funcs['Spectrum']
@@ -105,21 +152,11 @@ def refit_window(req, out, name):
                                      energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
         except Exception as exc:          # a failed alternative model is recorded, never fatal
             out_models[label] = dict(status='failed', error=repr(exc))
-    pl = out_models.get('PL', {})
-    for label, k in (('PLEC', 1), ('BPL', 2)):
-        m = out_models.get(label, {})
-        if pl.get('status') == 'ok' and m.get('status') == 'ok':
-            m['TS_curv'] = 2 * (m['logL'] - pl['logL'])
-            m['delta_AIC_vs_PL'] = m['TS_curv'] - 2 * k       # > 0: the alternative is preferred
-    best = 'PL'
-    for m in out_models.values():
-        m['any_at_bound'] = any(p.get('at_bound') for p in (m.get('parameters') or {}).values())
-    cands = [(m['delta_AIC_vs_PL'], lab) for lab, m in out_models.items()
-             if lab != 'PL' and m.get('status') == 'ok' and m.get('delta_AIC_vs_PL', -1) > 2 and not m['any_at_bound']]
-    if cands:
-        best = max(cands)[1]
-    result = dict(window=name, made_utc=utc_now(), models=out_models, preferred=best,
-                  rule='alternative preferred if Delta AIC > 2 against PL and none of its parameters is at a fit limit',
+    best, why = choose_model(out_models)
+    result = dict(window=name, made_utc=utc_now(), models=out_models, preferred=best, preferred_reason=why,
+                  rule='a model is valid if its fit converged with finite errors and no parameter at a fit limit; an '
+                       'alternative is preferred if valid and Delta AIC > 2 against a valid PL (penalty = extra free '
+                       'parameters actually fitted); preferred is null when the PL baseline is not valid',
                   cutoff_MeV=out_models.get('PLEC', {}).get('parameters', {}).get('Cutoff'))
     write_json(res_path, result)
     ts_c = out_models.get('PLEC', {}).get('TS_curv')

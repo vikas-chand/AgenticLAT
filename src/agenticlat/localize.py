@@ -66,8 +66,11 @@ def run(req, out, window=None, emin_loc=200.0):
     n_loc = len(fits.getdata(evf, 'EVENTS'))
     import pyLikelihood as pl
     from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
-    obs = UnbinnedObs(evf, ft2, expMap=expmap, expCube=d['livetime_cube'], irfs=summ['irf'])
+    obs = UnbinnedObs(evf, ft2, expMap=expmap, expCube=None if an['exposure'] == 'direct' else d['livetime_cube'],
+                      irfs=summ['irf'])
     like = UnbinnedAnalysis(obs, srcModel=d['best_xml'], optimizer='NewMinuit')
+    if an.get('diffuse') == 'isotropic_prior' and 'IsotropicTemplate' in like.sourceNames():
+        like[like.par_index('IsotropicTemplate', 'Normalization')].addGaussianPrior(1.0, 0.15)
     src = pl.PointSource_cast(like.deleteSource('GRB'))
     if 'GalacticTemplate' in like.sourceNames():
         idx = like.par_index('GalacticTemplate', 'Value')

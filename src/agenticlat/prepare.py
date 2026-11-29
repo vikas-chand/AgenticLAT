@@ -26,16 +26,34 @@ def runtime_env(out):
                       GTBURST_DATA=str(rt / 'gtburst'))
 
 
+def designation_position(name):
+    """Approximate (RA, Dec) in deg from a 4FGL designation 'J hhmm.m+ddmm' (good to about 0.1 deg), or None."""
+    import re
+    m = re.search(r'J(\d{2})(\d{2}\.\d)([+-])(\d{2})(\d{2})', name or '')
+    if not m:
+        return None
+    ra = 15.0 * (int(m.group(1)) + float(m.group(2)) / 60.0)
+    dec = (int(m.group(4)) + int(m.group(5)) / 60.0) * (1 if m.group(3) == '+' else -1)
+    return ra, dec
+
+
 def frozen_catalog(xml_in, ra, dec, radius, xml_out):
+    """Copy the catalog sources within `radius` deg with every parameter frozen. Sources with a spatial template
+    (SpatialMap, no RA/DEC parameters) are NOT modelled; each is returned with its approximate centre from its
+    designation, so a field near one can be flagged. Returns (rows, skipped)."""
     root = ET.parse(xml_in).getroot()
     lib = ET.Element('source_library', title='4FGL field sources, all parameters frozen')
-    rows, skipped = [], 0
+    rows, skipped = [], []
     for src in root.findall('source'):
         spatial = src.find('spatialModel')
         pars = {v.get('name'): float(v.get('value')) * float(v.get('scale', '1'))
                 for v in spatial.findall('parameter')}
         if 'RA' not in pars or 'DEC' not in pars:
-            skipped += 1          # extended (template) sources carry no RA/DEC parameters
+            # extended sources with a spatial template carry no RA/DEC parameters; not modelled
+            pos = designation_position(src.get('name'))
+            skipped.append(dict(name=src.get('name'), template=spatial.get('file'),
+                                approx_ra_deg=pos[0] if pos else None, approx_dec_deg=pos[1] if pos else None,
+                                separation_deg=float(angsep_deg(pos[0], pos[1], ra, dec)) if pos else None))
             continue
         sep = float(angsep_deg(pars['RA'], pars['DEC'], ra, dec))
         if sep > radius:
@@ -110,7 +128,7 @@ def run(req, out):
         gtis = [(float(a) - t0, float(b) - t0) for a, b in zip(h['GTI'].data['START'], h['GTI'].data['STOP'])]
     tt = np.array(evd['TIME'], float) - t0
 
-    cat_rows, skipped, cat_xml = [], 0, None
+    cat_rows, skipped, cat_xml = [], [], None
     if an.get('catalog_xml'):
         cat_xml = work / 'catalog_roi.xml'
         cat_rows, skipped = frozen_catalog(an['catalog_xml'], ra, dec, float(an['catalog_radius_deg']), cat_xml)
@@ -132,10 +150,18 @@ def run(req, out):
                    ft2_path=req['data']['ft2'], gtis_relative_s=gtis,
                    catalog=dict(path=str(cat_xml) if cat_xml else None,
                                 sha256=sha256(cat_xml) if cat_xml else None,
-                                n_point_sources=len(cat_rows), n_extended_skipped=skipped),
+                                n_point_sources=len(cat_rows), n_extended_skipped=len(skipped),
+                                extended_templates_not_modelled_in_field=[
+                                    s for s in skipped if s['separation_deg'] is None
+                                    or s['separation_deg'] <= float(an['catalog_radius_deg'])]),
                    windows=rows, commands=commands)
     write_json(summary_path, summary)
     ready = sum(r['status'] == 'ready' for r in rows)
+    near = summary['catalog']['extended_templates_not_modelled_in_field']
+    if near:
+        print('prepare: WARNING extended template source(s) within the field are NOT in the sky model: '
+              + ', '.join(f"{x['name']} (centre ~{x['separation_deg']:.1f} deg away)" if x['separation_deg'] is not None
+                          else x['name'] for x in near))
     print(f"prepare  {ev['name']}: {len(evd)} events after cuts; {len(gtis)} good-time intervals; "
           f"{len(cat_rows)} frozen field sources; {ready} of {len(rows)} windows have exposure")
     for r in rows:
