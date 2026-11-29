@@ -63,7 +63,9 @@ def _flux_label(kind, emin, emax):
             else rf'$F_{{\rm ph}}$ ({band}) [cm$^{{-2}}$ s$^{{-1}}$]')
 
 
-def run(req, out):
+def run(req, out, run_status=None, stages=None):
+    """run_status: 'running' (intermediate call in the chain), 'complete' or 'partial' (final call); None for a
+    standalone report, which keeps the previous run_status if there is one."""
     from astropy.table import Table
 
     from . import style
@@ -303,6 +305,18 @@ def run(req, out):
         + ([f"{sum(r['short_window'] for r in rows)} windows are shorter than one {cadence:.0f}-s row of the spacecraft "
             f"file: their exposure may be off by up to ~27% (use a 1-s pointing file, data.ft2_fine)"]
            if cadence > 2 and any(r['short_window'] for r in rows) else []))
+    prev = json.loads((out / 'summary.json').read_text()) if (out / 'summary.json').exists() else {}
+    from .request import effective_sha256
+    bj = out / 'prepare' / 'binning.json'
+    failed_parents = json.loads(bj.read_text()).get('failed_parents', []) if bj.exists() else []
+    if failed_parents:
+        summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
+                                   + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))
+    rs = run_status if run_status is not None else prev.get('run_status', 'standalone report')
+    if rs == 'complete' and (failed_parents or failed or len(rows) != expected):
+        rs = 'partial'
+    summary.update(run_status=rs, stages=stages if stages is not None else prev.get('stages'),
+                   request_sha256=req['_sha256'], effective_sha256=effective_sha256(req), failed_parents=failed_parents)
     write_json(out / 'summary.json', summary)
 
     print(f"report: {len(rows)}/{expected} windows, {len(det)} detected, failed={failed or 'none'}")

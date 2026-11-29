@@ -61,12 +61,17 @@ def run(req, out):
     out = Path(out)
     work = out / 'prepare'
     summary_path = work / 'prepare_summary.json'
+    from .request import effective_sha256
+    cd_now = json.loads((out / 'check_data.json').read_text()) if (out / 'check_data.json').exists() else {}
+    inputs_now = sorted((f['role'], f['sha256']) for f in cd_now.get('files', []))
     if summary_path.exists():
         old = json.loads(summary_path.read_text())
-        if old.get('request_sha256') == req['_sha256']:
-            print(f'prepare: already done for this request ({summary_path}); reused')
+        same = (old.get('request_sha256') == req['_sha256'] and old.get('effective_sha256') == effective_sha256(req)
+                and sorted(map(tuple, old.get('inputs_sha256', []))) == inputs_now)
+        if same:
+            print(f'prepare: already done for this request and these inputs ({summary_path}); reused')
             return 0
-        print(f'prepare: {summary_path} exists for a different request; use a new --out folder')
+        print(f'prepare: {summary_path} exists for a different request, settings or input files; use a new --out folder')
         return 2
     # Gate: prepare only after check-data passed for this exact request.
     cd_path = out / 'check_data.json'
@@ -121,6 +126,7 @@ def run(req, out):
                          status='ready' if g else 'no_exposure'))
     Table(rows=rows).write(work / 'windows.ecsv', overwrite=True)
     summary = dict(step='prepare', utc=utc_now(), request=req['_path'], request_sha256=req['_sha256'],
+                   effective_sha256=effective_sha256(req), inputs_sha256=inputs_now,
                    t0_met=t0, position_deg=[ra, dec], irf_key=an['irf_key'], irf=irf.name, evclass=evclass,
                    selected=dict(path=str(mkt), sha256=sha256(mkt), n_events=len(evd)),
                    ft2_path=req['data']['ft2'], gtis_relative_s=gtis,

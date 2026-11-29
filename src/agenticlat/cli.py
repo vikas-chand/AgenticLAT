@@ -18,6 +18,21 @@ def _req(args):
         raise SystemExit(2)
 
 
+def is_complete(out_dir, request_path):
+    """A run counts as done only if its summary says complete and was made from the same resolved request."""
+    from . import request as rq
+    sj = Path(out_dir) / 'summary.json'
+    if not sj.exists():
+        return False
+    s = json.loads(sj.read_text())
+    try:
+        req = rq.load(request_path)
+    except Exception:
+        return False
+    return (s.get('run_status') == 'complete' and s.get('request_sha256') == req['_sha256']
+            and s.get('effective_sha256') == rq.effective_sha256(req))
+
+
 def _sub(argv):
     """Run a step in its own process (steps that chdir or hold pyLikelihood state stay isolated)."""
     import subprocess
@@ -114,26 +129,40 @@ def main(argv=None):
         from . import evolution
         return evolution.run(_req(args), args.out, t0_met=args.t0_met, t0_source=args.t0_source)
     if args.cmd == 'run':
-        # Autonomous chain (PI decision 26 Nov: no human gates). A refusal or failure stops it.
+        # Autonomous chain. Required steps stop the run on failure; optional steps are recorded and the run goes on.
+        # summary.json carries run_status: 'running' mid-chain, then 'complete' or 'partial' (with the failed steps).
         from . import binning, data, evolution, likelihood, photons, prepare, report, soft, spectral, timing
         req = _req(args)
         auto = req['analysis'].get('auto_binning')
-        for step in (lambda: data.run(req, args.out), lambda: prepare.run(req, args.out),
-                     lambda: likelihood.fit_all(req, args.out, jobs=1, names=['INT']) if auto else 0,
-                     lambda: binning.run(req, args.out, jobs=args.jobs),
-                     lambda: likelihood.fit_all(req, args.out, jobs=args.jobs,
-                                                names=likelihood.lightcurve_names(args.out)),
-                     lambda: spectral.run(req, args.out, jobs=args.jobs), lambda: report.run(req, args.out),
-                     lambda: photons.run(req, args.out),
-                     lambda: evolution.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source),
-                     lambda: timing.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source),
-                     lambda: soft.run(req, args.out),
-                     lambda: _sub(['localize', '--request', req['_path'], '--out', args.out,
-                                   '--emin-loc', str(args.emin_loc)]),
-                     lambda: report.run(req, args.out)):
+        stages = {}
+        required = [('check-data', lambda: data.run(req, args.out)), ('prepare', lambda: prepare.run(req, args.out)),
+                    ('fit-INT', lambda: likelihood.fit_all(req, args.out, jobs=1, names=['INT']) if auto else 0),
+                    ('bin', lambda: binning.run(req, args.out, jobs=args.jobs)),
+                    ('fit', lambda: likelihood.fit_all(req, args.out, jobs=args.jobs,
+                                                       names=likelihood.lightcurve_names(args.out))),
+                    ('report', lambda: report.run(req, args.out, run_status='running', stages=stages))]
+        for name, step in required:
             code = step()
+            stages[name] = code
             if code:
+                print(f'run: required step {name} failed (exit {code}); stopping')
                 return code
+        optional = [('spectra', lambda: spectral.run(req, args.out, jobs=args.jobs)),
+                    ('photons', lambda: photons.run(req, args.out)),
+                    ('evolution', lambda: evolution.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source)),
+                    ('timing', lambda: timing.run(req, args.out, t0_met=args.t0_met, t0_source=args.t0_source)),
+                    ('soft', lambda: soft.run(req, args.out)),
+                    ('localize', lambda: _sub(['localize', '--request', req['_path'], '--out', args.out,
+                                               '--emin-loc', str(args.emin_loc)]))]
+        for name, step in optional:
+            try:
+                stages[name] = step()
+            except Exception as exc:              # an optional step must never hide its failure
+                print(f'run: optional step {name} raised {exc!r}')
+                stages[name] = 1
+        bad = [n for n, c in stages.items() if c]
+        report.run(req, args.out, run_status='partial' if bad else 'complete', stages=stages)
+        print(f"run: {'complete' if not bad else 'partial (failed: ' + ', '.join(bad) + ')'}")
         return 0
     if args.cmd == 'catalog-requests':
         from . import catalog
@@ -146,8 +175,8 @@ def main(argv=None):
         codes = {}
         for r in args.requests:
             o = Path(args.out_root) / Path(r).stem
-            if (o / 'summary.json').exists() and json.loads((o / 'summary.json').read_text()).get('status') == 'ok':
-                print(f'batch: {o.name} already done; skipped')
+            if is_complete(o, r):
+                print(f'batch: {o.name} already complete for this request; skipped')
                 codes[o.name] = 0
                 continue
             codes[o.name] = _sub(['run', '--request', r, '--out', str(o), '--jobs', str(args.jobs)])

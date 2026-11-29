@@ -301,6 +301,32 @@ def _fit(req, row, work, summary):
     return result
 
 
+ACCEPTED = ('ok', 'no_source_exposure', 'upper_limit_failed', 'no_exposure')
+
+
+def window_identity(req, row, summary):
+    """Everything a window result depends on: engine code, request file, resolved settings, the window and the
+    selected events. Used for fresh and cached results alike, so a changed default never reuses an old result."""
+    return dict(engine_sha256=sha256(__file__), request_sha256=req['_sha256'], row=row,
+                analysis_sha256=hashlib.sha256(json.dumps(req['analysis'], sort_keys=True, default=str)
+                                               .encode()).hexdigest(),
+                selected_sha256=summary['selected']['sha256'])
+
+
+def cached_ok(req, out, name, summary):
+    """(True, '') if fits/<name>.json exists with this request's identity and an accepted status, else (False, why)."""
+    f = Path(out) / 'fits' / f'{name}.json'
+    if not f.exists():
+        return False, 'missing'
+    d = json.loads(f.read_text())
+    rows = [r for r in all_windows(out, summary) if r['name'] == name]
+    if len(rows) != 1 or d.get('identity') != window_identity(req, rows[0], summary):
+        return False, 'identity differs (engine, request, settings, window or events changed)'
+    if d.get('status') not in ACCEPTED:
+        return False, f"status {d.get('status')}"
+    return True, ''
+
+
 def all_windows(out, summary):
     """Prepared windows plus any automatic bins written by the `bin` step."""
     rows = list(summary['windows'])
@@ -339,11 +365,7 @@ def fit_window(req, out, name):
     fits_dir = out / 'fits'
     fits_dir.mkdir(exist_ok=True)
     final = fits_dir / f'{name}.json'
-    # identity includes the resolved analysis settings, so a changed default can never reuse an old result
-    identity = dict(engine_sha256=sha256(__file__), request_sha256=req['_sha256'], row=row,
-                    analysis_sha256=hashlib.sha256(json.dumps(req['analysis'], sort_keys=True, default=str)
-                                                   .encode()).hexdigest(),
-                    selected_sha256=summary['selected']['sha256'])
+    identity = window_identity(req, row, summary)
     if final.exists():
         old = json.loads(final.read_text())
         if old.get('identity') != identity:
@@ -386,6 +408,15 @@ def fit_all(req, out, jobs=4, names=None):
     out = Path(out).resolve()  # absolute: _fit chdirs into its work folder
     summary = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     names = names or [r['name'] for r in all_windows(out, summary)]
+    stale = {}
+    for n in names:
+        if (out / 'fits' / f'{n}.json').exists():
+            ok, why = cached_ok(req, out, n, summary)
+            if not ok:
+                stale[n] = why
+    if stale:
+        for n, why in stale.items():
+            print(f'fit: cached result {n} is not valid for this request ({why}); use a new --out folder')
     todo = [n for n in names if not (out / 'fits' / f'{n}.json').exists()]
     print(f'fit: {len(names)} windows, {len(names) - len(todo)} already done, {len(todo)} to run, {jobs} at a time')
     (out / 'logs').mkdir(exist_ok=True)
@@ -410,5 +441,4 @@ def fit_all(req, out, jobs=4, names=None):
                     failed.append(n)
     if failed:
         print(f'fit: {len(failed)} windows failed: {", ".join(failed)}')
-        return 1
-    return 0
+    return 1 if (failed or stale) else 0

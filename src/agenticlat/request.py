@@ -44,6 +44,14 @@ DEFAULTS = dict(
 BINNING = dict(span=None, scheme='log_merge', min_photons='auto', p_min=0.9, per_decade=20)
 
 
+def effective_sha256(req):
+    """Hash of the resolved request (event, data paths, analysis after defaults, evolution): a changed default or
+    setting changes it even when the request file is unchanged."""
+    import hashlib
+    keep = {k: req.get(k) for k in ('event', 'data', 'analysis', 'evolution')}
+    return hashlib.sha256(json.dumps(keep, sort_keys=True, default=str).encode()).hexdigest()
+
+
 class RequestError(ValueError):
     pass
 

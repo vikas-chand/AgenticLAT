@@ -67,6 +67,32 @@ def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
     return [tuple(b) for b in bins]
 
 
+def collect_parent_probabilities(prow, out, T0):
+    """Photon times and P(GRB) from every parent that was fitted successfully, plus an explicit list of the parents
+    that should have been fitted (status 'ready') but have no usable result. Returns (t, p, used, failed); t and p are
+    None when no parent gave probabilities."""
+    from astropy.io import fits
+    t_parts, p_parts, used, failed = [], [], [], []
+    for r in prow:
+        if r['status'] != 'ready':
+            continue
+        fj = Path(out) / 'fits' / f"{r['name']}.json"
+        d = json.loads(fj.read_text()) if fj.exists() else {}
+        pf = d.get('probability_file')
+        if d.get('status') != 'ok' or not pf or not Path(pf).is_file():
+            failed.append(dict(name=r['name'], tstart_s=r['tstart_s'], tstop_s=r['tstop_s'], n_events=r['n_events'],
+                               reason=d.get('status') or 'no result', error=(d.get('error') or '')[:200]))
+            continue
+        with fits.open(pf) as h:
+            ev = h['EVENTS'].data
+            t_parts.append(np.asarray(ev['TIME'], float) - T0)
+            p_parts.append(np.asarray(ev['GRB'], float))
+        used.append(dict(name=r['name'], TS=d.get('TS'), sha256=sha256(pf)))
+    if not t_parts:
+        return None, None, used, failed
+    return np.concatenate(t_parts), np.concatenate(p_parts), used, failed
+
+
 def run(req, out, jobs=4):
     from astropy.io import fits
     out = Path(out).resolve()
@@ -78,7 +104,8 @@ def run(req, out, jobs=4):
     target = out / 'prepare' / 'binning.json'
     if target.exists():
         old = json.loads(target.read_text())
-        if old.get('request_sha256') == req['_sha256']:
+        from .request import effective_sha256
+        if old.get('request_sha256') == req['_sha256'] and old.get('effective_sha256') == effective_sha256(req):
             print(f'bin: already done ({target}); reused')
             return 0
         print(f'bin: {target} exists for a different request; use a new --out folder')
@@ -103,24 +130,14 @@ def run(req, out, jobs=4):
     if not parents_path.exists():
         write_json(parents_path, dict(step='bin-parents', utc=utc_now(), request_sha256=req['_sha256'],
                                       parents_per_decade=ppd, windows=prow))
-    fit_all(req, out, jobs=jobs, names=[r['name'] for r in prow if r['status'] == 'ready'])
-    t_parts, p_parts, used = [], [], []
-    for r in prow:
-        fj = out / 'fits' / f"{r['name']}.json"
-        if r['status'] != 'ready' or not fj.exists():
-            continue
-        d = json.loads(fj.read_text())
-        if d.get('status') != 'ok' or not d.get('probability_file'):
-            continue
-        with fits.open(d['probability_file']) as h:
-            ev = h['EVENTS'].data
-            t_parts.append(ev['TIME'] - T0)
-            p_parts.append(ev['GRB'])
-        used.append(dict(name=r['name'], TS=d.get('TS'), sha256=sha256(d['probability_file'])))
-    if not t_parts:
+    fit_code = fit_all(req, out, jobs=jobs, names=[r['name'] for r in prow if r['status'] == 'ready'])
+    t_all, p, used, failed = collect_parent_probabilities(prow, out, T0)
+    if failed:
+        print(f"bin: {len(failed)} parent window(s) failed (fit exit {fit_code}); their photons are NOT in the bins: "
+              + ', '.join(f"{f['name']} {f['tstart_s']:.0f}-{f['tstop_s']:.0f} s ({f['n_events']} events)" for f in failed))
+    if t_all is None:
         print('bin: no parent window gave probabilities')
         return 1
-    t_all, p = np.concatenate(t_parts), np.concatenate(p_parts)
     t_hp = np.sort(t_all[p > float(b['p_min'])])
     n_min = choose_n(len(t_hp), b['min_photons'])
     bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=span)
@@ -131,8 +148,11 @@ def run(req, out, jobs=4):
                          n_events=int(np.sum((tt > a) & (tt <= c))),
                          n_P_gt_pmin_INT=int(np.sum((t_hp > a) & (t_hp <= c))),
                          good_time_s=float(sum(y - x for x, y in g)), status='ready' if g else 'no_exposure'))
-    write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], params=b, n_min_used=n_min,
-                            n_photons_P_gt_pmin=int(len(t_hp)), probabilities_from_parents=used, windows=rows))
+    from .request import effective_sha256
+    write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], effective_sha256=effective_sha256(req),
+                            params=b, n_min_used=n_min, n_photons_P_gt_pmin=int(len(t_hp)),
+                            probabilities_from_parents=used, failed_parents=failed,
+                            status='partial' if failed else 'complete', windows=rows))
     print(f"bin: {len(t_hp)} photons with P>{b['p_min']} from {len(used)} parent windows -> {len(rows)} bins "
           f"(scheme {b['scheme']}, >= {n_min} per bin)")
     for r in rows:

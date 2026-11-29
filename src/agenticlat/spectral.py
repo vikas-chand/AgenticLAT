@@ -161,4 +161,4 @@ def run(req, out, jobs=4, ts_min=25.0, n_min=15):
                     failed.append(n)
     if failed:
         print(f"spectra: failed for {', '.join(failed)}")
-    return 0
+    return 1 if failed else 0
