@@ -170,9 +170,11 @@ class NullFitTests(unittest.TestCase):
     converged (pyLikelihood's own Ts would still return a TS)."""
 
     def run_ts(self, fail):
+        """fail: True (every optimizer raises), False (none), or a set of optimizer names that raise."""
         import sys
         import types
         from unittest import mock
+        failing = {'Minuit', 'NewMinuit', 'DRMNFB'} if fail is True else (set() if fail is False else set(fail))
 
         class Par:
             def __init__(self, n, v):
@@ -191,20 +193,23 @@ class NullFitTests(unittest.TestCase):
             def addSource(self, s): self.deleted = False
 
         class Opt:
+            def __init__(self, name): self.name = name
             def find_min(self, verb, tol):
-                if fail:
-                    raise RuntimeError('Minuit abnormal termination')
+                if self.name in failing:
+                    raise RuntimeError(f'{self.name} abnormal termination')
+            def find_min_only(self, verb, tol, toltype):
+                self.find_min(verb, tol)
             def getRetCode(self): return 0
 
         class Like:
-            optimizer, tol = 'Minuit', 1e-3
+            optimizer, tol, tolType = 'Minuit', 1e-3, 0
             def __init__(self): self.logLike = LogLike()
             def getExtraSourceAttributes(self): return {}
             def freePars(self, n): return [Par('Integral', 1.0)] if n == 'GRB' else [Par('Normalization', 10.0)]
             def sourceNames(self): return ['GRB', 'IsotropicTemplate'] if not self.logLike.deleted else ['IsotropicTemplate']
 
         fake = types.SimpleNamespace(DoubleVector=list,
-                                     OptimizerFactory_instance=lambda: types.SimpleNamespace(create=lambda o, l: Opt()))
+                                     OptimizerFactory_instance=lambda: types.SimpleNamespace(create=lambda o, l: Opt(o)))
         mods = {'pyLikelihood': fake,
                 'LikelihoodState': types.SimpleNamespace(LikelihoodState=lambda like: types.SimpleNamespace(restore=lambda: None)),
                 'SrcModel': types.SimpleNamespace(SourceModel=lambda ll: {})}
@@ -215,14 +220,154 @@ class NullFitTests(unittest.TestCase):
     def test_failed_null_fit_is_not_converged(self):
         ts, rec = self.run_ts(fail=True)
         self.assertEqual(rec['status'], 'not converged')
-        self.assertEqual(rec['attempts'], 3)
-        self.assertEqual(len(rec['errors']), 3)
+        self.assertEqual(rec['attempts'], 5)                  # 3 Minuit, then NewMinuit, then DRMNFB+NewMinuit
+        self.assertEqual(len(rec['errors']), 5)
+        self.assertIsNone(rec['optimizer'])
 
     def test_converged_null_fit_gives_ts_and_bound_diagnostic(self):
         ts, rec = self.run_ts(fail=False)
         self.assertEqual(rec['status'], 'ok')
+        self.assertEqual(rec['optimizer'], 'Minuit')
         self.assertAlmostEqual(ts, 20.0)
         self.assertEqual(rec['nuisance_at_bound'], ['IsotropicTemplate.Normalization'])
+
+    def test_null_fit_falls_back_to_newminuit(self):
+        ts, rec = self.run_ts(fail={'Minuit'})
+        self.assertEqual(rec['status'], 'ok')
+        self.assertEqual(rec['optimizer'], 'NewMinuit')
+        self.assertEqual(rec['attempts'], 4)
+
+
+def fake_modules():
+    import types
+    return {'LikelihoodState': types.SimpleNamespace(
+        LikelihoodState=lambda like: types.SimpleNamespace(restore=lambda: like.calls.append('restore')))}
+
+
+class FakeFitLike:
+    """fit() returns the next return code queued for that optimizer; an Exception instance is raised instead."""
+    def __init__(self, codes):
+        self.codes = {k: list(v) for k, v in codes.items()}
+        self.calls = []
+
+    def optimize(self, verbosity=0, optimizer=None):
+        self.calls.append(f'pre:{optimizer}')
+
+    def fit(self, verbosity=0, covar=False, optimizer=None):
+        import types
+        self.calls.append(optimizer)
+        c = self.codes[optimizer].pop(0)
+        if isinstance(c, Exception):
+            raise c
+        self.optObject = types.SimpleNamespace(getRetCode=lambda: c)
+        return 10.0
+
+
+class RobustFitTests(unittest.TestCase):
+    def fit(self, codes, ladder=True):
+        import sys
+        from unittest import mock
+        like = FakeFitLike(codes)
+        with mock.patch.dict(sys.modules, fake_modules()):
+            from agenticlat.likelihood import robust_fit
+            try:
+                return like, robust_fit(like, ladder=ladder)
+            except RuntimeError as exc:
+                return like, exc
+
+    def test_minuit_converges_alone(self):
+        like, (_, rec) = self.fit({'Minuit': [0]})
+        self.assertEqual(rec['optimizer'], 'Minuit')
+        self.assertEqual(like.calls, ['Minuit'])
+
+    def test_minuit_code_102_falls_back_to_newminuit_from_the_start_values(self):
+        like, (_, rec) = self.fit({'Minuit': [102], 'NewMinuit': [0]})
+        self.assertEqual(rec['optimizer'], 'NewMinuit')
+        self.assertEqual(like.calls, ['Minuit', 'restore', 'NewMinuit'])
+        self.assertEqual([a.get('return_code') for a in rec['attempts']], [102, 0])
+
+    def test_drmnfb_then_newminuit_is_the_last_step(self):
+        like, (_, rec) = self.fit({'Minuit': [RuntimeError('abnormal')], 'NewMinuit': [3, 0]})
+        self.assertEqual(rec['optimizer'], 'DRMNFB+NewMinuit')
+        self.assertEqual(like.calls, ['Minuit', 'restore', 'NewMinuit', 'restore', 'pre:DRMNFB', 'NewMinuit'])
+
+    def test_no_optimizer_converges_raises(self):
+        like, exc = self.fit({'Minuit': [102], 'NewMinuit': [3, 3]})
+        self.assertIsInstance(exc, RuntimeError)
+        self.assertIn('Minuit code 102', str(exc))
+
+    def test_without_ladder_only_minuit_is_tried(self):
+        like, exc = self.fit({'Minuit': [102]}, ladder=False)
+        self.assertIsInstance(exc, RuntimeError)
+        self.assertEqual(like.calls, ['Minuit'])
+
+
+class ConstrainedTsTests(unittest.TestCase):
+    class Like:
+        def __init__(self, free=True):
+            self.free, self.calls, self.priors = free, [], []
+            self.iso = types_ns(isFree=lambda: self.free, getValue=lambda: 1.08)
+        def sourceNames(self): return ['GRB', 'IsotropicTemplate']
+        def par_index(self, s, p): return 7
+        def __getitem__(self, i): return self.iso
+        def addGaussianPrior(self, s, p, mean, sigma): self.priors.append((s, p, mean, sigma))
+        def removePrior(self, s, p): self.priors.pop()
+
+    def run_c(self, like, fit_raises=False):
+        import sys
+        from unittest import mock
+        import agenticlat.likelihood as L
+
+        def fit(lk):
+            if fit_raises:
+                raise RuntimeError('no optimiser converged')
+            self.assertEqual(lk.priors, [('IsotropicTemplate', 'Normalization', 1.0, 0.15)])   # prior active
+            return 1.0, dict(optimizer='Minuit', return_code=0, attempts=[])
+        null = dict(status='ok', nuisance={'IsotropicTemplate.Normalization': 1.21})
+        with mock.patch.dict(sys.modules, fake_modules()), mock.patch.object(L, 'robust_fit', fit), \
+                mock.patch.object(L, 'explicit_ts', lambda lk, n: (812.0, null)):
+            return L.constrained_ts(like)
+
+    def test_records_both_isotropic_norms_and_removes_the_prior(self):
+        like = self.Like()
+        ts, rec = self.run_c(like)
+        self.assertEqual(ts, 812.0)
+        self.assertEqual((rec['iso_norm_source'], rec['iso_norm_null']), (1.08, 1.21))
+        self.assertEqual(like.priors, [])
+        self.assertIn('restore', like.calls)
+
+    def test_failed_fit_still_removes_the_prior(self):
+        like = self.Like()
+        ts, rec = self.run_c(like, fit_raises=True)
+        self.assertIsNone(ts)
+        self.assertEqual(rec['status'], 'failed')
+        self.assertEqual(like.priors, [])
+
+    def test_fixed_isotropic_is_not_applicable(self):
+        ts, rec = self.run_c(self.Like(free=False))
+        self.assertIsNone(ts)
+        self.assertEqual(rec['status'], 'not applicable')
+
+
+def types_ns(**kw):
+    import types
+    return types.SimpleNamespace(**kw)
+
+
+class ReportColumnsTests(unittest.TestCase):
+    def test_lightcurve_rows_carry_both_ts_and_the_optimizer(self):
+        from agenticlat.report import _windows
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / 'fits').mkdir()
+            (out / 'fits' / 'A01.json').write_text(json.dumps(dict(
+                window='A01', status='ok', TS=19.7, is_upper_limit=True, TS_bkg_constrained=31.0,
+                detection_depends_on_background=True, optimizer='NewMinuit', n_events=3,
+                row=dict(bin=1, tstart_s=0.0, tstop_s=5.8, n_events=3, good_time_s=5.8))))
+            r = _windows(out)[0]
+            self.assertEqual((r['TS'], r['TS_bkg_constrained']), (19.7, 31.0))
+            self.assertTrue(r['detection_depends_on_background'])
+            self.assertEqual(r['optimizer'], 'NewMinuit')
 
 
 if __name__ == '__main__':

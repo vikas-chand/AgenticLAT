@@ -28,6 +28,9 @@ def _windows(out):
             status=d['status'], n_events=int(d.get('n_events', r['n_events'])),
             good_time_s=_num(d.get('good_time_s', r.get('good_time_s'))),
             TS=_num(d.get('TS')), upper_limit=bool(d.get('is_upper_limit', False)),
+            TS_bkg_constrained=_num(d.get('TS_bkg_constrained')),
+            detection_depends_on_background=bool(d.get('detection_depends_on_background')),
+            optimizer=str(d.get('optimizer') or ''),
             index=_num(d.get('index')), index_err=_num(d.get('index_err')),
             photon_flux=_num(d.get('photon_flux')), photon_flux_err=_num(d.get('photon_flux_err')),
             photon_flux_ul=_num(d.get('photon_flux_ul')),
@@ -284,6 +287,17 @@ def run(req, out, run_status=None, stages=None):
                                 BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
                                 delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL')))
     ok = [r for r in rows if r['status'] == 'ok']
+    from .likelihood import ISO_PRIOR
+    allfits = [json.loads(f.read_text()) for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
+    backgrounds = sorted({d.get('TS_background') for d in allfits} - {None})
+    ts_note = (f"TS: {'; '.join(backgrounds) or 'background treatment not recorded'}; detections and upper limits use "
+               f"TS. TS_bkg_constrained: both models refitted with a Gaussian prior (mean {ISO_PRIOR[0]:g}, sigma "
+               f"{ISO_PRIOR[1]:g}) on the isotropic template normalisation (after the 1st LAT GRB catalog, which puts "
+               f"such a prior on its BKGE background estimate instead). In windows of seconds the "
+               f"isotropic normalisation is not constrained by the data, so TS there depends on this treatment.")
+    flips = [r['name'] for r in ok if r['detection_depends_on_background']]
+    retried = [f"{d['window']} ({d['optimizer']})" for d in allfits
+               if d.get('optimizer') and not str(d['optimizer']).startswith('Minuit')]
     summary = dict(
         status='ok' if not failed and len(rows) == expected else 'incomplete', made_utc=utc_now(),
         event=ev['name'], T0_MET=float(ev['t0_met']),
@@ -295,6 +309,10 @@ def run(req, out, run_status=None, stages=None):
                       TS_max=max((r['TS'] for r in ok), default=None),
                       max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
                       first_window_detected=det[0]['name'] if det else None,
+                      n_detected_bkg_constrained=sum(1 for r in ok if np.isfinite(r['TS_bkg_constrained'])
+                                                     and r['TS_bkg_constrained'] >= float(an['ts_detect'])),
+                      detection_depends_on_background=[r['name'] for r in ok if r['detection_depends_on_background']],
+                      ts_note=ts_note,
                       time_integrated=time_integrated, binning=binning_info, **extra),
         comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
                         median_TS_ratio=float(np.nanmedian([c['TS_ratio'] for c in cmp_rows])) if cmp_rows else None,
@@ -304,7 +322,11 @@ def run(req, out, run_status=None, stages=None):
         warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']]
         + ([f"{sum(r['short_window'] for r in rows)} windows are shorter than one {cadence:.0f}-s row of the spacecraft "
             f"file: their exposure may be off by up to ~27% (use a 1-s pointing file, data.ft2_fine)"]
-           if cadence > 2 and any(r['short_window'] for r in rows) else []))
+           if cadence > 2 and any(r['short_window'] for r in rows) else [])
+        + ([f"{len(flips)} window(s) change between detection and upper limit when the isotropic normalisation is "
+            f"constrained (TS vs TS_bkg_constrained): {', '.join(flips)}"] if flips else [])
+        + ([f"{len(retried)} fit(s) converged only with a fallback optimiser: {', '.join(retried)}"]
+           if retried else []))
     prev = json.loads((out / 'summary.json').read_text()) if (out / 'summary.json').exists() else {}
     from .request import effective_sha256
     bj = out / 'prepare' / 'binning.json'

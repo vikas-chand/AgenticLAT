@@ -111,7 +111,7 @@ Analysis defaults, directly from `request.DEFAULTS`:
 | `ul_cl` | number | 0.95. |
 | `ul_index` | number | −2.0, using `dN/dE ∝ E**index`. |
 | `galactic` | string | `free`; allowed `free` or `none`. `none` removes the Galactic template; normalization freedom is controlled by `diffuse`. |
-| `diffuse` | string | `galactic_fixed`; allowed `free`, `fixed`, `galactic_fixed`, `isotropic_prior` (Galactic fixed, isotropic with a 15% Gaussian prior, as the 1st LAT GRB catalog). |
+| `diffuse` | string | `galactic_fixed`; allowed `free`, `fixed`, `galactic_fixed`, `isotropic_prior` (Galactic fixed, isotropic template with a 15% Gaussian prior; after the 1st LAT GRB catalog, which puts the prior on its BKGE background estimate, not on the template). |
 | `exposure` | string | `direct`; allowed `direct` (default) or `cube` (gtltcube livetime cube); `direct` means (point-source exposure by direct FT2 integration, `expCube=None`). |
 | `windows` | `"auto"`, null, or nonempty array | `auto`; null also selects automatic mode. Explicit entries are `{name?, t0, t1}` or `[t0, t1]`. |
 | `binning` | object or null | null in `DEFAULTS`; automatic mode fills `BINNING` defaults and requires a span. Ignored in explicit-window mode. |
@@ -170,6 +170,9 @@ Headline fields:
 | `TS_max` | number or null | Maximum TS among successful reported windows. |
 | `max_photon_MeV` | number or null | Highest event energy in those windows, without a source-probability cut. |
 | `first_window_detected` | string or null | First detected window in report order. |
+| `n_detected_bkg_constrained` | integer | Successful windows with `TS_bkg_constrained` >= `ts_detect` (isotropic normalisation with a Gaussian prior, mean 1, sigma 0.15). Detections and upper limits themselves use `TS`. |
+| `detection_depends_on_background` | array of strings | Windows where `TS` and `TS_bkg_constrained` disagree about `TS >= ts_detect`. |
+| `ts_note` | string | How the background was treated for `TS` and for `TS_bkg_constrained`. |
 | `time_integrated` | object or null | Automatic-mode `INT` result: `status`, `TS`, `index`, `index_err`, `photon_flux`, `photon_flux_err`, `energy_flux`, `energy_flux_err`, `n_events`, `Npred`, `span_s`. Individual values may be null. |
 | `binning` | object or null | `scheme`, `n_min`, `n_bins`, `n_photons_P_gt_pmin` when the binning record exists. |
 | `max_energy_photon`, `first_photon_above_100MeV`, `first_photon_above_1GeV` | optional object or null | Probability-selected photons: numeric `t`, `energy_MeV`, `P_GRB`, and string `window`. `t` uses event T0. |

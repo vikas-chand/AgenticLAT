@@ -70,6 +70,15 @@ VERIFY: `python -c "import json;b=json.load(open('runs/EVENT/prepare/binning.jso
 ## Phase 3 — likelihood per window (`fit`)
 gtburst LATData chain, PowerLaw2 source, diffuse + frozen field, TS, fluxes, 95% UL below ts_detect, gtsrcprob with
 an assert that the GRB column exists. Never overwrites a finished window.
+- Fits use Minuit, as gtburst does. A fit counts as converged only with return code 0. If Minuit fails, the fit restarts
+  from the same values with NewMinuit, then with DRMNFB followed by NewMinuit. `optimizer` in `fits/<window>.json`
+  names the step that converged; the summary lists every fit that needed a fallback.
+- The model without the GRB (the null fit behind TS) is refitted the same way; `null_fit` records its convergence.
+- Two TS per window. `TS`: isotropic normalisation free within the gtburst bounds [0.1, 10]; detections and upper
+  limits use it. `TS_bkg_constrained`: both models refitted with a Gaussian prior (mean 1, sigma 0.15) on the isotropic
+  template normalisation. This follows the 1st LAT GRB catalog only loosely: the catalog puts its 15% prior on the
+  BKGE background estimate, which the public Fermitools lack. `detection_depends_on_background` marks windows where the two disagree about
+  TS >= ts_detect.
 VERIFY: every `fits/*.json` has status ok; with a reference, `report/comparison.ecsv` TS and flux ratios near 1.
 
 ## Phase 4 — photons (`photons`)
@@ -117,7 +126,8 @@ channel the user names, never on a login node.
 - [ ] T0 for the decay stated (GBM trigger unless the user says otherwise) and the T0 scan shown
 - [ ] one plotted point re-derived from `fits/<window>.json`
 - [ ] summary.json run_status complete (or partial with the failed steps named) and `agenticlat verify` passes
-- [ ] warnings read: failed parent windows, extended template sources in the field, null-fit or bound diagnostics
+- [ ] warnings read: failed parent windows, extended template sources in the field, null-fit or bound diagnostics,
+      fallback optimisers, windows whose detection depends on the background treatment
 
 ## Common pitfalls
 - **Partly overlapping ROI cones** abort gtexpmap (`RoiCuts::sortCuts`): use the FT1 ROI centre as the position.
@@ -139,6 +149,10 @@ channel the user names, never on a login node.
   summary.json warn when one lies within the field. Treat such a field as preliminary.
 - **TS vs the LAT GRB catalog:** flux and index agree within a few percent, TS does not — it depends on how the
   isotropic background is constrained (free: ~30% lower; 15% prior: ~10% higher). Report it, do not tune to it.
+- **TS in windows of seconds depends on the background treatment.** The data do not constrain the isotropic
+  normalisation there: the fit with the GRB puts it at the lower bound (0.1), the fit without it at the upper bound
+  (10), so TS is set by the bounds (widening them to [0.001, 1000] lowered TS 2-4x on two bursts, 29 Nov). Quote TS for
+  short windows together with `TS_bkg_constrained`, and say which one a detection rests on.
 - **Near the limb, good-time conventions differ:** GRB 190114C's catalog GBM-window flux is consistent with good time
   ending near 40 s, but a flux ratio cannot prove it; the catalog GTIs are needed.
 - **Exposure:** "cube and direct agree with a 1-s pointing file" is a consistency statement, not an absolute accuracy.

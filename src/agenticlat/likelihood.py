@@ -152,10 +152,11 @@ def _fit(req, row, work, summary):
                 self.like1 = UA.UnbinnedAnalysis(self.obs, xmlmodel, optimizer='Minuit')
             like, _, _ = self.setup_likelihood_object(self.like1, xmlmodel)
             if an['diffuse'] == 'isotropic_prior':
-                # 1st LAT GRB catalog (2013ApJS..209...11A Sect. 3.2): isotropic normalisation fitted with a Gaussian
-                # prior (mean 1, sigma 0.15); the Galactic normalisation is fixed at 1
+                # isotropic normalisation fitted with a Gaussian prior (mean 1, sigma 0.15), Galactic fixed at 1. After
+                # the 1st LAT GRB catalog (2013ApJS..209...11A Sect. 3.2), which puts this prior on the BKGE background
+                # estimate, not on the standard isotropic template (BKGE is not in the public Fermitools)
                 ii = like.par_index('IsotropicTemplate', 'Normalization')
-                like[ii].addGaussianPrior(1.0, 0.15)
+                like[ii].addGaussianPrior(*ISO_PRIOR)
             self.like1 = like
             n = int(like.total_nobs())
             flux0 = float(like.flux('GRB', EMIN, EMAX))
@@ -165,17 +166,32 @@ def _fit(req, row, work, summary):
                 return dict(status='no_source_exposure', TS=None, reason='nonpositive source response')
             warnings, covariance = [], True
             try:
-                neglog = float(like.fit(verbosity=0, covar=True))
+                neglog, fitrec = robust_fit(like, ladder=n != 0)
             except RuntimeError:
                 if n != 0:
                     raise
                 like.optimize(verbosity=0)
                 covariance = False
                 neglog = float(like())
+                fitrec = dict(optimizer='Minuit (optimize only)', return_code=int(like.optObject.getRetCode()),
+                              attempts=[])
+                if fitrec['return_code'] != 0:                 # unchanged zero-event rule
+                    raise RuntimeError(f"optimiser returned {fitrec['return_code']}")
                 warnings.append('zero events: optimiser-only fallback; no symmetric errors')
-            code = int(like.optObject.getRetCode())
-            if code != 0:
-                raise RuntimeError(f'optimiser returned {code}')
+            code = fitrec['return_code']
+            if fitrec['optimizer'] != 'Minuit' and covariance:
+                warnings.append(f"fit: Minuit did not converge; converged with {fitrec['optimizer']}")
+            iso_i = like.par_index('IsotropicTemplate', 'Normalization') if 'IsotropicTemplate' in like.sourceNames() \
+                else None
+            if iso_i is None:
+                ts_background = 'no isotropic template'
+            elif an['diffuse'] == 'isotropic_prior':
+                ts_background = f'isotropic normalisation with a Gaussian prior {ISO_PRIOR}'
+            elif like[iso_i].isFree():
+                ts_background = 'isotropic normalisation free within [{:g}, {:g}] (gtburst bounds)'.format(
+                    *like[iso_i].getBounds())
+            else:
+                ts_background = 'isotropic normalisation fixed'
             best_xml = work / 'model_best.xml'
             like.writeXml(str(best_xml))
             best = LikelihoodState(like)
@@ -199,7 +215,8 @@ def _fit(req, row, work, summary):
                     warnings.append(str(exc))
                     return None
 
-            out = dict(status='ok', optimizer='Minuit', optimizer_return_code=code,
+            out = dict(status='ok', optimizer=fitrec['optimizer'], optimizer_return_code=code,
+                       fit_attempts=fitrec['attempts'],
                        covariance_available=covariance, negative_log_likelihood=neglog,
                        photon_flux=float(like.flux('GRB', EMIN, EMAX)),
                        photon_flux_err=error(lambda: like.fluxError('GRB', EMIN, EMAX)),
@@ -224,7 +241,20 @@ def _fit(req, row, work, summary):
                 warnings.append('null fit: ' + ', '.join(null['nuisance_at_bound']) + ' at a bound')
             out['TS_raw'] = ts
             out['TS'] = max(0., ts)
+            out['TS_background'] = ts_background
             out['is_upper_limit'] = bool(ts < TSMIN)
+            # second TS with the isotropic normalisation constrained (PI decision 30 Nov 2026); reported, not used
+            # for the detection decision
+            if an['diffuse'] in ('fixed', 'isotropic_prior') or iso_i is None:
+                tsc, crec = ts, dict(status=f"same as TS ({ts_background})")
+            else:
+                tsc, crec = constrained_ts(like, 'GRB')
+                best.restore()
+                if crec['status'] != 'ok':
+                    warnings.append(f"background-constrained TS: {crec['status']} {crec.get('error', '')}".strip())
+            out['TS_bkg_constrained'] = None if tsc is None else max(0., tsc)
+            out['bkg_constrained'] = crec
+            out['detection_depends_on_background'] = None if tsc is None else bool((ts >= TSMIN) != (tsc >= TSMIN))
             if ts < TSMIN:
                 try:
                     p = like['GRB'].funcs['Spectrum'].getParam('Index')
@@ -244,10 +274,9 @@ def _fit(req, row, work, summary):
                         method = 'pyLikelihood IntegralUpperLimit.calc_int (zero events)'
                     else:
                         import UpperLimits
-                        like.fit(verbosity=0, covar=True)
-                        if int(like.optObject.getRetCode()) != 0:
-                            raise RuntimeError('UL fixed-index fit failed')
-                        ul, _ = UpperLimits.UpperLimits(like)['GRB'].bayesianUL(emin=EMIN, emax=EMAX, cl=CL)
+                        _, ulfit = robust_fit(like)
+                        out['UL_fit_optimizer'] = ulfit['optimizer']
+                        ul, _ =UpperLimits.UpperLimits(like)['GRB'].bayesianUL(emin=EMIN, emax=EMAX, cl=CL)
                         method = 'pyLikelihood UpperLimits.bayesianUL'
                     if not np.isfinite(ul) or ul <= 0:
                         raise RuntimeError(f'invalid UL {ul}')
@@ -362,10 +391,76 @@ def helper_windows(out):
     return names
 
 
+# Gaussian prior on the isotropic template normalisation. Modelled on the 1st LAT GRB catalog (2013ApJS..209...11A
+# Sect. 3.2), which applies a ~15% prior to its BKGE background estimate (accurate to ~10-15% for a given ROI and time)
+# and leaves the standard isotropic template free; BKGE is not in the public Fermitools. Catalog-inspired, not the
+# catalog's method.
+ISO_PRIOR = (1.0, 0.15)
+FALLBACKS = (('NewMinuit', None), ('NewMinuit', 'DRMNFB'))   # (optimizer, pre-optimizer) after Minuit fails
+
+
+def robust_fit(like, ladder=True):
+    """Fit with Minuit, as gtburst does. If Minuit raises or returns a nonzero code (PI decision 30 Nov 2026), restart
+    from the same initial values with NewMinuit; if that fails too, pre-optimise with DRMNFB and finish with NewMinuit.
+    A fit counts as converged only with return code 0 (FSSC Python likelihood tutorial: "If you get anything other
+    than '0' here, than NewMinuit didn't converge"). Returns (-logL, record); raises RuntimeError if no step converges."""
+    from LikelihoodState import LikelihoodState
+    start = LikelihoodState(like)
+    tried = []
+    for opt, pre in (('Minuit', None),) + (FALLBACKS if ladder else ()):
+        label = opt if pre is None else f'{pre}+{opt}'
+        if tried:
+            start.restore()
+        try:
+            if pre:
+                like.optimize(verbosity=0, optimizer=pre)
+            neglog = float(like.fit(verbosity=0, covar=True, optimizer=opt))
+            code = int(like.optObject.getRetCode())
+        except RuntimeError as exc:
+            tried.append(dict(optimizer=label, error=str(exc)[:200]))
+            continue
+        tried.append(dict(optimizer=label, return_code=code))
+        if code == 0:
+            return neglog, dict(optimizer=label, return_code=0, attempts=tried)
+    raise RuntimeError('no optimiser converged: ' + '; '.join(
+        f"{t['optimizer']} {'code ' + str(t['return_code']) if 'return_code' in t else t['error']}" for t in tried))
+
+
+def constrained_ts(like, name='GRB'):
+    """Second TS with the background constrained: the isotropic normalisation gets the Gaussian prior ISO_PRIOR and both
+    models (with and without the source) are refitted under it. Reported beside the primary TS, whose isotropic
+    normalisation is free within the gtburst bounds; detections and upper limits still use the primary TS
+    (PI decision 30 Nov 2026). The prior is removed and the fit state restored before returning.
+    Returns (TS or None, record)."""
+    from LikelihoodState import LikelihoodState
+    if 'IsotropicTemplate' not in like.sourceNames():
+        return None, dict(status='not applicable', reason='no isotropic template in the model')
+    ii = like.par_index('IsotropicTemplate', 'Normalization')
+    if not like[ii].isFree():
+        return None, dict(status='not applicable', reason='isotropic normalisation fixed')
+    saved = LikelihoodState(like)
+    prior = f'IsotropicTemplate.Normalization ~ Gaussian(mean {ISO_PRIOR[0]:g}, sigma {ISO_PRIOR[1]:g})'
+    like.addGaussianPrior('IsotropicTemplate', 'Normalization', *ISO_PRIOR)
+    try:
+        _, fit = robust_fit(like)
+        iso_src = float(like[ii].getValue())
+        ts, null = explicit_ts(like, name)
+    except RuntimeError as exc:
+        return None, dict(status='failed', prior=prior, error=str(exc)[:300])
+    finally:
+        like.removePrior('IsotropicTemplate', 'Normalization')
+        saved.restore()
+    rec = dict(status='ok' if null['status'] == 'ok' else 'null_fit_failed', prior=prior, TS_raw=float(ts),
+               source_fit=fit, iso_norm_source=iso_src,
+               iso_norm_null=null.get('nuisance', {}).get('IsotropicTemplate.Normalization'), null_fit=null)
+    return (float(ts) if rec['status'] == 'ok' else None), rec
+
+
 def explicit_ts(like, name, attempts=3):
     """TS = 2 (logL with the source - logL without it), the null model refitted explicitly with its convergence
     recorded. The same steps as pyLikelihood AnalysisBase.Ts(reoptimize=True), which retries the null fit but never
     reads its optimizer return code (installed Fermitools: AnalysisBase.py lines 222-285; 29 Nov review, #6).
+    If those `attempts` fail, the null fit restarts from its initial values with the FALLBACKS (as robust_fit).
     Returns (TS, null_record)."""
     import pyLikelihood as pyLike
     from LikelihoodState import LikelihoodState
@@ -380,19 +475,31 @@ def explicit_ts(like, name, attempts=3):
     logl1 = like.logLike.value()
     src = like.logLike.deleteSource(name)
     logl0_start = like.logLike.value()
-    rec = dict(attempts=0, return_code=None, errors=[], n_free_nuisance=n_free_base)
+    rec = dict(attempts=0, return_code=None, errors=[], n_free_nuisance=n_free_base, optimizer=None)
     try:
         if n_free_base > 0:
-            opt = pyLike.OptimizerFactory_instance().create(like.optimizer, like.logLike)
-            for k in range(1, attempts + 1):
+            start0 = pyLike.DoubleVector()
+            like.logLike.getFreeParamValues(start0)
+            factory = pyLike.OptimizerFactory_instance()
+            opt = factory.create(like.optimizer, like.logLike)
+            plan = [(like.optimizer, None, opt)] * attempts + [(o, p, None) for o, p in FALLBACKS]
+            for k, (oname, pre, obj) in enumerate(plan, 1):
                 rec['attempts'] = k
+                label = oname if pre is None else f'{pre}+{oname}'
                 try:
-                    opt.find_min(0, like.tol)
-                    rec['return_code'] = int(opt.getRetCode())
+                    if obj is None:                        # a fallback: restart from the null's initial values
+                        like.logLike.setFreeParamValues(start0)
+                        if pre:
+                            factory.create(pre, like.logLike).find_min_only(0, like.tol, like.tolType)
+                        obj = factory.create(oname, like.logLike)
+                    obj.find_min(0, like.tol)
+                    rec['return_code'] = int(obj.getRetCode())
                     if rec['return_code'] == 0:
+                        rec['optimizer'] = label
                         break
+                    rec['errors'].append(f'{label}: return code {rec["return_code"]}')
                 except RuntimeError as exc:
-                    rec['errors'].append(str(exc)[:200])
+                    rec['errors'].append(f'{label}: {str(exc)[:200]}')
         like.logLike.syncParams()
         logl0 = like.logLike.value()
         rec['nuisance'] = {f'{s_}.{p_.getName()}': float(p_.getValue())
