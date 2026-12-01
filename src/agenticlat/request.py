@@ -10,6 +10,7 @@ Relative paths resolve against the request file's folder. Times in windows are
 seconds from t0_met.
 """
 import json
+import math
 from pathlib import Path
 
 from .util import sha256
@@ -61,9 +62,41 @@ def _resolve(base, p):
     return str(q if q.is_absolute() else (base / q).resolve())
 
 
+def _number(x, what):
+    """A finite real number (bool and non-numeric strings refused), as float."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        raise RequestError(f'{what} must be a number, not {x!r}') from None
+    if isinstance(x, bool) or not math.isfinite(v):
+        raise RequestError(f'{what} must be a finite number, not {x!r}')
+    return v
+
+
+SCHEMA = Path(__file__).resolve().parents[2] / 'schemas' / 'request.schema.json'
+
+
+def _schema_check(req):
+    """The JSON schema, enforced at run time when jsonschema is installed (it is in the Fermitools environment);
+    the checks in load() run either way (2nd referee report, 1.12)."""
+    try:
+        import jsonschema
+    except ImportError:
+        return
+    if not SCHEMA.is_file():
+        return
+    schema = json.loads(SCHEMA.read_text())
+    errors = sorted(jsonschema.validators.validator_for(schema)(schema).iter_errors(req),
+                    key=lambda e: [str(x) for x in e.path])
+    if errors:
+        raise RequestError('request does not match schemas/request.schema.json: ' + '; '.join(
+            f"{'/'.join(map(str, e.path)) or '(top)'}: {e.message}" for e in errors[:5]))
+
+
 def load(path):
     path = Path(path).expanduser().resolve()
     req = json.loads(path.read_text())
+    raw = json.loads(path.read_text())          # untouched copy for the schema check at the end
     base = path.parent
     ev = req.get('event') or {}
     for k in ('name', 't0_met', 'ra_deg', 'dec_deg'):
@@ -72,8 +105,14 @@ def load(path):
     data = req.get('data') or {}
     if 'ft1' not in data or 'ft2' not in data:
         raise RequestError('data.ft1 and data.ft2 are required')
+    for k in ('t0_met', 'ra_deg', 'dec_deg'):
+        _number(ev[k], f'event.{k}')
+    if not 0.0 <= float(ev['ra_deg']) < 360.0 or not -90.0 <= float(ev['dec_deg']) <= 90.0:
+        raise RequestError('event.ra_deg must be in [0, 360) and event.dec_deg in [-90, 90] (degrees, J2000)')
     ft1 = data['ft1'] if isinstance(data['ft1'], list) else [data['ft1']]
     data['ft1'] = [_resolve(base, p) for p in ft1]
+    if len(set(data['ft1'])) != len(data['ft1']):
+        raise RequestError('data.ft1 lists the same file more than once')
     data['ft2'] = _resolve(base, data['ft2'])
     if data.get('ft2_fine'):
         # a 1-s pointing file (FT2 format) replaces the 30-s file everywhere: windows shorter than one 30-s row
@@ -97,6 +136,19 @@ def load(path):
         raise RequestError("analysis.roicut false (limb mode) needs analysis.exposure 'cube'")
     if an['diffuse'] not in ('free', 'fixed', 'galactic_fixed', 'isotropic_prior'):
         raise RequestError("analysis.diffuse must be 'free', 'fixed', 'galactic_fixed' or 'isotropic_prior'")
+    # Numbers and their physical ranges (2nd referee report, 1.12): a bad value is refused here, not deep in a fit.
+    if not 0 < _number(an['roi_deg'], 'analysis.roi_deg') <= 180:
+        raise RequestError('analysis.roi_deg must be in (0, 180]')
+    if not 0 < _number(an['zmax_deg'], 'analysis.zmax_deg') <= 180:
+        raise RequestError('analysis.zmax_deg must be in (0, 180]')
+    if not 0 < _number(an['emin_mev'], 'analysis.emin_mev') < _number(an['emax_mev'], 'analysis.emax_mev'):
+        raise RequestError('analysis needs 0 < emin_mev < emax_mev')
+    if _number(an['ts_detect'], 'analysis.ts_detect') < 0:
+        raise RequestError('analysis.ts_detect must be >= 0')
+    if not 0 < _number(an['ul_cl'], 'analysis.ul_cl') < 1:
+        raise RequestError('analysis.ul_cl must be in (0, 1)')
+    if _number(an['catalog_radius_deg'], 'analysis.catalog_radius_deg') <= 0:
+        raise RequestError('analysis.catalog_radius_deg must be positive')
     wins = []
     if an.get('windows') in (None, 'auto'):
         b = dict(BINNING)
@@ -107,6 +159,12 @@ def load(path):
             raise RequestError('binning.min_photons must be a positive integer or "auto"')
         if not b['span'] or len(b['span']) != 2 or not float(b['span'][1]) > float(b['span'][0]):
             raise RequestError('auto binning needs binning.span = [t0, t1] in s from t0_met')
+        for x in b['span']:
+            _number(x, 'binning.span')
+        if _number(b['per_decade'], 'binning.per_decade') <= 0:
+            raise RequestError('binning.per_decade must be positive')
+        if not 0 < _number(b['p_min'], 'binning.p_min') < 1:
+            raise RequestError('binning.p_min must be in (0, 1)')
         an['binning'] = b
         an['auto_binning'] = True
         an['windows'] = [dict(name='INT', t0=float(b['span'][0]), t1=float(b['span'][1]))]
@@ -117,7 +175,7 @@ def load(path):
             w = dict(name=f'w{i:02d}', t0=w[0], t1=w[1])
         w = dict(w)
         w.setdefault('name', f'w{i:02d}')
-        w['t0'], w['t1'] = float(w['t0']), float(w['t1'])
+        w['t0'], w['t1'] = _number(w['t0'], f"window {w['name']} t0"), _number(w['t1'], f"window {w['name']} t1")
         if not w['t1'] > w['t0']:
             raise RequestError(f"window {w['name']}: t1 must exceed t0")
         wins.append(w)
@@ -130,6 +188,7 @@ def load(path):
     if req.get('reference', {}).get('table'):
         req['reference']['table'] = _resolve(base, req['reference']['table'])
     req.setdefault('gate', 'human')
+    _schema_check(raw)                          # after the specific checks above, which give clearer messages
     req['_path'] = str(path)
     req['_sha256'] = sha256(path)
     return req

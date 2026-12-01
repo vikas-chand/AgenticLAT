@@ -2,10 +2,12 @@
 import hashlib
 import json
 import math
+import os
 import time
 from pathlib import Path
 
 MEV_ERG = 1.602176634e-6
+PKG_DIR = Path(__file__).resolve().parent
 
 
 def sha256(path):
@@ -14,6 +16,25 @@ def sha256(path):
         for block in iter(lambda: f.read(1 << 20), b''):
             h.update(block)
     return h.hexdigest()
+
+
+def code_sha256():
+    """One hash over every module of the package: a result depends on the whole engine, not on one file."""
+    h = hashlib.sha256()
+    for p in sorted(PKG_DIR.glob('*.py')):
+        h.update(p.name.encode())
+        h.update(sha256(p).encode())
+    return h.hexdigest()
+
+
+def fermitools_versions():
+    """The fermitools conda packages (code, and data with the IRF calibration files and diffuse templates) of the
+    environment that holds FERMI_DIR; None when FERMI_DIR is not set (unit tests)."""
+    fd = os.environ.get('FERMI_DIR')
+    if not fd:
+        return None
+    meta = Path(fd).resolve().parents[1] / 'conda-meta'
+    return sorted(p.stem for p in meta.glob('fermitools*.json')) or None
 
 
 def clean(x):

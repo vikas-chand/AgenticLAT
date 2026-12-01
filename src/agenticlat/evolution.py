@@ -57,6 +57,7 @@ def _fit(win, y, sy, model, p0, bounds, pieces=None):
     lo, hi = np.asarray(bounds[0], float), np.asarray(bounds[1], float)
     p0 = np.clip(np.asarray(p0, float), lo + 1e-9 * (hi - lo), hi - 1e-9 * (hi - lo))   # grid edges can sit a hair outside
     r = least_squares(resid, p0, bounds=bounds, x_scale='jac')
+    ok = bool(r.success) and bool(np.all(np.isfinite(r.x)))   # 2nd referee report, 1.8: never trust an unchecked fit
     J = r.jac
     try:
         cov = np.linalg.inv(J.T @ J)
@@ -64,7 +65,7 @@ def _fit(win, y, sy, model, p0, bounds, pieces=None):
     except np.linalg.LinAlgError:
         err = np.full(len(p0), np.nan)
     chi2 = float(np.sum(r.fun ** 2))
-    return r.x, err, chi2
+    return r.x, err, chi2, ok
 
 
 def fit_decay(win, flux, ferr, tmin_allowed=None, gti=None):
@@ -77,29 +78,34 @@ def fit_decay(win, flux, ferr, tmin_allowed=None, gti=None):
     n = len(win)
     tref = float(np.sqrt(win[0][0] * win[-1][1]))
     out = dict(n_points=n, t_ref=tref)
-    p, e, chi2 = _fit(win, y, sy, lambda q: _pl(q, tref), [float(np.median(y)), 1.5], ([-30, -5], [5, 15]), pcs)
-    out['PL'] = dict(log10_F_ref=p[0], alpha=p[1], alpha_err=e[1], chi2=chi2, dof=n - 2, AIC=chi2 + 4)
+    p, e, chi2, ok = _fit(win, y, sy, lambda q: _pl(q, tref), [float(np.median(y)), 1.5], ([-30, -5], [5, 15]), pcs)
+    out['PL'] = dict(log10_F_ref=p[0], alpha=p[1], alpha_err=e[1], chi2=chi2, dof=n - 2, AIC=chi2 + 4, converged=ok)
     if n >= 6:
         mids = np.sqrt([a * b for a, b in win])
         lo, hi = np.log10(mids[1]), np.log10(mids[-2])
         best = None
         for ltb in np.linspace(lo, hi, 25):     # profile the break time, then free it
-            q, _, c = _fit(win, y, sy, _bpl, [float(np.interp(ltb, np.log10(mids), y)), 3.0, 1.5, ltb],
-                           ([-30, -5, -5, ltb - 1e-6], [5, 15, 15, ltb + 1e-6]), pcs)
-            if best is None or c < best[1]:
+            q, _, c, okq = _fit(win, y, sy, _bpl, [float(np.interp(ltb, np.log10(mids), y)), 3.0, 1.5, ltb],
+                                ([-30, -5, -5, ltb - 1e-6], [5, 15, 15, ltb + 1e-6]), pcs)
+            if okq and (best is None or c < best[1]):
                 best = (q, c)
-        q, e, chi2 = _fit(win, y, sy, _bpl, best[0], ([-30, -5, -5, lo], [5, 15, 15, hi]), pcs)
+        if best is None:
+            best = (np.array([float(np.median(y)), 3.0, 1.5, 0.5 * (lo + hi)]), None)
+        q, e, chi2, okb = _fit(win, y, sy, _bpl, best[0], ([-30, -5, -5, lo], [5, 15, 15, hi]), pcs)
         tb = 10 ** q[3]
         if min(abs(q[3] - lo), abs(q[3] - hi)) < 0.01:
             out['BPL_warning'] = 'break time at the edge of its allowed range (second to second-last window centre)'
         out['BPL'] = dict(log10_F_break=q[0], alpha1=q[1], alpha1_err=e[1], alpha2=q[2], alpha2_err=e[2],
-                          t_break=tb, t_break_err=tb * np.log(10) * e[3], chi2=chi2, dof=n - 4, AIC=chi2 + 8)
+                          t_break=tb, t_break_err=tb * np.log(10) * e[3], chi2=chi2, dof=n - 4, AIC=chi2 + 8,
+                          converged=okb)
         out['delta_AIC_PL_minus_BPL'] = out['PL']['AIC'] - out['BPL']['AIC']
-        out['preferred'] = 'BPL' if out['delta_AIC_PL_minus_BPL'] > 2 else 'PL'
+        # the BPL is preferred only when both fits converged
+        out['preferred'] = 'BPL' if ok and okb and out['delta_AIC_PL_minus_BPL'] > 2 else 'PL'
     else:
         out['preferred'] = 'PL'
         out['note'] = f'BPL not fitted: {n} points (needs >= 6)'
     out['adequacy'] = adequacy(out[out['preferred']], n, out.get('BPL_warning') if out['preferred'] == 'BPL' else None)
+    out['converged'] = bool(out[out['preferred']]['converged'])
     return out
 
 
@@ -250,4 +256,6 @@ def run(req, out, t0_met=None, t0_source=None):
         msg += (f"; BPL a1={b['alpha1']:.2f}+-{b['alpha1_err']:.2f} a2={b['alpha2']:.2f}+-{b['alpha2_err']:.2f} "
                 f"tb={b['t_break']:.1f}+-{b['t_break_err']:.1f} s; dAIC(PL-BPL)={res['delta_AIC_PL_minus_BPL']:.1f}")
     print(msg + f"; preferred {res['preferred']}; T0_decay = {T0d:.3f} ({src})")
+    if not res['converged']:
+        print(f"evolution: WARNING the preferred model ({res['preferred']}) did not converge; do not quote its indices")
     return 0

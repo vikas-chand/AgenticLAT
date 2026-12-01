@@ -145,7 +145,9 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -m unittest discover -s tests -v
 It covers request defaults and refusals, relative paths, photon-bin membership
 and ties, independent analytic PL/BPL injections, timing quantiles, spectrum
 replacement, approval-product drift, angular separation and CLI dispatch.
-Example schema checks run if `jsonschema` is installed and otherwise skip.
+Example schema checks run if `jsonschema` is installed and otherwise skip; when it
+is installed (it is in the Fermitools environment), every request is also checked
+against `schemas/request.schema.json` at run time.
 The tests do not require the private data symlinks.
 
 The following are **saved-run comparisons**, not newly repeated likelihood
@@ -155,14 +157,21 @@ fits. Ratios are AgenticLAT/reference; values are rounded from the named
 
 | Reference case | Matched windows | Median TS ratio | Median flux ratio | Largest absolute index difference / combined error | Source file |
 | --- | ---: | ---: | ---: | ---: | --- |
-| GRB 260226A, by-hand bins | 9 | 0.9960 | 1.0014 | 0.0126 | `runs/GRB260226A/summary.json` |
-| GRB 260226A, published bins | 14 | 0.8975 | 1.0339 | 0.4020 | `runs/Banerjee2026_GRB260226A/summary.json` |
-| GRB 261029A, record analysis | 6 | 0.9593 | 0.8354 | 0.0654 | `runs/GRB261029A/summary.json` |
+| GRB 260226A, by-hand bins, settings of that analysis | 9 | 0.9960 | 1.0014 | 0.0126 | `runs/GRB260226A/summary.json` |
+| GRB 260226A, by-hand bins, agent defaults | 9 | 0.9939 | 1.0069 | 0.2386 | `runs/v1/GRB260226A_bb/summary.json` |
+| GRB 260226A, published bins | 14 | 0.8872 | 1.0623 | 0.3989 | `runs/v1/Banerjee_bins/summary.json` |
+| GRB 261029A, record analysis | 6 | 1.0002 | 1.0016 | 0.0049 | `runs/v1/GRB261029A_lc/summary.json` |
+| GRB 180720B, LAT GRB catalog windows | 3 | 0.7111 | 0.9889 | 0.1129 | `runs/bench2/bn180720598_catalog/summary.json` |
+| GRB 190114C, LAT GRB catalog windows, limb mode | 3 | 0.7410 | 0.9929 | 0.4640 | `runs/bench2_limb/bn190114873_catalog/summary.json` |
 
 The published-bin reference identifies
 [Banerjee et al. (2026), arXiv:2607.26129, Table S1](https://arxiv.org/abs/2607.26129)
-in `examples/Banerjee2026_GRB260226A/reference.ecsv`. The GRB 261029A flux ratio
-shows a discrepancy that remains unresolved here. These comparisons share
+in `examples/Banerjee2026_GRB260226A/reference.ecsv`. An earlier GRB 261029A
+flux ratio of 0.835 (`runs/GRB261029A`) came from livetime-cube exposure; the
+record analysis used direct exposure, the agent's default since 26 Nov (commit
+0741c24). Against the LAT GRB catalog the TS differs more than the flux and
+index do; TS depends on the background treatment (see the skill's pitfalls).
+These comparisons share
 photons with their references, so combined errors are not an independent
 validation statistic. Saved runs are local, git-ignored evidence; reference
 tables retain their provenance metadata. Path cleanup does not regenerate

@@ -285,7 +285,8 @@ def run(req, out, run_status=None, stages=None):
         extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'],
                                 preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
                                 BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
-                                delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL')))
+                                delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL'),
+                                converged=evj.get('converged')))
     ok = [r for r in rows if r['status'] == 'ok']
     from .likelihood import ISO_PRIOR
     allfits = [json.loads(f.read_text()) for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
@@ -337,6 +338,9 @@ def run(req, out, run_status=None, stages=None):
     if near:
         summary['warnings'].append('extended template source(s) within the field are not in the sky model: '
                                    + ', '.join(x['name'] for x in near))
+    if (extra.get('decay') or {}).get('converged') is False:
+        summary['warnings'].append(f"decay fit: the preferred model ({extra['decay']['preferred']}) did not converge "
+                                   "(least_squares); do not quote its indices")
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

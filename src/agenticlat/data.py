@@ -7,7 +7,13 @@ import os
 import re
 from pathlib import Path
 
-from .util import angsep_deg, sha256, utc_now, write_json
+from .util import angsep_deg, fermitools_versions, sha256, utc_now, write_json
+
+
+def diffuse_templates(irf):
+    """(galactic, isotropic) template paths the fits use, for a GtBurst IRF entry. Needs FERMI_DIR."""
+    gal = Path(os.environ['FERMI_DIR']) / 'refdata/fermi/galdiffuse/gll_iem_v07.fits'
+    return gal, gal.parent / irf.isotropicTemplate.split(',')[-1].strip()
 
 
 def _class_bits(header):
@@ -209,6 +215,20 @@ def check(req):
     else:
         add('warn', 'catalog', 'no catalogue XML: field sources are not modelled')
 
+    # The diffuse templates and the Fermitools packages are inputs too: hash them so a changed file at the same path
+    # is never mixed with old results (2nd referee report, 1.3).
+    software = fermitools_versions()
+    if ok and evclass is not None:
+        gal, iso = diffuse_templates(irf)
+        for role, p in (('galactic_template', None if an['galactic'] == 'none' else gal), ('isotropic_template', iso)):
+            if p is None:
+                continue
+            if p.is_file():
+                files.append(dict(role=role, path=str(p), bytes=p.stat().st_size, sha256=sha256(p)))
+            else:
+                add('refuse', 'templates', f'missing {role}: {p}')
+        add('ok', 'software', ', '.join(software or ['fermitools version not found']))
+
     if all_times:
         tt = np.concatenate(all_times)
         counts = [int(np.sum((tt > w['t0']) & (tt <= w['t1']))) for w in wins]
@@ -220,7 +240,7 @@ def check(req):
 
     status = 'refused' if any(f['level'] == 'refuse' for f in F) else 'ok'
     report = dict(step='check-data', status=status, utc=utc_now(), event=ev,
-                  request=req['_path'], request_sha256=req['_sha256'], files=files, findings=F)
+                  request=req['_path'], request_sha256=req['_sha256'], files=files, software=software, findings=F)
     return report
 
 

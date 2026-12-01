@@ -49,7 +49,8 @@ bin/agenticlat run --request REQ.json --out runs/EVENT --jobs 6 [--t0-met MET --
 `import pyLikelihood`). Exit codes: 0 ok (read `run_status`: complete or partial), 1 failed, 2 refused.
 Required steps (check-data, prepare, bin, fit, report) stop the run on failure; optional steps (spectra, photons,
 evolution, timing, soft, localize) are recorded in `stages` and the run goes on. `--t0-met` on `run` sets the decay
-origin only. A cached result whose identity (engine, request, resolved settings, window, events) differs is refused,
+origin only. A cached result whose identity (package code, Fermitools packages, request, resolved settings, input files
+including the diffuse templates, window, events) differs is refused,
 never reused: use a new --out folder.
 
 ## Phase 1 — data check (`check-data`)

@@ -25,7 +25,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-from .util import MEV_ERG, clean, sha256, utc_now, write_json
+from .util import MEV_ERG, clean, code_sha256, fermitools_versions, sha256, utc_now, write_json
 
 
 def _xml_model(path, ra, dec, emin, emax, gal, iso, irf_name, galactic, diffuse='free'):
@@ -309,8 +309,8 @@ def _fit(req, row, work, summary):
         assert abs(sum(b - a for a, b in gti) - float(row['good_time_s'])) < 1e-5, 'good time differs from prepare'
         assert any(h['EVENTS'].header[k] == f"BIT_MASK(EVENT_CLASS,{int(summary['evclass'])},P8R3)"
                    for k in h['EVENTS'].header if k.startswith('DSTYP')), 'event class cut missing'
-    gal = Path(os.environ['FERMI_DIR']) / 'refdata/fermi/galdiffuse/gll_iem_v07.fits'
-    iso = gal.parent / irf.isotropicTemplate.split(',')[-1].strip()
+    from .data import diffuse_templates
+    gal, iso = diffuse_templates(irf)
     assert iso.is_file() and (an['galactic'] == 'none' or gal.is_file())
     model = work / 'model_in.xml'
     _xml_model(model, RA, DEC, EMIN, EMAX, gal, iso, irf.name, an['galactic'], an['diffuse'])
@@ -342,11 +342,16 @@ ACCEPTED = ('ok', 'no_source_exposure', 'upper_limit_failed', 'no_exposure')
 
 
 def window_identity(req, row, summary):
-    """Everything a window result depends on: engine code, request file, resolved settings, the window and the
-    selected events. Used for fresh and cached results alike, so a changed default never reuses an old result."""
-    return dict(engine_sha256=sha256(__file__), request_sha256=req['_sha256'], row=row,
+    """Everything a window result depends on: the package code, the Fermitools packages (with their IRF and template
+    data), the request file, resolved settings, the input files hashed by check-data (FT1, FT2, catalogue, diffuse
+    templates), the window and the selected events. Used for fresh and cached results alike, so a changed default,
+    module or input file never reuses an old result (2nd referee report, 1.3)."""
+    inputs = sorted(map(list, summary.get('inputs_sha256') or []))
+    return dict(engine_sha256=sha256(__file__), code_sha256=code_sha256(), fermitools=fermitools_versions(),
+                request_sha256=req['_sha256'], row=row,
                 analysis_sha256=hashlib.sha256(json.dumps(req['analysis'], sort_keys=True, default=str)
                                                .encode()).hexdigest(),
+                inputs_sha256=hashlib.sha256(json.dumps(inputs).encode()).hexdigest(),
                 selected_sha256=summary['selected']['sha256'])
 
 
@@ -358,7 +363,7 @@ def cached_ok(req, out, name, summary):
     d = json.loads(f.read_text())
     rows = [r for r in all_windows(out, summary) if r['name'] == name]
     if len(rows) != 1 or d.get('identity') != window_identity(req, rows[0], summary):
-        return False, 'identity differs (engine, request, settings, window or events changed)'
+        return False, 'identity differs (code, Fermitools, request, settings, input files, window or events changed)'
     if d.get('status') not in ACCEPTED:
         return False, f"status {d.get('status')}"
     return True, ''

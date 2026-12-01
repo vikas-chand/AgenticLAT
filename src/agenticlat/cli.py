@@ -33,6 +33,14 @@ def is_complete(out_dir, request_path):
             and s.get('effective_sha256') == rq.effective_sha256(req))
 
 
+def _positive_int(x):
+    """--jobs: 0 or a negative count would leave the fit queue waiting forever."""
+    n = int(x)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f'must be a positive integer, not {x}')
+    return n
+
+
 def _sub(argv):
     """Run a step in its own process (steps that chdir or hold pyLikelihood state stay isolated)."""
     import subprocess
@@ -50,10 +58,10 @@ def main(argv=None):
         if name in ('fit', 'spectra', 'localize', 'run'):
             p.add_argument('--window', help='only this window (fit, spectra, localize)')
         if name in ('fit', 'spectra', 'bin'):
-            p.add_argument('--jobs', type=int, default=4)
+            p.add_argument('--jobs', type=_positive_int, default=4)
         if name in ('localize', 'run'):
             p.add_argument('--emin-loc', type=float, default=200.0, help='localisation energy cut in MeV (default 200)')
-            p.add_argument('--jobs', type=int, default=4)
+            p.add_argument('--jobs', type=_positive_int, default=4)
         if name in ('evolution', 'timing', 'run'):
             p.add_argument('--t0-met', type=float,
                            help=('timing origin (MET); default: event.trigger_met, evolution.t0_met or event T0'
@@ -80,7 +88,7 @@ def main(argv=None):
     p = sub.add_parser('batch', help='run several requests, one output folder each; finished runs are skipped')
     p.add_argument('requests', nargs='+')
     p.add_argument('--out-root', required=True)
-    p.add_argument('--jobs', type=int, default=4)
+    p.add_argument('--jobs', type=_positive_int, default=4)
     p = sub.add_parser('catalog-compare', help='population comparison of finished benchmark runs with the catalog')
     p.add_argument('--runs', required=True)
     p.add_argument('--catalog', required=True)

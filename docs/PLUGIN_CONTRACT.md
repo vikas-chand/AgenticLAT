@@ -40,7 +40,10 @@ spectra → report → photons → evolution → timing → localize → report`
 human approval gates, including when the request contains `gate: "human"`.
 Each stage stops the chain on a nonzero return. Use a fresh output directory
 when changing requests; preparation and fit identities bind existing products
-to request hashes. Do not rewrite a completed run to bypass identity checks.
+to the request, the resolved settings, the input files hashed by check-data
+(FT1, FT2, catalogue, diffuse templates), the package code and the Fermitools
+packages (`check_data.json` field `software`). Do not rewrite a completed run
+to bypass identity checks.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -176,7 +179,7 @@ Headline fields:
 | `time_integrated` | object or null | Automatic-mode `INT` result: `status`, `TS`, `index`, `index_err`, `photon_flux`, `photon_flux_err`, `energy_flux`, `energy_flux_err`, `n_events`, `Npred`, `span_s`. Individual values may be null. |
 | `binning` | object or null | `scheme`, `n_min`, `n_bins`, `n_photons_P_gt_pmin` when the binning record exists. |
 | `max_energy_photon`, `first_photon_above_100MeV`, `first_photon_above_1GeV` | optional object or null | Probability-selected photons: numeric `t`, `energy_MeV`, `P_GRB`, and string `window`. `t` uses event T0. |
-| `decay` | optional object | `T0_decay_MET`, `T0_decay_source`, `preferred`, `PL_alpha`, `BPL`, `delta_AIC_PL_minus_BPL`. `BPL` is null or `{alpha1, alpha2, t_break}`; fit results can be null for insufficient data. Break time is in seconds from decay T0. Full errors and scan live in `report/evolution.json`. |
+| `decay` | optional object | `T0_decay_MET`, `T0_decay_source`, `preferred`, `PL_alpha`, `BPL`, `delta_AIC_PL_minus_BPL`, `converged` (false: the preferred model's least-squares fit did not converge, and a warning says not to quote it; the BPL is preferred only when both fits converged). `BPL` is null or `{alpha1, alpha2, t_break}`; fit results can be null for insufficient data. Break time is in seconds from decay T0. Full errors and scan live in `report/evolution.json`. |
 | `spectral_models` | optional object | Integer `n_windows`; `preferred_counts` mapping `PL`, `PLEC`, `BPL` to counts; `windows_preferring_curvature` list. |
 | `timing` | optional object | `onset_s` (number/null), `T0_source` (string), `T05`, `T95`, `T90` (numbers/null, seconds from timing T0), `T95_is_lower_limit` (boolean). Full origin and errors are in `report/timing.json`. |
 | `localization` | optional object | `window`, `best_ra_deg`, `best_dec_deg`, `stat_radii_deg` (keys `0.68`, `0.9`, `0.95`), `offset_from_request_deg`, `peak_TS`. All radii and coordinates are in degrees; radii are statistical only. |
