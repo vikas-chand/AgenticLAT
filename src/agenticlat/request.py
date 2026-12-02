@@ -38,6 +38,7 @@ DEFAULTS = dict(
     gti_filter='(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)',
     roicut=True,
     ft2_margin_s=300.0,
+    detection_window=None,            # window for the 'LAT detection' claim (TS >= 25, >= 3 photons P > 0.9); default INT
 )
 
 
@@ -183,6 +184,10 @@ def load(path):
         raise RequestError('analysis.windows is empty')
     if len({w['name'] for w in wins}) != len(wins):
         raise RequestError('window names must be unique')
+    dw = an.get('detection_window')
+    if dw is not None and dw not in {w['name'] for w in wins}:
+        raise RequestError(f"analysis.detection_window {dw!r} is not one of the windows "
+                           f"({', '.join(w['name'] for w in wins)})")
     an['windows'] = wins
     req['analysis'] = an
     if req.get('reference', {}).get('table'):

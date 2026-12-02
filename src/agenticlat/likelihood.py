@@ -404,14 +404,16 @@ ISO_PRIOR = (1.0, 0.15)
 FALLBACKS = (('NewMinuit', None), ('NewMinuit', 'DRMNFB'))   # (optimizer, pre-optimizer) after Minuit fails
 
 
-def robust_fit(like, ladder=True):
+def robust_fit(like, ladder=True, covar=True, tol=None):
     """Fit with Minuit, as gtburst does. If Minuit raises or returns a nonzero code (PI decision 30 Nov 2026), restart
     from the same initial values with NewMinuit; if that fails too, pre-optimise with DRMNFB and finish with NewMinuit.
     A fit counts as converged only with return code 0 (FSSC Python likelihood tutorial: "If you get anything other
-    than '0' here, than NewMinuit didn't converge"). Returns (-logL, record); raises RuntimeError if no step converges."""
+    than '0' here, than NewMinuit didn't converge"). Used by the window fits, the spectral refits and the localisation
+    (PI, 2 Dec 2026). Returns (-logL, record); raises RuntimeError if no step converges."""
     from LikelihoodState import LikelihoodState
     start = LikelihoodState(like)
     tried = []
+    kw = {} if tol is None else dict(tol=tol)
     for opt, pre in (('Minuit', None),) + (FALLBACKS if ladder else ()):
         label = opt if pre is None else f'{pre}+{opt}'
         if tried:
@@ -419,7 +421,7 @@ def robust_fit(like, ladder=True):
         try:
             if pre:
                 like.optimize(verbosity=0, optimizer=pre)
-            neglog = float(like.fit(verbosity=0, covar=True, optimizer=opt))
+            neglog = float(like.fit(verbosity=0, covar=covar, optimizer=opt, **kw))
             code = int(like.optObject.getRetCode())
         except RuntimeError as exc:
             tried.append(dict(optimizer=label, error=str(exc)[:200]))

@@ -194,6 +194,11 @@
         "ft2_margin_s": {
           "type": "number",
           "default": 300.0
+        },
+        "detection_window": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Window for the 'LAT detection' claim (TS >= 25 and >= 3 photons with P > 0.9); default the integrated window INT"
         }
       },
       "allOf": [

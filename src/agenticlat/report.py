@@ -60,6 +60,62 @@ def _flux_cols(kind):
            ('photon_flux', 'photon_flux_err', 'photon_flux_ul')
 
 
+DETECT_TS, DETECT_NP, DETECT_P = 25.0, 3, 0.9
+
+
+def detection_claim(out, an):
+    """'LAT detection' is a separate, stricter claim than a light-curve point (TS >= ts_detect): TS >= 25 in ONE window
+    fixed before the fit and >= 3 photons with P > 0.9 in it (2nd LAT GRB catalogue, 2019ApJ...878...52A Sect. 3.2:
+    TS = 25 is > 5 sigma for one test; quality cut N(P>0.9) >= 3). The window is analysis.detection_window, else the
+    integrated window INT. No trials correction: position and window are fixed in advance, unlike the catalogue's
+    blind search. TS_bkg_constrained is reported beside TS."""
+    crit = dict(TS_min=DETECT_TS, n_P_gt_0p9_min=DETECT_NP,
+                rule='TS >= 25 and >= 3 photons with P > 0.9 in one window fixed before the fit (2019ApJ...878...52A '
+                     'Sect. 3.2); light-curve points use the weaker TS >= ts_detect')
+    name = an.get('detection_window') or ('INT' if (out / 'fits' / 'INT.json').exists() else None)
+    if not name:
+        return dict(status='not evaluated', reason='no integrated window (INT) and no analysis.detection_window', **crit)
+    f = out / 'fits' / f'{name}.json'
+    if not f.exists():
+        return dict(status='not evaluated', window=name, reason=f'window {name} was not fitted', **crit)
+    d = json.loads(f.read_text())
+    if d.get('status') != 'ok' or d.get('TS') is None:
+        return dict(status='not evaluated', window=name, reason=f"fit status {d.get('status')}", **crit)
+    n_hi = None
+    pf = d.get('probability_file')
+    if pf and Path(pf).is_file():
+        from astropy.io import fits
+        with fits.open(pf) as h:
+            n_hi = int(np.sum(np.asarray(h['EVENTS'].data['GRB'], float) > DETECT_P))
+    ts, tsb = float(d['TS']), d.get('TS_bkg_constrained')
+    if n_hi is None:
+        status = 'not evaluated'
+    else:
+        status = 'established' if ts >= DETECT_TS and n_hi >= DETECT_NP else 'not established'
+    res = dict(status=status, window=name, span_s=[d['row']['tstart_s'], d['row']['tstop_s']], TS=ts,
+               TS_bkg_constrained=tsb, n_P_gt_0p9=n_hi, **crit)
+    if n_hi is None:
+        res['reason'] = 'no probability file for the window'
+    if status == 'established' and tsb is not None and tsb < DETECT_TS:
+        res['depends_on_background'] = True
+    return res
+
+
+def _t0_scan_range(evj):
+    """Range of the late decay index over the stored T0 scan, beside its statistical error (review answer d: report
+    statistical error, T0 sensitivity and model adequacy separately)."""
+    scan = evj.get('t0_scan') or []
+    if not scan:
+        return None
+    late = 'alpha2' if evj.get('preferred') == 'BPL' else 'alpha_PL'
+    vals = [s.get(late) for s in scan if s.get(late) is not None and np.isfinite(s.get(late))]
+    if not vals:
+        return None
+    stat = evj['BPL'].get('alpha2_err') if late == 'alpha2' else evj['PL'].get('alpha_err')
+    return dict(index=late, min=float(min(vals)), max=float(max(vals)), n_shifts=len(vals),
+                shift_range_s=[scan[0]['t0_shift_s'], scan[-1]['t0_shift_s']], statistical_err=stat)
+
+
 def _flux_label(kind, emin, emax):
     band = f'{emin / 1e3:g}–{emax / 1e3:g} GeV'
     return (rf'$F_E$ ({band}) [erg cm$^{{-2}}$ s$^{{-1}}$]' if kind == 'energy'
@@ -252,8 +308,9 @@ def run(req, out, run_status=None, stages=None):
             continue
         m = sj['models']
         c = (m.get('PLEC') or {}).get('parameters', {}).get('Cutoff') or {}
-        spec_rows.append(dict(window=sj['window'], preferred=sj['preferred'],
+        spec_rows.append(dict(window=sj['window'], preferred=sj['preferred'] or 'none',
                               TS_curv_PLEC=(m.get('PLEC') or {}).get('TS_curv', float('nan')),
+                              TS_curv_PLEC_nominal_sigma=(m.get('PLEC') or {}).get('TS_curv_nominal_sigma', float('nan')),
                               TS_curv_BPL=(m.get('BPL') or {}).get('TS_curv', float('nan')),
                               cutoff_MeV=c.get('value', float('nan')), cutoff_err_MeV=c.get('error', float('nan')),
                               cutoff_at_bound=bool(c.get('at_bound', False))))
@@ -263,11 +320,18 @@ def run(req, out, run_status=None, stages=None):
         extra['spectral_models'] = dict(n_windows=len(spec_rows),
                                         preferred_counts={k: sum(s['preferred'] == k for s in spec_rows)
                                                           for k in ('PL', 'PLEC', 'BPL')},
-                                        windows_preferring_curvature=[s['window'] for s in spec_rows if s['preferred'] != 'PL'])
+                                        windows_preferring_curvature=[s['window'] for s in spec_rows
+                                                                      if s['preferred'] not in ('PL', 'none')],
+                                        windows_without_valid_baseline=[s['window'] for s in spec_rows
+                                                                        if s['preferred'] == 'none'],
+                                        note='preferred = Delta AIC > 2, a model preference, not a detection of '
+                                             'curvature; TS_curv significances are nominal (not calibrated)')
     if (rep / 'soft_component.json').exists():
         sc = json.loads((rep / 'soft_component.json').read_text())
         products.append(rep / 'soft_component.json')
         extra['soft_component'] = dict(flagged=sc.get('flagged'), status=sc.get('status'),
+                                       p_value_trials=(sc.get('trials') or {}).get('p_value'),
+                                       false_flag_rate_at_null=(sc.get('trials') or {}).get('false_flag_rate_at_null'),
                                        longest_soft_run={k: (sc.get('longest_soft_run') or {}).get(k) for k in
                                                          ('t_start', 't_stop', 'duration_s', 'mean_index', 'mean_index_err')})
     for fname, key in (('timing.json', 'timing'), ('localization.json', 'localization')):
@@ -275,8 +339,13 @@ def run(req, out, run_status=None, stages=None):
             products.append(rep / fname)
             j = json.loads((rep / fname).read_text())
             if key == 'timing':
-                extra['timing'] = dict(onset_s=j['onset']['first_photon_s'], T0_source=j['T0_source'],
-                                       **{k: j['aeff_corrected'][k] for k in ('T05', 'T95', 'T90', 'T95_is_lower_limit')})
+                best = j['aeff_corrected'] if j['aeff_corrected'].get('status') == 'ok' else j['counts']
+                extra['timing'] = dict(onset_s=j['onset']['first_photon_s'],
+                                       onset_err_s=j['onset'].get('first_photon_err_s'),
+                                       onset_window=j['onset'].get('first_photon_window'), T0_source=j['T0_source'],
+                                       duration_estimate=('aeff_corrected' if best is j['aeff_corrected'] else
+                                                          'counts' if best.get('status') == 'ok' else 'unavailable'),
+                                       **{k: best.get(k) for k in ('T05', 'T95', 'T90', 'T95_is_lower_limit')})
             else:
                 extra['localization'] = {k: j[k] for k in ('window', 'best_ra_deg', 'best_dec_deg', 'stat_radii_deg',
                                                            'offset_from_request_deg', 'peak_TS')}
@@ -286,7 +355,7 @@ def run(req, out, run_status=None, stages=None):
                                 preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
                                 BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
                                 delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL'),
-                                converged=evj.get('converged')))
+                                converged=evj.get('converged'), T0_scan_range=_t0_scan_range(evj)))
     ok = [r for r in rows if r['status'] == 'ok']
     from .likelihood import ISO_PRIOR
     allfits = [json.loads(f.read_text()) for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
@@ -309,6 +378,7 @@ def run(req, out, run_status=None, stages=None):
         headline=dict(n_windows=len(rows), n_expected=expected, n_detected=len(det), failed=failed,
                       TS_max=max((r['TS'] for r in ok), default=None),
                       max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
+                      lat_detection=detection_claim(out, an),
                       first_window_detected=det[0]['name'] if det else None,
                       n_detected_bkg_constrained=sum(1 for r in ok if np.isfinite(r['TS_bkg_constrained'])
                                                      and r['TS_bkg_constrained'] >= float(an['ts_detect'])),
@@ -338,6 +408,15 @@ def run(req, out, run_status=None, stages=None):
     if near:
         summary['warnings'].append('extended template source(s) within the field are not in the sky model: '
                                    + ', '.join(x['name'] for x in near))
+    lat_det = summary['headline']['lat_detection']
+    if det and lat_det['status'] == 'not established':
+        summary['warnings'].append(
+            f"{len(det)} light-curve point(s) have TS >= {float(an['ts_detect']):g}, but a LAT detection is not "
+            f"established in {lat_det['window']} (TS {lat_det['TS']:.1f}, {lat_det['n_P_gt_0p9']} photon(s) with "
+            f"P > 0.9; needs TS >= 25 and >= 3): do not claim LAT emission from the light curve alone")
+    if lat_det.get('depends_on_background'):
+        summary['warnings'].append(f"LAT detection in {lat_det['window']} holds with TS but not with "
+                                   f"TS_bkg_constrained ({lat_det['TS_bkg_constrained']:.1f} < 25)")
     if (extra.get('decay') or {}).get('converged') is False:
         summary['warnings'].append(f"decay fit: the preferred model ({extra['decay']['preferred']}) did not converge "
                                    "(least_squares); do not quote its indices")

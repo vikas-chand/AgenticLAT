@@ -1,0 +1,192 @@
+"""Regression tests for the PI decisions of 2 Dec 2026 on the second referee report: onset uncertainty and window,
+the separate 'LAT detection' claim, the retry ladder outside the window fits, curvature labels and gate, and the
+trials Monte Carlo of the soft search. No Fermitools needed."""
+import json
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+from astropy.io import fits
+from astropy.table import Table
+
+from agenticlat import report, soft, spectral, timing
+from agenticlat.request import RequestError, load
+from test_referee2_fixes import request_file
+from test_review_fixes import fake_modules, timing_fixture
+
+
+class OnsetTests(unittest.TestCase):
+    def test_onset_carries_the_catalogue_uncertainty_and_its_window(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = timing_fixture(d, [0.95] * 5)               # photons at 2, 24, 46, 68, 90 s
+            timing.run(dict(event=dict(t0_met=1000.0)), out, n_boot=20)
+            on = json.loads((out / 'report' / 'timing.json').read_text())['onset']
+        self.assertAlmostEqual(on['first_photon_s'], 2.0)
+        self.assertAlmostEqual(on['first_photon_err_s'], 11.0)   # (24 - 2) / 2
+        self.assertEqual(on['first_photon_window'], 'W1')
+        self.assertAlmostEqual(on['first_photon_P'], 0.95)
+
+    def test_one_photon_has_no_uncertainty(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = timing_fixture(d, [0.95] + [0.2] * 4)
+            timing.run(dict(event=dict(t0_met=1000.0)), out, n_boot=20)
+            on = json.loads((out / 'report' / 'timing.json').read_text())['onset']
+        self.assertIsNone(on['first_photon_err_s'])
+
+
+def detection_fixture(folder, ts, probs, tsb=None, name='INT'):
+    out = Path(folder)
+    (out / 'fits').mkdir(parents=True, exist_ok=True)
+    pf = out / f'{name}_prob.fits'
+    cols = fits.ColDefs([fits.Column(name='GRB', format='E', array=np.asarray(probs, np.float32))])
+    hdu = fits.BinTableHDU.from_columns(cols)
+    hdu.name = 'EVENTS'
+    fits.HDUList([fits.PrimaryHDU(), hdu]).writeto(pf)
+    (out / 'fits' / f'{name}.json').write_text(json.dumps(dict(
+        window=name, status='ok', TS=ts, TS_bkg_constrained=tsb, probability_file=str(pf),
+        row=dict(tstart_s=0.0, tstop_s=100.0))))
+    return out
+
+
+class DetectionClaimTests(unittest.TestCase):
+    def claim(self, ts, probs, tsb=None, an=None):
+        with tempfile.TemporaryDirectory() as d:
+            return report.detection_claim(detection_fixture(d, ts, probs, tsb), an or {})
+
+    def test_established(self):
+        c = self.claim(30.0, [0.95, 0.99, 0.92, 0.5])
+        self.assertEqual(c['status'], 'established')
+        self.assertEqual(c['n_P_gt_0p9'], 3)
+        self.assertEqual(c['window'], 'INT')
+
+    def test_ts_below_25_or_too_few_photons(self):
+        self.assertEqual(self.claim(20.0, [0.95] * 5)['status'], 'not established')
+        self.assertEqual(self.claim(40.0, [0.95, 0.95, 0.5])['status'], 'not established')
+
+    def test_background_dependence_is_marked(self):
+        self.assertTrue(self.claim(30.0, [0.95] * 4, tsb=20.0)['depends_on_background'])
+
+    def test_no_window_is_not_evaluated(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'fits').mkdir()
+            self.assertEqual(report.detection_claim(Path(d), {})['status'], 'not evaluated')
+
+    def test_named_window(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = detection_fixture(d, 50.0, [0.95] * 3, name='GBM')
+            c = report.detection_claim(out, dict(detection_window='GBM'))
+        self.assertEqual((c['status'], c['window']), ('established', 'GBM'))
+
+    def test_request_refuses_an_unknown_detection_window(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RequestError):
+                load(request_file(d, **{'analysis.detection_window': 'NOPE'}))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(load(request_file(d, **{'analysis.detection_window': 'W1'}))['analysis']['detection_window'], 'W1')
+
+
+class LadderOptionsTests(unittest.TestCase):
+    def test_covar_and_tol_reach_the_fit(self):
+        seen = []
+
+        class Like:
+            calls = []
+
+            def fit(self, verbosity=0, covar=False, optimizer=None, tol=None):
+                seen.append((optimizer, covar, tol))
+                self.optObject = types.SimpleNamespace(getRetCode=lambda: 0)
+                return 1.0
+        with mock.patch.dict(sys.modules, fake_modules()):
+            from agenticlat.likelihood import robust_fit
+            _, rec = robust_fit(Like(), covar=False, tol=1e-5)
+        self.assertEqual(seen, [('Minuit', False, 1e-5)])
+        self.assertEqual(rec['optimizer'], 'Minuit')
+
+
+def par(v, e, bound=False):
+    return dict(value=v, error=e, at_bound=bound)
+
+
+class CurvatureLabelTests(unittest.TestCase):
+    def test_preference_wording_and_nominal_sigma(self):
+        models = dict(PL=dict(status='ok', logL=-100.0, n_free_grb=2, parameters=dict(Index=par(-2.0, 0.1), N=par(1, 0.1))),
+                      PLEC=dict(status='ok', logL=-98.0, n_free_grb=3,
+                                parameters=dict(Index=par(-1.5, 0.1), N=par(1, 0.1), Cutoff=par(500, 50))))
+        best, why = spectral.choose_model(models)
+        self.assertEqual(best, 'PL')                         # TS_curv 4 with one extra parameter: Delta AIC 2, not > 2
+        self.assertIn('no valid alternative', why)
+        self.assertAlmostEqual(models['PLEC']['TS_curv_nominal_sigma'], 2.0, places=6)    # sqrt(TS) for one extra parameter
+
+    def test_preferred_reason_says_preference(self):
+        models = dict(PL=dict(status='ok', logL=-100.0, n_free_grb=2, parameters=dict(Index=par(-2.0, 0.1), N=par(1, 0.1))),
+                      PLEC=dict(status='ok', logL=-90.0, n_free_grb=3,
+                                parameters=dict(Index=par(-1.5, 0.1), N=par(1, 0.1), Cutoff=par(500, 50))))
+        best, why = spectral.choose_model(models)
+        self.assertEqual(best, 'PLEC')
+        self.assertIn('preference', why)
+        self.assertIn('not a detection', why)
+
+    def test_nominal_sigma_edges(self):
+        self.assertEqual(spectral._nominal_sigma(-1.0, 1), 0.0)
+        self.assertEqual(spectral._nominal_sigma(9.0, 0), 0.0)
+        self.assertAlmostEqual(spectral._nominal_sigma(25.0, 1), 5.0, places=6)
+        self.assertGreaterEqual(spectral._nominal_sigma(0.1, 2), 0.0)   # small TS never gives a negative sigma
+
+    def test_refit_gate_counts_predicted_source_photons(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / 'fits').mkdir()
+            common = dict(status='ok', TS=100.0, workdir=str(out))
+            (out / 'fits' / 'A01.json').write_text(json.dumps(dict(common, n_events=40, Npred=8.0)))
+            (out / 'fits' / 'A02.json').write_text(json.dumps(dict(common, n_events=16, Npred=15.5)))
+            launched = []
+
+            class P:
+                def __init__(self, args, **k):
+                    launched.append(args[args.index('--window') + 1])
+                    (out / 'logs' / f'spectra_{launched[-1]}.log').write_text('done\n')
+
+                def poll(self):
+                    return 0
+                returncode = 0
+            with mock.patch.object(spectral.subprocess, 'Popen', P), mock.patch.object(spectral.time, 'sleep'):
+                spectral.run(dict(_path='req.json'), out, jobs=1)
+        self.assertEqual(launched, ['A02'])
+
+
+def lc_rows(indices, errs, t_step=20.0):
+    rows = [dict(name='PK', t0=0.0, t1=t_step, status='ok', upper_limit=False, photon_flux=10.0, index=-2.0,
+                 index_err=0.1, index_free=True, index_at_bound=False)]
+    for k, (x, e) in enumerate(zip(indices, errs), 1):
+        rows.append(dict(name=f'B{k}', t0=k * t_step, t1=(k + 1) * t_step, status='ok', upper_limit=False,
+                         photon_flux=1.0, index=x, index_err=e, index_free=True, index_at_bound=False))
+    return rows
+
+
+class SoftTrialsTests(unittest.TestCase):
+    def test_strong_soft_emission_survives_the_trials(self):
+        res = soft.evaluate(lc_rows([-3.6] * 6, [0.15] * 6), n_mc=2000)
+        self.assertTrue(res['flagged'])
+        self.assertLess(res['trials']['p_value'], 0.01)
+        self.assertNotIn('_meas', res['longest_soft_run'])
+
+    def test_marginal_flag_gets_a_large_p_value(self):
+        # noisy bins whose best span just passes the local 2-sigma rule
+        rng = np.random.default_rng(3)
+        idx = list(-2.5 + 0.8 * rng.standard_normal(12))
+        res = soft.evaluate(lc_rows(idx, [0.8] * 12), n_mc=2000)
+        tr = res['trials']
+        self.assertGreater(tr['false_flag_rate_at_null'], 0.0)
+        if tr['p_value'] is not None:
+            self.assertGreater(tr['p_value'], 0.01)
+
+    def test_mc_can_be_switched_off(self):
+        self.assertIsNone(soft.evaluate(lc_rows([-3.6] * 6, [0.15] * 6), n_mc=0)['trials'])
+
+
+if __name__ == '__main__':
+    unittest.main()

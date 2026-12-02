@@ -99,7 +99,8 @@ VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.js
 
 ## Phase 6 — timing (`timing`) and position (`localize`)
 Onset = first photon with P > 0.9 after the timing origin (event.trigger_met, else evolution.t0_met, else event T0;
-independent of the decay T0). LAT T05/T95/T90 from the P-weighted (and effective-area corrected) cumulative
+independent of the decay T0), with the catalogue uncertainty (t2 - t1)/2 and the window whose model gave that photon
+its P: the onset depends on the binning, so report the window with it. LAT T05/T95/T90 from the P-weighted (and effective-area corrected) cumulative
 distribution: related to, not the same as, the 1st-catalogue estimator; errors are conditional on the analysed
 windows. T95 is a lower limit while the last window is a detection. Weak sources give 'unavailable', not a crash.
 Position: TS maximised over RA/Dec with photons > 200 MeV (bias near 100 MeV), statistical radii only.
@@ -109,8 +110,10 @@ VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization
 After the peak, a window of >= 40 s over consecutive bins, starting and ending on a measured index, with measured bins
 covering >= half of it: flag the burst if the weighted mean photon index is <= -3 and >= 2 sigma softer than -2.5
 (GRB 260226A-like long, soft LAT emission; typical extended emission has an index near -2). `flagged` is true, false,
-or null (= not tested; never count it as a negative). A retrieval flag, not proof of a second component; GRB 260226A
-was used to develop it, so it is not an independent test case.
+or null (= not tested; never count it as a negative). The 2-sigma score is local: quote `trials.p_value` (Monte Carlo
+over the measured indices at -2.5, correcting for the many overlapping spans) and never the local score as a
+significance. A retrieval flag, not proof of a second component; GRB 260226A was used to develop it, so it is not an
+independent test case.
 VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/soft_component.json'));print(d['status'],d['flagged'])"`
 
 ## Benchmark against the LAT GRB catalog (many events)
@@ -123,6 +126,9 @@ channel the user names, never on a login node.
 
 ## Quality checklist
 - [ ] check-data status ok; warnings read (short windows, T0 differences)
+- [ ] LAT emission claimed only when `headline.lat_detection.status` is `established` (TS >= 25 and >= 3 photons with
+      P > 0.9 in one fixed window); light-curve points with TS >= 10 alone do not establish it
+- [ ] a preferred curved spectrum is called a preference (Delta AIC > 2), not a detection
 - [ ] all windows fitted; indices fixed or at a fit limit are flagged in Fig A, not reported as measurements
 - [ ] T0 for the decay stated (GBM trigger unless the user says otherwise) and the T0 scan shown
 - [ ] one plotted point re-derived from `fits/<window>.json`

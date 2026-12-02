@@ -215,6 +215,15 @@ def check(req):
     else:
         add('warn', 'catalog', 'no catalogue XML: field sources are not modelled')
 
+    # The comparison table is read only by the report, after the fits: check it here so a wrong path is refused before
+    # any fitting. It is not a fit input, so it stays out of `files` (and out of the fit identity).
+    ref = (req.get('reference') or {}).get('table')
+    if ref:
+        if Path(ref).is_file():
+            add('ok', 'reference', f'{Path(ref).name} (comparison table; sha256 {sha256(ref)[:12]})')
+        else:
+            add('refuse', 'reference', f'comparison table missing: {ref}')
+
     # The diffuse templates and the Fermitools packages are inputs too: hash them so a changed file at the same path
     # is never mixed with old results (2nd referee report, 1.3).
     software = fermitools_versions()

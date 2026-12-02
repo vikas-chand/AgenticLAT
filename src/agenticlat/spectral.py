@@ -5,7 +5,11 @@ broken power law (BPL) — refitted on the files the `fit` step left in each win
 - PLEC: dN/dE = K (E/E0)^Gamma exp(-E/Ec)  (PLSuperExpCutoff with Index2 = 1 fixed); reports Ec.
 - BPL:  BrokenPowerLaw2 with free break inside the band.
 - TS_curv = 2 (lnL_alt - lnL_PL) (one extra parameter for PLEC, two for BPL); Delta AIC against PL.
-- Only windows with TS >= ts_min and N >= n_min are refitted (cutoffs need photons).
+- Delta AIC > 2 makes an alternative the PREFERRED model: a model preference (a screen), not a detection of curvature.
+  TS_curv_nominal_sigma converts TS_curv with chi^2(k extra free parameters) as if Wilks held; low-count windows and
+  parameters near limits break that, so it is nominal until calibrated by simulation (2nd referee report, 1.9).
+- Only windows with TS >= ts_min and N_pred >= n_min (source counts predicted by the window's power-law fit, not the
+  selected events, which include background) are refitted: cutoffs need source photons.
 """
 import json
 import os
@@ -84,16 +88,29 @@ def choose_model(models):
         m['n_extra_free'] = k
         m['TS_curv'] = 2 * (m['logL'] - pl['logL'])
         m['delta_AIC_vs_PL'] = m['TS_curv'] - 2 * k          # > 0: the alternative is preferred
+        m['TS_curv_nominal_sigma'] = _nominal_sigma(m['TS_curv'], k)
         if m['valid'] and k > 0 and m['delta_AIC_vs_PL'] > 2:
             cands.append((m['delta_AIC_vs_PL'], label))
     if cands:
-        return max(cands)[1], 'valid alternative with Delta AIC > 2'
+        return max(cands)[1], 'preference: valid alternative with Delta AIC > 2 (not a detection of curvature)'
     return 'PL', 'no valid alternative improves AIC by more than 2'
+
+
+def _nominal_sigma(ts, k):
+    """Gaussian equivalent of TS with chi^2(k), two-sided (sqrt(TS) for k = 1, the usual LAT convention): nominal
+    (Wilks), not calibrated; never negative."""
+    import math
+    from scipy.stats import chi2, norm
+    if k <= 0 or ts is None or not math.isfinite(ts) or ts <= 0:
+        return 0.0
+    return float(norm.isf(chi2.sf(ts, k) / 2))
 
 
 def refit_window(req, out, name):
     import numpy as np
     from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
+
+    from .likelihood import robust_fit
     out = Path(out).resolve()
     d = json.loads((out / 'fits' / f'{name}.json').read_text())
     res_path = out / 'fits' / f'{name}_spectra.json'
@@ -127,10 +144,17 @@ def refit_window(req, out, name):
         xml = work / f'model_{label}.xml'
         xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
         try:
-            like = UnbinnedAnalysis(obs, str(xml), optimizer='MINUIT')
+            like = UnbinnedAnalysis(obs, str(xml), optimizer='Minuit')
             apply_priors(like, an)                    # the same nuisance priors as the main fit
-            neg = float(like.fit(verbosity=0, covar=True))
-            code = int(like.optObject.getRetCode())
+            try:                                      # the retry ladder of the window fits (PI, 2 Dec 2026)
+                neg, fitrec = robust_fit(like)
+                code = 0
+            except RuntimeError as exc:
+                if label in retry:                    # PLEC: one more start before giving up
+                    trials.insert(0, (label, retry.pop(label)))
+                    continue
+                out_models[label] = dict(status='failed', error=str(exc)[:400])
+                continue
             spec_f = like['GRB'].funcs['Spectrum']
             pars = {}
             for p in spec_f.paramNames:
@@ -143,10 +167,8 @@ def refit_window(req, out, name):
                            (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
                     pars[p] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
                                    bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
-            if code != 0 and label in retry:
-                trials.insert(0, (label, retry.pop(label)))
-                continue
             out_models[label] = dict(status='ok' if code == 0 else f'optimizer code {code}', logL=-neg,
+                                     optimizer=fitrec['optimizer'], optimizer_attempts=fitrec['attempts'],
                                      n_free_grb=len(pars), parameters=pars,
                                      photon_flux=float(like.flux('GRB', emin, emax)),
                                      energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
@@ -157,6 +179,8 @@ def refit_window(req, out, name):
                   rule='a model is valid if its fit converged with finite errors and no parameter at a fit limit; an '
                        'alternative is preferred if valid and Delta AIC > 2 against a valid PL (penalty = extra free '
                        'parameters actually fitted); preferred is null when the PL baseline is not valid',
+                  preference_note='Delta AIC > 2 is a model preference, not a detection of curvature; '
+                                  'TS_curv_nominal_sigma assumes Wilks and is not calibrated',
                   cutoff_MeV=out_models.get('PLEC', {}).get('parameters', {}).get('Cutoff'))
     write_json(res_path, result)
     ts_c = out_models.get('PLEC', {}).get('TS_curv')
@@ -173,10 +197,10 @@ def run(req, out, jobs=4, ts_min=25.0, n_min=15):
         if f.stem.endswith('_spectra') or f.stem in parents:
             continue
         d = json.loads(f.read_text())
-        if (d.get('status') == 'ok' and (d.get('TS') or 0) >= ts_min and (d.get('n_events') or 0) >= n_min
+        if (d.get('status') == 'ok' and (d.get('TS') or 0) >= ts_min and (d.get('Npred') or 0) >= n_min
                 and d.get('workdir') and not (out / 'fits' / f'{f.stem}_spectra.json').exists()):
             names.append(f.stem)
-    print(f'spectra: {len(names)} windows to refit (TS >= {ts_min:g}, N >= {n_min}), {jobs} at a time')
+    print(f'spectra: {len(names)} windows to refit (TS >= {ts_min:g}, N_pred >= {n_min}), {jobs} at a time')
     (out / 'logs').mkdir(exist_ok=True)
     running, queue, failed = [], list(names), []
     while queue or running:

@@ -68,7 +68,8 @@ def run(req, out, window=None, emin_loc=200.0):
     from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
     obs = UnbinnedObs(evf, ft2, expMap=expmap, expCube=None if an['exposure'] == 'direct' else d['livetime_cube'],
                       irfs=summ['irf'])
-    like = UnbinnedAnalysis(obs, srcModel=d['best_xml'], optimizer='NewMinuit')
+    from .likelihood import robust_fit
+    like = UnbinnedAnalysis(obs, srcModel=d['best_xml'], optimizer='Minuit')
     if an.get('diffuse') == 'isotropic_prior' and 'IsotropicTemplate' in like.sourceNames():
         like[like.par_index('IsotropicTemplate', 'Normalization')].addGaussianPrior(1.0, 0.15)
     src = pl.PointSource_cast(like.deleteSource('GRB'))
@@ -76,23 +77,25 @@ def run(req, out, window=None, emin_loc=200.0):
         idx = like.par_index('GalacticTemplate', 'Value')
         if like[idx].isFree():
             like[idx].addGaussianPrior(1.0, 0.15)
-    opt = pl.NewMinuit(like.logLike)
-    like.optimize(verbosity=0, tol=1e-6, optObject=opt)
-    assert opt.getRetCode() == 0, f'null fit failed: {opt.getRetCode()}'
+    # the retry ladder of the window fits, code 0 only (PI, 2 Dec 2026); raises if no optimiser converges
+    try:
+        _, null_rec = robust_fit(like, covar=False, tol=1e-6)
+    except RuntimeError as exc:
+        raise RuntimeError(f'null fit failed: {exc}') from None
     null = float(like.logLike.value())
     state = {'src': src}
     trace = []
+    used = {}
 
     def ts_at(ra, dec):
         s = state['src']
         s.setDir(float(ra), float(dec), True, False)
         like.addSource(s)
-        o = pl.NewMinuit(like.logLike)
-        like.optimize(verbosity=0, tol=1e-5, optObject=o)
-        if int(o.getRetCode()) != 0:
-            like.fit(verbosity=0, tol=1e-6, covar=False, optObject=o)
-        if int(o.getRetCode()) != 0:
-            raise RuntimeError(f'optimizer failed at {ra}, {dec}')
+        try:
+            _, rec = robust_fit(like, covar=False, tol=1e-5)
+        except RuntimeError as exc:
+            raise RuntimeError(f'optimizer failed at {ra}, {dec}: {exc}') from None
+        used[rec['optimizer']] = used.get(rec['optimizer'], 0) + 1
         v = 2 * (float(like.logLike.value()) - null)
         state['src'] = pl.PointSource_cast(like.deleteSource('GRB'))
         trace.append([float(ra), float(dec), v])
@@ -125,7 +128,8 @@ def run(req, out, window=None, emin_loc=200.0):
                   request_position_deg=[ra0, dec0], offset_from_request_deg=off,
                   offset_over_r90=off / radii['0.9'], stat_radii_deg=radii, covariance_tangent_deg2=cov.tolist(),
                   radii_definition='equal-area 2D ellipse radius at chi2(2 dof) quantiles from the local Hessian of TS',
-                  systematic='not included (statistical radii only)', n_evaluations=len(trace))
+                  systematic='not included (statistical radii only)', n_evaluations=len(trace),
+                  null_fit_optimizer=null_rec['optimizer'], optimizers_used=used)
     write_json(out / 'report' / 'localization.json', result)
     print(f"localize: {name} (>{emin_loc:g} MeV, {n_loc} events): RA {ra % 360:.3f} Dec {dec:.3f}, "
           f"r68 {radii['0.68']:.3f} r90 {radii['0.9']:.3f} deg (stat), TS {-2 * f0:.0f}; "
