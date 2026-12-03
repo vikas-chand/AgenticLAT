@@ -9,8 +9,10 @@
 export AGENTICLAT_ROOT=${AGENTICLAT_ROOT:-/RG/hiastrophy/vikasch/agenticlat}
 source "$AGENTICLAT_ROOT/hpc/env.sh"
 cd "$AGENTICLAT_ROOT"
+PY="$CONDA_PREFIX/bin/python"     # the environment's interpreter (plain `python` resolved to the module's 3.13)
+echo "python: $PY $($PY -V 2>&1)"
 B=${CURVSIM_BUNDLE:-runs/curvsim_bundle_GRB260226A_INT}
 N=${SEEDS_PER_TASK:-5}
 S0=$((SLURM_ARRAY_TASK_ID * N)); S1=$((S0 + N - 1))
-python -B -u hpc/curvature_sims.py simulate --run "$B" --request "$B/request.json" --window INT \
+"$PY" -B -u hpc/curvature_sims.py simulate --run "$B" --request "$B/request.json" --window INT \
     --seeds ${S0}-${S1} --out runs/curvsim_GRB260226A_INT

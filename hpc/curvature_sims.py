@@ -233,6 +233,8 @@ def calibrate(run, req, window, outdir, n=8):
         b = json.loads(Path(f).read_text())
         if b.get('status') == 'ok' and b['row']['tstop_s'] > w['tstart_s'] and b['row']['tstart_s'] < w['tstop_s']:
             npred += float(b.get('Npred') or 0)
+    if npred <= 0:
+        raise SystemExit('calibrate: no automatic-bin fit records (fits/A*.json) overlap the window; cannot scale')
     work = outdir / 'work_calibrate'
     env = _workdir(work)
     counts = []
@@ -337,6 +339,9 @@ def bundle(run, request, window, dest):
             d[k] = f'fits/work/{Path(d[k]).name}'
     (dest / 'fits' / f'{window}.json').write_text(json.dumps(d, indent=1))
     shutil.copy2(run / 'fits' / f'{window}_spectra.json', dest / 'fits')
+    for f in sorted((run / 'fits').glob('A*.json')):             # the bins' fit records: Npred for the count scale
+        if not f.stem.endswith('_spectra'):
+            shutil.copy2(f, dest / 'fits' / f.name)
     Table.read(run / 'report' / 'lightcurve.ecsv').write(dest / 'report' / 'lightcurve.ecsv')
     summ = json.loads((run / 'prepare' / 'prepare_summary.json').read_text())
     shutil.copy2(summ['ft2_path'], dest / 'prepare' / 'ft2.fits')
