@@ -94,6 +94,7 @@ def _fit(req, row, work, summary):
     T0, RA, DEC = float(ev['t0_met']), float(ev['ra_deg']), float(ev['dec_deg'])
     EMIN, EMAX = float(an['emin_mev']), float(an['emax_mev'])
     TSMIN, CL, ULIDX = float(an['ts_detect']), float(an['ul_cl']), float(an['ul_index'])
+    is_helper = row['name'] in helper_windows(Path(work).resolve().parent.parent)   # INT and probability parents
     for d in ['pfiles', 'mplconfig', 'gtburst_data']:
         (work / d).mkdir()
     os.environ.update(PFILES=f"{work / 'pfiles'};{os.environ['FERMI_DIR']}/syspfiles",
@@ -255,6 +256,16 @@ def _fit(req, row, work, summary):
             out['TS_bkg_constrained'] = None if tsc is None else max(0., tsc)
             out['bkg_constrained'] = crec
             out['detection_depends_on_background'] = None if tsc is None else bool((ts >= TSMIN) != (tsc >= TSMIN))
+            if not is_helper:                      # light-curve windows only: the decay fit sums these profiles
+                try:
+                    out['flux_profile'] = flux_profile(like, out['photon_flux'], out['photon_flux_err'], response,
+                                                       ULIDX if ts < TSMIN else None)
+                except Exception as exc:
+                    out['flux_profile'] = dict(status='failed', reason=repr(exc)[:300])
+                finally:
+                    best.restore()
+                if out['flux_profile']['status'] != 'ok':
+                    warnings.append(f"flux profile: {out['flux_profile']['reason']}")
             if ts < TSMIN:
                 try:
                     p = like['GRB'].funcs['Spectrum'].getParam('Index')
@@ -431,6 +442,61 @@ def robust_fit(like, ladder=True, covar=True, tol=None):
             return neglog, dict(optimizer=label, return_code=0, attempts=tried)
     raise RuntimeError('no optimiser converged: ' + '; '.join(
         f"{t['optimizer']} {'code ' + str(t['return_code']) if 'return_code' in t else t['error']}" for t in tried))
+
+
+PROFILE_POINTS = 21
+
+
+def flux_profile(like, f_best, f_err, response, fix_index=None, n=PROFILE_POINTS):
+    """Profile likelihood of the GRB photon flux (PowerLaw2 Integral, the flux in the analysis band): at each grid
+    value the flux is fixed and every other free parameter (index, background normalisations) is refitted with the
+    retry ladder. The decay fit sums these profiles instead of treating each flux point as Gaussian (PI decision
+    2 Dec 2026; 2nd referee report, 1.8), so lopsided errors and upper-limit windows enter correctly.
+
+    Detections (fix_index None): grid from max(F - 4 sigma, F/30) to F + 6 sigma around the best flux F. Windows below
+    ts_detect (fix_index = the upper-limit index): index fixed as for the upper limit, grid from 1e-3 to 3 times a
+    scale of max(F + 3 sigma, 3 photons / source response). Returns flux (ph cm^-2 s^-1) and -2 Delta lnL relative to
+    the profile minimum; the caller restores the fit state."""
+    import numpy as np
+    spec = like['GRB'].funcs['Spectrum']
+    par, idx = spec.getParam('Integral'), spec.getParam('Index')
+    scale = par.getScale()
+    if fix_index is not None:
+        idx.setValue(fix_index)
+        idx.setFree(False)
+    if fix_index is None and f_err and f_err > 0 and f_best > 0:
+        lo, hi = max(f_best - 4 * f_err, f_best / 30), f_best + 6 * f_err
+        grid = np.unique(np.r_[np.geomspace(lo, hi, n - 1), f_best])
+    else:
+        s = max((f_best or 0) + 3 * (f_err or 0), 3.0 / response)
+        grid = np.geomspace(s * 1e-3, s * 3, n)
+    lo_b, hi_b = par.getBounds()
+    grid = grid[(grid / scale > lo_b) & (grid / scale < hi_b)]
+    par.setFree(False)
+    like.syncSrcParams('GRB')
+    n_free = sum(len(like.freePars(s)) for s in like.sourceNames())
+    vals, opts = [], {}
+    for f in grid:
+        par.setValue(float(f) / scale)
+        like.syncSrcParams('GRB')
+        try:
+            if n_free:
+                neg, rec = robust_fit(like, covar=False)
+                opts[rec['optimizer']] = opts.get(rec['optimizer'], 0) + 1
+            else:
+                neg = float(like())
+            vals.append(float(neg))
+        except RuntimeError:
+            vals.append(float('nan'))
+    vals = np.asarray(vals)
+    ok = np.isfinite(vals)
+    if ok.sum() < 3:
+        return dict(status='failed', reason=f'{int(ok.sum())} of {len(grid)} profile points converged')
+    m = float(vals[ok].min())
+    return dict(status='ok', flux=[float(x) for x in grid[ok]], dloglike2=[float(2 * (v - m)) for v in vals[ok]],
+                neglog_min=m, n_points=int(ok.sum()), n_failed=int((~ok).sum()), optimizers=opts,
+                index='free' if fix_index is None else f'fixed at {fix_index:g} (as for the upper limit)',
+                quantity='photon flux in the analysis band [ph cm^-2 s^-1]; -2 Delta lnL from the profile minimum')
 
 
 def constrained_ts(like, name='GRB'):

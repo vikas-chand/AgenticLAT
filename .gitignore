@@ -24,3 +24,7 @@ notes/
 # credentials (ADS token etc.)
 .env
 review/
+
+# agent benchmark: per-case worktrees and raw session transcripts (local paths)
+.bench_work/
+bench_agent/results/

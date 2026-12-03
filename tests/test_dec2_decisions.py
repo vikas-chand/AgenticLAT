@@ -190,3 +190,102 @@ class SoftTrialsTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+from agenticlat import evolution as evo
+
+
+def gaussian_profile(f_obs, sigma, n=21):
+    grid = np.geomspace(max(f_obs - 4 * sigma, f_obs / 30), f_obs + 6 * sigma, n)
+    return grid, ((grid - f_obs) / sigma) ** 2
+
+
+def upper_limit_profile(ul, n=21):
+    """Flat at low flux, -2 Delta lnL = 2.71 at the 95% limit, rising above (one-sided Gaussian at zero)."""
+    grid = np.geomspace(ul * 1e-3, ul * 3, n)
+    s = ul / 1.645
+    return grid, (grid / s) ** 2
+
+
+class ProfileDecayTests(unittest.TestCase):
+    def setUp(self):
+        self.edges = np.geomspace(10, 2000, 11)
+        self.win = list(zip(self.edges[:-1], self.edges[1:]))
+
+    def kernels(self, win):
+        rows = (np.array([a for a, _ in win]), np.array([b for _, b in win]), np.ones(len(win)))
+        return evo.exposure_kernels(win, [None] * len(win), rows)
+
+    def truth(self, alpha, win=None):
+        win = win or self.win
+        f = lambda t: 1e-2 * (t / 10.0) ** -alpha
+        return np.array([np.mean(f(np.geomspace(a, b, 400))) for a, b in win]), f
+
+    def test_exposure_weighting_reproduces_the_review_example(self):
+        # F = t^-2 on [1, 10] observed only during [9, 10]: the observed mean is 1/90, the uniform mean 1/10
+        rows = (np.array([1.0, 9.0]), np.array([9.0, 10.0]), np.array([0.0, 1.0]))
+        (T, Q, D), = evo.exposure_kernels([(1.0, 10.0)], [None], rows)
+        self.assertAlmostEqual(np.sum(Q * T ** -2.0) / D, 1 / 90, places=4)
+
+    def test_recovers_a_power_law(self):
+        fobs, _ = self.truth(1.4)
+        profs = [evo.Profile(*gaussian_profile(f, 0.1 * f)) for f in fobs]
+        res = evo.fit_decay_profile(self.win, self.kernels(self.win), profs, len(fobs))
+        self.assertTrue(res['PL']['converged'])
+        self.assertAlmostEqual(res['PL']['alpha'], 1.4, delta=0.03)
+        self.assertGreater(res['PL']['alpha_err'], 0)
+        self.assertEqual(res['preferred'], 'PL')
+
+    def test_an_upper_limit_below_the_extrapolation_steepens_the_decay(self):
+        fobs, _ = self.truth(1.2)
+        det = [evo.Profile(*gaussian_profile(f, 0.15 * f)) for f in fobs[:7]]
+        win = self.win[:7]
+        free = evo.fit_decay_profile(win, self.kernels(win), det, 7)
+        late = (3000.0, 6000.0)
+        f_ext = 1e-2 * (np.sqrt(late[0] * late[1]) / 10.0) ** -1.2
+        win2 = win + [late]
+        res = evo.fit_decay_profile(win2, self.kernels(win2), det + [evo.Profile(*upper_limit_profile(0.1 * f_ext))], 7)
+        self.assertEqual(res['n_upper_limits'], 1)
+        self.assertGreater(res['PL']['alpha'], free['PL']['alpha'] + 0.05)
+
+    def test_prefers_a_clear_break(self):
+        tb = 150.0
+        f = lambda t: 1e-2 * np.where(t < tb, (t / tb) ** -3.0, (t / tb) ** -1.2)
+        fobs = np.array([np.mean(f(np.geomspace(a, b, 400))) for a, b in self.win])
+        profs = [evo.Profile(*gaussian_profile(x, 0.05 * x)) for x in fobs]
+        res = evo.fit_decay_profile(self.win, self.kernels(self.win), profs, len(fobs))
+        self.assertEqual(res['preferred'], 'BPL')
+        self.assertAlmostEqual(res['BPL']['alpha2'], 1.2, delta=0.1)
+        self.assertGreater(res['delta_AIC_PL_minus_BPL'], 10)
+
+    def test_profile_extrapolation(self):
+        p = evo.Profile(*upper_limit_profile(1e-3))
+        self.assertLess(abs(p(1e-9) - p(1e-6)), 1e-6)     # flat below the grid for a limit
+        self.assertGreater(p(1e-1), p(3e-3))               # rising above it
+        g = evo.Profile(*gaussian_profile(1e-3, 1e-4))
+        self.assertGreater(g(1e-6), g(2e-4))               # a detection rises towards low flux
+
+
+class VerifyCopyTests(unittest.TestCase):
+    def test_a_copied_run_is_verified_on_its_own_files(self):
+        import shutil
+        from agenticlat import verify
+        from agenticlat.util import sha256
+        with tempfile.TemporaryDirectory() as d:
+            a = Path(d) / 'orig'
+            (a / 'report').mkdir(parents=True)
+            f = a / 'report' / 'lightcurve.ecsv'
+            f.write_text('flux 1.0\n')
+            (a / 'summary.json').write_text(json.dumps(dict(run_status='complete', event='X', out_dir=str(a),
+                                                            products=[dict(path=str(f), sha256=sha256(f))])))
+            b = Path(d) / 'copy'
+            shutil.copytree(a, b)
+            self.assertEqual(verify.run(b), 0)
+            (b / 'report' / 'lightcurve.ecsv').write_text('flux 1.5\n')     # tamper with the copy only
+            self.assertEqual(verify.run(b), 1)
+            self.assertEqual(verify.run(a), 0)
+
+    def test_old_summaries_without_out_dir(self):
+        from agenticlat import verify
+        self.assertEqual(verify._original_out([dict(path='/x/runs/A/report/f.ecsv')]), '/x/runs/A')
+        self.assertEqual(verify._original_out([dict(path='/x/runs/A/fits/W1.json')]), '/x/runs/A')

@@ -111,7 +111,7 @@ def _t0_scan_range(evj):
     vals = [s.get(late) for s in scan if s.get(late) is not None and np.isfinite(s.get(late))]
     if not vals:
         return None
-    stat = evj['BPL'].get('alpha2_err') if late == 'alpha2' else evj['PL'].get('alpha_err')
+    stat = evj['BPL'].get('alpha2_err') if late == 'alpha2' else evj['PL'].get('alpha_err')   # chi^2 or profile block
     return dict(index=late, min=float(min(vals)), max=float(max(vals)), n_shifts=len(vals),
                 shift_range_s=[scan[0]['t0_shift_s'], scan[-1]['t0_shift_s']], statistical_err=stat)
 
@@ -351,11 +351,22 @@ def run(req, out, run_status=None, stages=None):
                                                            'offset_from_request_deg', 'peak_TS')}
     if (rep / 'evolution.json').exists():
         evj = json.loads((rep / 'evolution.json').read_text())
-        extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'],
-                                preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
-                                BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
-                                delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL'),
-                                converged=evj.get('converged'), T0_scan_range=_t0_scan_range(evj)))
+        chi2_fit = dict(preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
+                        BPL={k: evj['BPL'][k] for k in ('alpha1', 'alpha2', 't_break')} if 'BPL' in evj else None,
+                        delta_AIC_PL_minus_BPL=evj.get('delta_AIC_PL_minus_BPL'), converged=evj.get('converged'),
+                        T0_scan_range=_t0_scan_range(evj))
+        pf = evj.get('profile_fit') or {}
+        if pf.get('status') == 'ok':
+            main = dict(method='profile likelihood, ' + pf['weighting']['kind'].split(':')[0],
+                        preferred=pf['preferred'], PL_alpha=pf['PL']['alpha'], PL_alpha_err=pf['PL']['alpha_err'],
+                        BPL={k: pf['BPL'][k] for k in ('alpha1', 'alpha1_err', 'alpha2', 'alpha2_err', 't_break')}
+                        if 'BPL' in pf else None,
+                        delta_AIC_PL_minus_BPL=pf.get('delta_AIC_PL_minus_BPL'), converged=pf['converged'],
+                        n_upper_limit_windows=len(pf['upper_limit_windows']), T0_scan_range=_t0_scan_range(pf))
+        else:
+            main = dict(method=f"chi2 on flux points (profile fit {pf.get('status', 'absent')})", **chi2_fit)
+        extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'], **main,
+                                chi2_fit=chi2_fit))
     ok = [r for r in rows if r['status'] == 'ok']
     from .likelihood import ISO_PRIOR
     allfits = [json.loads(f.read_text()) for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
@@ -370,7 +381,7 @@ def run(req, out, run_status=None, stages=None):
                if d.get('optimizer') and not str(d['optimizer']).startswith('Minuit')]
     summary = dict(
         status='ok' if not failed and len(rows) == expected else 'incomplete', made_utc=utc_now(),
-        event=ev['name'], T0_MET=float(ev['t0_met']),
+        event=ev['name'], T0_MET=float(ev['t0_met']), out_dir=str(out),
         steps_done=['check-data', 'prepare', 'fit', 'report'] + [s for s, f in (('photons', 'photons_summary.json'),
                     ('evolution', 'evolution.json'), ('spectra', 'spectral_models.ecsv'), ('timing', 'timing.json'),
                     ('localize', 'localization.json')) if (rep / f).exists()],
@@ -383,6 +394,9 @@ def run(req, out, run_status=None, stages=None):
                       n_detected_bkg_constrained=sum(1 for r in ok if np.isfinite(r['TS_bkg_constrained'])
                                                      and r['TS_bkg_constrained'] >= float(an['ts_detect'])),
                       detection_depends_on_background=[r['name'] for r in ok if r['detection_depends_on_background']],
+                      # review answer (c): how many indices are not measurements (fixed, or stuck at a fit limit)
+                      index_fixed=[r['name'] for r in det if not r['index_free']],
+                      index_at_bound=[r['name'] for r in det if r['index_free'] and r['index_at_bound']],
                       ts_note=ts_note,
                       time_integrated=time_integrated, binning=binning_info, **extra),
         comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
@@ -418,8 +432,8 @@ def run(req, out, run_status=None, stages=None):
         summary['warnings'].append(f"LAT detection in {lat_det['window']} holds with TS but not with "
                                    f"TS_bkg_constrained ({lat_det['TS_bkg_constrained']:.1f} < 25)")
     if (extra.get('decay') or {}).get('converged') is False:
-        summary['warnings'].append(f"decay fit: the preferred model ({extra['decay']['preferred']}) did not converge "
-                                   "(least_squares); do not quote its indices")
+        summary['warnings'].append(f"decay fit ({extra['decay']['method']}): the preferred model "
+                                   f"({extra['decay']['preferred']}) did not converge; do not quote its indices")
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

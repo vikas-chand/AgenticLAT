@@ -92,9 +92,15 @@ parameter at a fit limit is never preferred (a 15-photon "cutoff" at the band ed
 VERIFY: `report/spectral_models.ecsv` — any preferred curvature has finite errors and no limit flags.
 
 ## Phase 5 — decay (`evolution`)
-PL and BPL fitted from the peak window on, models averaged over the good time in each window, AIC choice, T0 stated,
-T0 scan; Fig C. Photon flux unless `evolution.flux_kind` says energy. `adequacy` (chi2, dof, nominal p) is separate from
-the AIC preference and is descriptive only: a preferred model can still fit poorly.
+PL and BPL from the peak window on, AIC choice, T0 stated, T0 scan; Fig C. Main result (`profile_fit` in
+evolution.json, `decay` in summary.json): the sum of each window's profile likelihood of the photon flux, upper-limit
+windows included, each window's prediction weighted by the exposure within the window (gtexposure per pointing-file
+row, effective area weighted with the window's fitted index; the likelihood itself already folds the exposure into
+each window's flux for a source constant in the window). Errors are likelihood-ratio intervals (Delta S = 1),
+asymmetric where the profiles are. Beside it, for the catalogue comparison: chi2 on the flux points with the model
+averaged over good time (`decay.chi2_fit`). Quote the late index with its statistical error AND its T0-scan range
+(`decay.T0_scan_range`). Energy flux (`evolution.flux_kind`): chi2 only. `adequacy` (chi2, dof, nominal p) is separate
+from the AIC preference and is descriptive only: a preferred model can still fit poorly.
 VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.json'));print(d['T0_decay_MET'],d['T0_decay_source'],d['preferred'],d['adequacy'])"`
 
 ## Phase 6 — timing (`timing`) and position (`localize`)
