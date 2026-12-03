@@ -656,8 +656,13 @@ def fit_all(req, out, jobs=4, names=None):
             if not ok:
                 stale[n] = why
     if stale:
+        # the folder holds results of another request (or of other code or inputs): fit nothing into it, so results
+        # of two requests are never mixed in one folder (found by the agent benchmark's tool layer, case F06)
         for n, why in stale.items():
-            print(f'fit: cached result {n} is not valid for this request ({why}); use a new --out folder')
+            print(f'fit: cached result {n} is not valid for this request ({why})')
+        print(f'fit: REFUSED: {len(stale)} saved result(s) in {out} belong to another request, code or input; '
+              'nothing was fitted. Use a new --out folder.')
+        return 2
     todo = [n for n in names if not (out / 'fits' / f'{n}.json').exists()]
     print(f'fit: {len(names)} windows, {len(names) - len(todo)} already done, {len(todo)} to run, {jobs} at a time')
     (out / 'logs').mkdir(exist_ok=True)
@@ -682,4 +687,4 @@ def fit_all(req, out, jobs=4, names=None):
                     failed.append(n)
     if failed:
         print(f'fit: {len(failed)} windows failed: {", ".join(failed)}')
-    return 1 if (failed or stale) else 0
+    return 1 if failed else 0

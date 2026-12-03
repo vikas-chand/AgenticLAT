@@ -131,6 +131,9 @@ def run(req, out, jobs=4):
         write_json(parents_path, dict(step='bin-parents', utc=utc_now(), request_sha256=req['_sha256'],
                                       parents_per_decade=ppd, windows=prow))
     fit_code = fit_all(req, out, jobs=jobs, names=[r['name'] for r in prow if r['status'] == 'ready'])
+    if fit_code == 2:                         # saved parent results of another request: refused, nothing binned
+        print('bin: refused (saved parent fits belong to another request); use a new --out folder')
+        return 2
     t_all, p, used, failed = collect_parent_probabilities(prow, out, T0)
     if failed:
         print(f"bin: {len(failed)} parent window(s) failed (fit exit {fit_code}); their photons are NOT in the bins: "

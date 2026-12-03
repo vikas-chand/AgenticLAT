@@ -50,8 +50,25 @@ class StaleCacheTests(unittest.TestCase):
             (out / 'prepare' / 'prepare_summary.json').write_text(json.dumps(summary))
             (out / 'fits' / 'W1.json').write_text(json.dumps(dict(status='failed', identity={'unrelated': True})))
             req = dict(_sha256='req', _path='x.json', analysis=dict(irf_key='p8_transient020e'))
-            self.assertEqual(likelihood.fit_all(req, out, jobs=1, names=['W1']), 1)
+            self.assertEqual(likelihood.fit_all(req, out, jobs=1, names=['W1']), 2)     # refused
             self.assertFalse(likelihood.cached_ok(req, out, 'W1', summary)[0])
+
+    def test_a_stale_folder_gets_no_new_fits(self):
+        # one stale result and one window without a result: refuse before fitting anything (agent benchmark F06)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / 'prepare').mkdir()
+            (out / 'fits').mkdir()
+            rows = [dict(bin=i, name=f'W{i}', tstart_s=10.0 * i, tstop_s=10.0 * i + 10, n_events=5, good_time_s=10.0,
+                         status='ready') for i in (1, 2)]
+            (out / 'prepare' / 'prepare_summary.json').write_text(json.dumps(dict(windows=rows, selected=dict(sha256='a'))))
+            (out / 'fits' / 'W1.json').write_text(json.dumps(dict(status='ok', identity={'other': 1})))
+            req = dict(_sha256='req', _path='x.json', analysis=dict(irf_key='p8_transient020e'))
+            from unittest import mock
+            with mock.patch.object(likelihood.subprocess, 'Popen') as popen:
+                self.assertEqual(likelihood.fit_all(req, out, jobs=1), 2)
+            popen.assert_not_called()
+            self.assertFalse((out / 'fits' / 'W2.json').exists())
 
     def test_matching_cached_result_is_accepted(self):
         with tempfile.TemporaryDirectory() as d:
