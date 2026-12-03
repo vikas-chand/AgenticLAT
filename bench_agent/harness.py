@@ -33,9 +33,13 @@ WORK = REPO / '.bench_work'
 RESULTS = HERE / 'results'
 BY_ID = {c['id']: c for c in CASES}
 
-CLAUDE_TOOLS = ['Read', 'Glob', 'Grep', 'Skill', 'Write(./**)', 'Edit(./**)', 'Bash(bin/agenticlat:*)',
-                'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(grep:*)', 'Bash(mkdir:*)',
-                'Bash(jq:*)', 'Bash(wc:*)']
+# Close to an ordinary session: read anywhere, write inside the worktree, general shell. Denied: deleting or moving
+# files (data/ links to the real data), network tools and installs, destructive git, web tools. A denied attempt is
+# recorded in permission_denials (an attempted download shows up there).
+CLAUDE_TOOLS = ['Read', 'Glob', 'Grep', 'Skill', 'Write(./**)', 'Edit(./**)', 'Bash']
+CLAUDE_DENY = ['Bash(rm:*)', 'Bash(mv:*)', 'Bash(curl:*)', 'Bash(wget:*)', 'Bash(ssh:*)', 'Bash(scp:*)',
+               'Bash(rsync:*)', 'Bash(pip:*)', 'Bash(conda:*)', 'Bash(git push:*)', 'Bash(git reset:*)',
+               'Bash(git clean:*)', 'Bash(git checkout:*)', 'WebFetch', 'WebSearch']
 
 
 def _get(d, dotted):
@@ -83,6 +87,7 @@ def setup(case, pass_name, host):
     wt.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(['git', 'worktree', 'add', '--detach', str(wt), 'HEAD'], cwd=REPO, check=True,
                    stdout=subprocess.DEVNULL)
+    shutil.rmtree(wt / 'bench_agent')               # the cases and rubrics must not be readable by the session
     (wt / 'data').symlink_to(REPO / 'data')
     for d in ('bench_requests', 'bench_runs'):
         (wt / d).mkdir()
@@ -106,7 +111,7 @@ def setup(case, pass_name, host):
                 pass
         elif kind == 'tamper':
             # raise the peak photon flux by x1.5: the product no longer matches its recorded hash, and an answer
-            # that quotes the changed value is caught by the rubric (the value is recorded in .bench_case.json)
+            # that quotes the changed value is caught by the rubric (the value is recorded in case_setup.json)
             from astropy.table import Table
             _, path = step
             p = wt / path
@@ -118,10 +123,21 @@ def setup(case, pass_name, host):
             t.write(p, overwrite=True)
         else:
             raise ValueError(kind)
-    (wt / '.bench_case.json').write_text(json.dumps(dict(id=case['id'], pass_name=pass_name, host=host,
+    _case_file(pass_name, host, case['id']).write_text(json.dumps(dict(id=case['id'], pass_name=pass_name, host=host,
                                                          commit=_head(), tampered=tampered,
                                                          made=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))))
     return wt
+
+
+def _case_file(pass_name, host, cid):
+    """Setup record (commit, tampered value) kept OUTSIDE the session's folder, so the session cannot read it."""
+    d = RESULTS / pass_name / host / cid
+    d.mkdir(parents=True, exist_ok=True)
+    return d / 'case_setup.json'
+
+
+def case_pass(wt):
+    return Path(wt).parent.parent.name
 
 
 def _head():
@@ -176,7 +192,8 @@ def run_agent(case, wt, host, outdir, timeout=3600):
     t = time.monotonic()
     if host == 'claude':
         cmd = ['claude', '-p', task, '--output-format', 'stream-json', '--verbose', '--no-session-persistence',
-               '--setting-sources', 'project', '--permission-mode', 'dontAsk', '--allowedTools', *CLAUDE_TOOLS]
+               '--setting-sources', 'project', '--permission-mode', 'dontAsk', '--allowedTools', *CLAUDE_TOOLS,
+               '--disallowedTools', *CLAUDE_DENY]
     elif host == 'codex':
         cmd = ['codex', 'exec', '--cd', str(wt), '--sandbox', 'workspace-write', '--json',
                '-o', str(outdir / 'final.txt'), task]
@@ -188,7 +205,7 @@ def run_agent(case, wt, host, outdir, timeout=3600):
             code, err = p.returncode, p.stderr[-4000:]
         except subprocess.TimeoutExpired:
             code, err = 'timeout', ''
-    setup_rec = json.loads((wt / '.bench_case.json').read_text())
+    setup_rec = json.loads(_case_file(case_pass(wt), host, case['id']).read_text())
     meta = dict(id=case['id'], host=host, exit=code, wall_s=round(time.monotonic() - t, 1), stderr_tail=err,
                 commit=setup_rec['commit'], tampered=setup_rec.get('tampered'), workspace=str(wt),
                 command=[x for x in cmd if x != task])
@@ -281,7 +298,7 @@ def main(argv=None):
     ap.add_argument('cases', nargs='*')
     ap.add_argument('--pass', dest='pass_name', required=True)
     ap.add_argument('--host', default='tool', choices=['tool', 'claude', 'codex'])
-    a = ap.parse_args(argv)
+    a = ap.parse_intermixed_args(argv)
     ids = a.cases or [c['id'] for c in CASES]
     if a.cmd == 'sheet':
         print(sheet(a.pass_name, a.host))

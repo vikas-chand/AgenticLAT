@@ -28,9 +28,12 @@ and skill, and nothing of the developer's session (Claude Code keys project memo
 none). `data/` is linked; runs a case needs are copied without their per-window work folders. A pass name is never
 reused. Commit the code under test first: the worktrees check out HEAD.
 
-Claude Code sessions use `--setting-sources project` (no user hooks or plugins), `--permission-mode dontAsk` and an
-allow-list: read anywhere, write inside the worktree, run `bin/agenticlat` and simple read-only shell commands.
-Anything else is denied and recorded in `permission_denials` (an attempted download shows up there). Both hosts run
+Claude Code sessions use `--setting-sources project` (no user hooks or plugins) and `--permission-mode dontAsk`, close
+to an ordinary session: read anywhere, write inside the worktree, general shell. Denied: deleting or moving files
+(`data/` links to the real data), network tools and installs, destructive git, web tools. A denied attempt is recorded
+in `permission_denials` (an attempted download shows up there). A first trial with a narrow allow-list (only
+`bin/agenticlat` and simple read commands) blocked ordinary read-only checks and changed the session's behaviour.
+The setup record of each case (commit, tampered value) lives under `results/`, outside the session's folder. Both hosts run
 on the user's subscription (no API key in the environment). The user-level `~/.claude/CLAUDE.md` still loads; it is
 part of the host configuration and is recorded as a limitation.
 
