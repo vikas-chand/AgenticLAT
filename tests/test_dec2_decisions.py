@@ -289,3 +289,24 @@ class VerifyCopyTests(unittest.TestCase):
         from agenticlat import verify
         self.assertEqual(verify._original_out([dict(path='/x/runs/A/report/f.ecsv')]), '/x/runs/A')
         self.assertEqual(verify._original_out([dict(path='/x/runs/A/fits/W1.json')]), '/x/runs/A')
+
+
+class NoFreeParameterTests(unittest.TestCase):
+    def test_a_model_without_free_parameters_is_evaluated_not_fitted(self):
+        class Like:
+            def sourceNames(self):
+                return ['GalacticTemplate', 'IsotropicTemplate']
+
+            def freePars(self, name):
+                return []
+
+            def __call__(self):
+                return 123.5
+
+            def fit(self, **k):
+                raise AssertionError('Minuit must not be called without free parameters (it segfaults)')
+        with mock.patch.dict(sys.modules, fake_modules()):
+            from agenticlat.likelihood import robust_fit
+            neg, rec = robust_fit(Like(), covar=False)
+        self.assertEqual(neg, 123.5)
+        self.assertEqual(rec['optimizer'], 'none (no free parameters)')

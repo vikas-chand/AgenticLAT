@@ -422,6 +422,10 @@ def robust_fit(like, ladder=True, covar=True, tol=None):
     than '0' here, than NewMinuit didn't converge"). Used by the window fits, the spectral refits and the localisation
     (PI, 2 Dec 2026). Returns (-logL, record); raises RuntimeError if no step converges."""
     from LikelihoodState import LikelihoodState
+    if hasattr(like, 'freePars') and not sum(len(like.freePars(s)) for s in like.sourceNames()):
+        # nothing to fit (e.g. the localisation's null model with both diffuse templates fixed): evaluate only.
+        # Minuit segfaults on a model without free parameters (found by the agent benchmark, case F13).
+        return float(like()), dict(optimizer='none (no free parameters)', return_code=0, attempts=[])
     start = LikelihoodState(like)
     tried = []
     kw = {} if tol is None else dict(tol=tol)
