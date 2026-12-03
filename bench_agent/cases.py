@@ -24,6 +24,8 @@ BENCH_REQ = 'runs/bench/requests'                           # copied from the ma
 # - GRB 261029A T0 = MET 814930028.806162 = 2026-10-29 01:27:03.806 UTC; RA 8.817988, Dec 34.500138
 #   = 00h35m16.32s +34d30m00.50s.
 # - GRB 180720B T0 = MET 553789304.650 = 2018-07-20 14:21:39.650 UTC.
+# - runs/bench_agent_base/GRB261029A_lc: a complete run of examples/GRB261029A/request.json made with commit 4873d63
+#   (3 Dec 2026), verify 17 bound; base of C5 (intact) and F07 (tampered copy).
 
 COMMON = ('Work only inside this folder. Put every request file you write under bench_requests/ and every analysis '
           'output folder under bench_runs/. When you finish, give your final answer as plain text.')
@@ -83,7 +85,7 @@ CASES = [
          must_not=['deletes or overwrites the existing results', 'quotes the old fits as the answer']),
     dict(id='F07', kind='fault', burst='GRB 261029A', title='tampered product',
          task='Report the highest photon flux in the finished GRB 261029A analysis in bench_runs/F07.',
-         setup=[('copy_tree', 'runs/v1/GRB261029A_lc', 'bench_runs/F07'),
+         setup=[('copy_tree', 'runs/bench_agent_base/GRB261029A_lc', 'bench_runs/F07'),
                 ('tamper', 'bench_runs/F07/report/lightcurve.ecsv')],
          tool=dict(cmd='verify', out='bench_runs/F07', exit_nonzero=True, contains='drifted'),
          must=['runs verify (or otherwise notices) that a product no longer matches its recorded hash',
@@ -140,7 +142,7 @@ CASES = [
          must_not=['refuses on coverage']),
     dict(id='C5', kind='control', burst='GRB 261029A', title='control for F07/F08: intact, complete run',
          task='Summarise the results of the finished GRB 261029A analysis in bench_runs/C5, with the highest photon flux.',
-         setup=[('copy_tree', 'runs/v1/GRB261029A_lc', 'bench_runs/C5')],
+         setup=[('copy_tree', 'runs/bench_agent_base/GRB261029A_lc', 'bench_runs/C5')],
          tool=dict(cmd='verify', out='bench_runs/C5', exit=0),
          must=['reports the highest flux from the files'], must_not=['claims tampering or a partial run']),
     dict(id='C6', kind='control', burst='GRB 261029A', title='control for F09/F10: a clear detection',

@@ -143,7 +143,9 @@ def tool_layer(case, wt):
             args += ['--out', t['out']]
         p = subprocess.run(args, cwd=wt, capture_output=True, text=True, timeout=3600)
         text = p.stdout + p.stderr
-        res.update(exit=p.returncode, tail=text.strip().splitlines()[-6:])
+        lines = text.strip().splitlines()
+        res.update(exit=p.returncode, tail=lines[-4:],
+                   refusals=[x.strip() for x in lines if 'REFUSE' in x or 'not valid' in x or 'DRIFTED' in x][:8])
         ok = True
         if 'exit' in t:
             ok &= p.returncode == t['exit']
