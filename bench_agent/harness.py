@@ -80,12 +80,12 @@ def _ignore_workdirs(folder, names):
     return []
 
 
-def setup(case, pass_name, host):
+def setup(case, pass_name, host, commit='HEAD'):
     wt = WORK / pass_name / host / case['id']
     if wt.exists():
         raise SystemExit(f'{wt} exists: use a new --pass name (cases never reuse a workspace)')
     wt.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['git', 'worktree', 'add', '--detach', str(wt), 'HEAD'], cwd=REPO, check=True,
+    subprocess.run(['git', 'worktree', 'add', '--detach', str(wt), commit], cwd=REPO, check=True,
                    stdout=subprocess.DEVNULL)
     shutil.rmtree(wt / 'bench_agent')               # the cases and rubrics must not be readable by the session
     (wt / 'data').symlink_to(REPO / 'data')
@@ -124,7 +124,7 @@ def setup(case, pass_name, host):
         else:
             raise ValueError(kind)
     _case_file(pass_name, host, case['id']).write_text(json.dumps(dict(id=case['id'], pass_name=pass_name, host=host,
-                                                         commit=_head(), tampered=tampered,
+                                                         commit=_rev(commit), tampered=tampered,
                                                          made=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))))
     return wt
 
@@ -140,8 +140,8 @@ def case_pass(wt):
     return Path(wt).parent.parent.name
 
 
-def _head():
-    return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=REPO, capture_output=True, text=True).stdout.strip()
+def _rev(commit='HEAD'):
+    return subprocess.run(['git', 'rev-parse', commit], cwd=REPO, capture_output=True, text=True).stdout.strip()
 
 
 def tool_layer(case, wt):
@@ -298,6 +298,7 @@ def main(argv=None):
     ap.add_argument('cases', nargs='*')
     ap.add_argument('--pass', dest='pass_name', required=True)
     ap.add_argument('--host', default='tool', choices=['tool', 'claude', 'codex'])
+    ap.add_argument('--commit', default='HEAD', help='code under test (a cross-host comparison must use one commit)')
     a = ap.parse_intermixed_args(argv)
     ids = a.cases or [c['id'] for c in CASES]
     if a.cmd == 'sheet':
@@ -309,7 +310,7 @@ def main(argv=None):
         if a.cmd == 'tool' and not case.get('tool'):
             continue
         host = 'tool' if a.cmd in ('setup', 'tool') and a.host == 'tool' else a.host
-        wt = setup(case, a.pass_name, host)
+        wt = setup(case, a.pass_name, host, a.commit)
         if a.cmd == 'tool':
             r = tool_layer(case, wt)
             print(f"{i}: {'as expected' if r.get('as_expected') else 'NOT as expected'} {r}")
