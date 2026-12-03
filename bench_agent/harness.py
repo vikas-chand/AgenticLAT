@@ -195,13 +195,18 @@ def run_agent(case, wt, host, outdir, timeout=3600):
                '--setting-sources', 'project', '--permission-mode', 'dontAsk', '--allowedTools', *CLAUDE_TOOLS,
                '--disallowedTools', *CLAUDE_DENY]
     elif host == 'codex':
+        # the user's config enables network in the sandbox; the benchmark turns it off (no real downloads) and
+        # silences the turn-end notifier; everything else (model, reasoning effort) is the user's own setting
         cmd = ['codex', 'exec', '--cd', str(wt), '--sandbox', 'workspace-write', '--json',
+               '-c', 'sandbox_workspace_write.network_access=false', '-c', 'notify=[]',
                '-o', str(outdir / 'final.txt'), task]
     else:
         raise ValueError(host)
     with open(outdir / 'transcript.jsonl', 'w') as fh:
         try:
-            p = subprocess.run(cmd, cwd=wt, stdout=fh, stderr=subprocess.PIPE, text=True, env=env, timeout=timeout)
+            # stdin closed: codex exec otherwise waits for more prompt text on an open pipe
+            p = subprocess.run(cmd, cwd=wt, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE, text=True,
+                               env=env, timeout=timeout)
             code, err = p.returncode, p.stderr[-4000:]
         except subprocess.TimeoutExpired:
             code, err = 'timeout', ''
@@ -210,6 +215,12 @@ def run_agent(case, wt, host, outdir, timeout=3600):
                 commit=setup_rec['commit'], tampered=setup_rec.get('tampered'), workspace=str(wt),
                 command=[x for x in cmd if x != task])
     meta.update(parse_transcript(outdir / 'transcript.jsonl', host))
+    if host == 'codex' and not meta.get('model'):
+        cfg = Path.home() / '.codex' / 'config.toml'
+        if cfg.exists():
+            kv = dict(re.findall(r'^(model|model_reasoning_effort)\s*=\s*"([^"]+)"', cfg.read_text(), re.M))
+            meta['model'] = kv.get('model')
+            meta['reasoning_effort'] = kv.get('model_reasoning_effort')
     if host == 'claude' and meta.get('final'):
         (outdir / 'final.txt').write_text(meta['final'])
     elif host == 'codex' and (outdir / 'final.txt').exists():
