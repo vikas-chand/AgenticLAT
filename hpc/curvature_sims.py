@@ -11,6 +11,12 @@ ROI, zenith, GTIs) and the real file's header, and is fitted exactly like the sp
 the same point-source exposure (direct or cube), nuisance priors, the retry ladder; PL, PLEC and BPL; TS_curv.
 The calibrated p-value is the fraction of simulations with TS_curv >= the observed one.
 
+Variants (PI 4 Dec 2026, after job 1354908 showed the time-evolving null curves upward):
+  --null steady   every bin keeps its fitted flux but takes ONE index, the window's power-law index (the textbook null:
+                  a steady power law with the observed light curve); counts matched to the window fit's Npred.
+  --edisp off     gtobssim without energy dispersion; the incident spectrum then starts at the band's lower edge.
+Each output folder holds one configuration: count_scale.json records it, and simulate refuses a mismatch.
+
   python hpc/curvature_sims.py calibrate --run RUN --request REQ --window INT --out DIR   (count scale, no fits)
   python hpc/curvature_sims.py observed  --run RUN --request REQ --window INT --out DIR   (real window refitted)
   python hpc/curvature_sims.py simulate --run RUN --request REQ --window INT --seeds 0-9 --out DIR
@@ -49,11 +55,39 @@ def _band_integral(g, a, b):
     return (b ** (g + 1) - a ** (g + 1)) / (g + 1) if abs(g + 1) > 1e-9 else np.log(b / a)
 
 
-def transients(run, window, req, scale=1.0):
+def _cfg(null='evolving', edisp=True):
+    if null not in ('evolving', 'steady'):
+        raise SystemExit(f'unknown null {null!r}')
+    return dict(null=null, edisp=bool(edisp))
+
+
+def _e_inc_min(req, cfg):
+    """Lower edge of the incident spectrum: below the band when dispersion can move photons into it, else the band."""
+    return E_INC_MIN if cfg['edisp'] else float(req['analysis']['emin_mev'])
+
+
+def _steady_index(run, window):
+    return float(json.loads((run / 'fits' / f'{window}_spectra.json').read_text())['models']['PL']['parameters']
+                 ['Index']['value'])
+
+
+def _null_text(req, cfg, run, window):
+    e0 = _e_inc_min(req, cfg)
+    shape = ('time-evolving power law (run bins as SimpleTransients with their own indices' if cfg['null'] == 'evolving'
+             else f'steady power law (run bins as SimpleTransients, one index {_steady_index(run, window):.4f}')
+    return (f"{shape}, incident from {e0:g} MeV, energy dispersion {'on' if cfg['edisp'] else 'off'}, counts matched by "
+            "count_scale); background resampled from real P_GRB < 0.5 events")
+
+
+def transients(run, window, req, scale=1.0, cfg=None):
     """SimpleTransient definitions (MET start/stop, flux m^-2 s^-1 over E_INC_MIN-emax, positive photon index) for the
     run's automatic bins inside the window. Each bin's fitted flux in the analysis band is extended to E_INC_MIN with
     its index and multiplied by `scale` (count_scale.json: makes the simulated in-band counts, with energy dispersion,
-    match the fit's predicted counts). Upper-limit bins use their best-fit flux (>= 0) and the upper-limit index."""
+    match the fit's predicted counts). Upper-limit bins use their best-fit flux (>= 0) and the upper-limit index.
+    cfg['null'] == 'steady': every bin takes the window's power-law index; cfg['edisp'] False: incident from emin."""
+    cfg = cfg or _cfg()
+    e_inc = _e_inc_min(req, cfg)
+    steady = _steady_index(run, window) if cfg['null'] == 'steady' else None
     from astropy.table import Table
     T0 = float(req['event']['t0_met'])
     w = json.loads((run / 'fits' / f'{window}.json').read_text())['row']
@@ -65,21 +99,23 @@ def transients(run, window, req, scale=1.0):
         measured = (not r['upper_limit']) and bool(r['index_free']) and not bool(r['index_at_bound']) \
             and np.isfinite(r['index'])
         idx = float(r['index']) if measured else float(req['analysis']['ul_index'])
+        if steady is not None:
+            idx = steady
         f = float(r['photon_flux']) if np.isfinite(r['photon_flux']) else 0.0
         if f <= 0:
             continue
         emin, emax = float(req['analysis']['emin_mev']), float(req['analysis']['emax_mev'])
-        ext = _band_integral(idx, E_INC_MIN, emax) / _band_integral(idx, emin, emax)
+        ext = _band_integral(idx, e_inc, emax) / _band_integral(idx, emin, emax)
         out.append(dict(name=f"GRB_{r['name']}", t0=T0 + max(r['t0'], w['tstart_s']), t1=T0 + min(r['t1'], w['tstop_s']),
                         flux_m2=f * 1e4 * ext * scale, gamma=-idx))
     return out
 
 
-def obssim_xml(path, trs, ra, dec, emin, emax):
+def obssim_xml(path, trs, ra, dec, emin, emax, e_inc=E_INC_MIN):
     body = ''.join(f'''
   <source name="{t['name']}">
     <spectrum escale="MeV">
-      <SpectrumClass name="SimpleTransient" params="{t['flux_m2']:.6g}, {t['gamma']:.4f}, {t['t0']:.6f}, {t['t1']:.6f}, {E_INC_MIN:g}, {emax:g}"/>
+      <SpectrumClass name="SimpleTransient" params="{t['flux_m2']:.6g}, {t['gamma']:.4f}, {t['t0']:.6f}, {t['t1']:.6f}, {e_inc:g}, {emax:g}"/>
       <celestial_dir ra="{ra}" dec="{dec}"/>
     </spectrum>
   </source>''' for t in trs)
@@ -121,8 +157,8 @@ def _workdir(path):
     return dict(os.environ, PFILES=f"{path / 'pfiles'};{os.environ['FERMI_DIR']}/syspfiles")
 
 
-def _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale):
-    """gtobssim burst photons of the null (energy dispersion on) with the real window's cuts. Returns (table, keep)."""
+def _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale, cfg=None):
+    """gtobssim burst photons of the null with the real window's cuts. Returns (table, keep, n_transients)."""
     from astropy.io import fits
     from astropy.table import Table, vstack
 
@@ -130,8 +166,10 @@ def _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale):
     an, ev = req['analysis'], req['event']
     ra, dec, roi = float(ev['ra_deg']), float(ev['dec_deg']), float(an['roi_deg'])
     emin, emax, zmax = float(an['emin_mev']), float(an['emax_mev']), float(an['zmax_deg'])
-    trs = transients(run, window, req, scale)
-    obssim_xml(work / 'null.xml', trs, ra, dec, emin, emax)
+    cfg = cfg or _cfg()
+    e_inc = _e_inc_min(req, cfg)
+    trs = transients(run, window, req, scale, cfg)
+    obssim_xml(work / 'null.xml', trs, ra, dec, emin, emax, e_inc)
     (work / 'names.txt').write_text('\n'.join(t['name'] for t in trs) + '\n')
     T0 = float(ev['t0_met'])
     w0, w1 = T0 + d['row']['tstart_s'], T0 + d['row']['tstop_s']
@@ -140,8 +178,8 @@ def _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale):
         f.unlink()
     p = subprocess.run(['gtobssim', f"infile={work / 'null.xml'}", f"srclist={work / 'names.txt'}", f'scfile={ft2_sim}',
                         f"evroot={work / 'sim'}", f'simtime={w1 - w0:.6f}', f'tstart={w0:.6f}', 'use_ac=yes',
-                        f'ra={ra}', f'dec={dec}', f'radius={roi + 5:g}', f'emin={0.5 * E_INC_MIN:g}', f'emax={2 * emax:g}',
-                        'edisp=yes', f"irfs={summ['irf']}", f'seed={seed + 1}', 'maxrows=10000000'],
+                        f'ra={ra}', f'dec={dec}', f'radius={roi + 5:g}', f'emin={0.5 * e_inc:g}', f'emax={2 * emax:g}',
+                        f"edisp={'yes' if cfg['edisp'] else 'no'}", f"irfs={summ['irf']}", f'seed={seed + 1}', 'maxrows=10000000'],
                        env=env, capture_output=True, text=True)
     if p.returncode:
         raise RuntimeError('gtobssim: ' + (p.stderr or p.stdout)[-400:])
@@ -219,11 +257,13 @@ def _summary(models, best, why):
                 delta_AIC_BPL=models.get('BPL', {}).get('delta_AIC_vs_PL'), models=models)
 
 
-def calibrate(run, req, window, outdir, n=8):
+def calibrate(run, req, window, outdir, n=8, cfg=None):
     """Count scale: with energy dispersion on and the incident spectrum extended to E_INC_MIN, the in-band counts differ
-    from the fit's predicted counts (the fit ignores dispersion). scale = (sum of the bins' Npred) / (mean simulated
-    in-band burst counts at scale 1), from n gtobssim runs (no fits). Writes count_scale.json."""
+    from the fit's predicted counts (the fit ignores dispersion). scale = (target Npred) / (mean simulated in-band burst
+    counts at scale 1), from n gtobssim runs (no fits). Target: the sum of the bins' Npred (evolving null) or the window
+    fit's Npred (steady null, whose single index is the window's). Writes count_scale.json with the configuration."""
     import glob
+    cfg = cfg or _cfg()
     d, summ, ft2 = _context(run, req, window)
     w = d['row']
     npred = 0.0
@@ -235,18 +275,20 @@ def calibrate(run, req, window, outdir, n=8):
             npred += float(b.get('Npred') or 0)
     if npred <= 0:
         raise SystemExit('calibrate: no automatic-bin fit records (fits/A*.json) overlap the window; cannot scale')
+    target, target_name = (npred, 'bins_Npred') if cfg['null'] == 'evolving' else (float(d['Npred']), 'window_Npred')
     work = outdir / 'work_calibrate'
     env = _workdir(work)
     counts = []
     for k in range(n):
-        simev, keep, _ = _simulate_burst(run, req, window, d, summ, ft2, 100000 + k, work, env, 1.0)
+        simev, keep, _ = _simulate_burst(run, req, window, d, summ, ft2, 100000 + k, work, env, 1.0, cfg)
         counts.append(int(keep.sum()))
     shutil.rmtree(work, ignore_errors=True)
-    res = dict(scale=npred / float(np.mean(counts)), bins_Npred=npred, counts_at_scale_1=counts,
-               incident_min_MeV=E_INC_MIN, note='in-band counts with energy dispersion matched to the fit (which '
-                                                'ignores dispersion)')
+    res = dict(scale=target / float(np.mean(counts)), target=target_name, target_Npred=target, bins_Npred=npred,
+               window_Npred=float(d['Npred']), counts_at_scale_1=counts, incident_min_MeV=_e_inc_min(req, cfg), **cfg,
+               steady_index=_steady_index(run, window) if cfg['null'] == 'steady' else None,
+               note='in-band simulated counts matched to the fit\'s predicted counts (the fit ignores dispersion)')
     (outdir / 'count_scale.json').write_text(json.dumps(res, indent=1))
-    print(f"calibrate: scale {res['scale']:.4f} (bins Npred {npred:.1f}; counts at scale 1 {counts})")
+    print(f"calibrate: {cfg}: scale {res['scale']:.4f} ({target_name} {target:.1f}; counts at scale 1 {counts})")
     return res
 
 
@@ -265,19 +307,24 @@ def observed(run, req, window, outdir):
     return res
 
 
-def simulate_one(run, req, window, seed, outdir):
+def simulate_one(run, req, window, seed, outdir, cfg=None):
     from astropy.io import fits
     t_start = time.monotonic()
+    cfg = cfg or _cfg()
     an = req['analysis']
     sc = outdir / 'count_scale.json'
     if not sc.exists():
         raise SystemExit(f'{sc} missing: run the calibrate step first')
-    scale = json.loads(sc.read_text())['scale']
+    cs = json.loads(sc.read_text())
+    made = dict(null=cs.get('null', 'evolving'), edisp=cs.get('edisp', True))   # older files: the first configuration
+    if made != cfg:
+        raise SystemExit(f'{sc} was made for {made}, not {cfg}: use the matching --null/--edisp or another --out')
+    scale = cs['scale']
     d, summ, ft2 = _context(run, req, window)
     work = outdir / f'work_{seed:04d}'
     env = _workdir(work)
     rng = np.random.default_rng(seed)
-    simev, keep, n_tr = _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale)
+    simev, keep, n_tr = _simulate_burst(run, req, window, d, summ, ft2, seed, work, env, scale, cfg)
     n_grb = int(keep.sum())
     # background: resample the real low-probability events
     with fits.open(d['probability_file']) as hp:
@@ -313,9 +360,7 @@ def simulate_one(run, req, window, seed, outdir):
     res = dict(seed=seed, window=window, n_events=n_grb + n_bkg, n_burst_sim=n_grb, n_background=n_bkg,
                n_background_expected=n_exp_bkg, Npred_real=float(d['Npred']), n_transients=n_tr, count_scale=scale,
                **_summary(models, best, why), wall_s=round(time.monotonic() - t_start, 1),
-               null=(f'time-evolving power law (run bins as SimpleTransients, incident from {E_INC_MIN:g} MeV, energy '
-                     'dispersion on, counts matched by count_scale); background resampled from real P_GRB < 0.5 '
-                     'events'), irf=summ['irf'], exposure=an['exposure'])
+               null=_null_text(req, cfg, run, window), null_kind=cfg['null'], edisp=cfg['edisp'], irf=summ['irf'], exposure=an['exposure'])
     (outdir / f'sim_{seed:04d}.json').write_text(json.dumps(res, indent=1))
     shutil.rmtree(work, ignore_errors=True)
     return res
@@ -380,12 +425,26 @@ def collect(run, window, outdir):
     ts = np.array([s['TS_curv_PLEC'] for s in sims if s.get('TS_curv_PLEC') is not None], float)
     pref = [s['preferred'] for s in sims]
     k = int(np.sum(ts >= ts_obs))
+    bpl = [s['models']['BPL']['parameters'] for s in sims if s['models'].get('BPL', {}).get('parameters')]
+    tsb = np.array([s['TS_curv_BPL'] for s in sims if s.get('TS_curv_BPL') is not None], float)
+    pl_idx = np.array([s['models']['PL']['parameters']['Index']['value'] for s in sims
+                       if s['models'].get('PL', {}).get('parameters')], float)
+    ob = obs['BPL']['parameters']
     res = dict(window=window, TS_curv_observed=ts_obs, n_sims=len(sims), n_valid=int(len(ts)), n_exceed=k,
                p_value=(k + 1) / (len(ts) + 1) if len(ts) else None,
                fraction_preferring_curvature=float(np.mean([p not in ('PL', None) for p in pref])) if pref else None,
                TS_curv_quantiles={q: float(np.quantile(ts, q)) for q in (0.5, 0.9, 0.95, 0.99)} if len(ts) else None,
                mean_burst_counts=float(np.mean([s['n_burst_sim'] for s in sims])) if sims else None,
-               Npred_real=sims[0]['Npred_real'] if sims else None, null=sims[0]['null'] if sims else None)
+               Npred_real=sims[0]['Npred_real'] if sims else None, null=sims[0]['null'] if sims else None,
+               preferred_counts={m: pref.count(m) for m in sorted(set(map(str, pref)))},
+               TS_curv_BPL_observed=obs['BPL'].get('TS_curv'),
+               TS_curv_BPL_quantiles={q: float(np.quantile(tsb, q)) for q in (0.5, 0.9, 0.95, 0.99)} if len(tsb) else None,
+               BPL_fraction_harder_above_break=float(np.mean([b['Index2']['value'] > b['Index1']['value'] for b in bpl]))
+               if bpl else None,
+               BPL_observed_harder_above_break=bool(ob['Index2']['value'] > ob['Index1']['value']),
+               PL_index_sims_mean=float(pl_idx.mean()) if len(pl_idx) else None,
+               PL_index_sims_sd=float(pl_idx.std(ddof=1)) if len(pl_idx) > 1 else None,
+               PL_index_observed=obs['PL']['parameters']['Index']['value'])
     (outdir / 'calibration.json').write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
     return res
@@ -399,7 +458,10 @@ def main(argv=None):
     ap.add_argument('--window', default='INT')
     ap.add_argument('--seeds', default='0')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--null', choices=['evolving', 'steady'], default='evolving')
+    ap.add_argument('--edisp', choices=['on', 'off'], default='on')
     a = ap.parse_args(argv)
+    cfg = _cfg(a.null, a.edisp == 'on')
     run, outdir = Path(a.run).resolve(), Path(a.out).resolve()
     if a.cmd == 'bundle':
         bundle(run, a.request, a.window, outdir)
@@ -410,7 +472,7 @@ def main(argv=None):
         return 0
     req = load(a.request)
     if a.cmd == 'calibrate':
-        calibrate(run, req, a.window, outdir)
+        calibrate(run, req, a.window, outdir, cfg=cfg)
         return 0
     if a.cmd == 'observed':
         observed(run, req, a.window, outdir)
@@ -418,7 +480,7 @@ def main(argv=None):
     for s in _seeds(a.seeds):
         if (outdir / f'sim_{s:04d}.json').exists():       # restartable
             continue
-        r = simulate_one(run, req, a.window, s, outdir)
+        r = simulate_one(run, req, a.window, s, outdir, cfg)
         print(f"seed {s}: {r['n_events']} events ({r['n_burst_sim']} burst, {r['n_background']} background), "
               f"TS_curv PLEC {r['TS_curv_PLEC']}, preferred {r['preferred']}, {r['wall_s']} s", flush=True)
     return 0
