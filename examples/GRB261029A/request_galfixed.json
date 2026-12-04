@@ -2,6 +2,8 @@
   "event": {
     "name": "GRB 261029A",
     "t0_met": 814930028.806162,
+    "trigger_met": 814930028.806162,
+    "trigger_source": "GBM trigger time, TRIGTIME in glg_trigdat_all_bn261029060_v01.fit",
     "ra_deg": 8.817988,
     "dec_deg": 34.500138
   },

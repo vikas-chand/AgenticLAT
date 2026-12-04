@@ -35,6 +35,25 @@ def _rebase(f, made_in, out):
     return f
 
 
+def product_states(out):
+    """(states, bad paths, summary) for the products listed in out/summary.json, rebased on `out`; None if there is
+    no summary."""
+    out = Path(out).resolve()
+    sj = out / 'summary.json'
+    if not sj.exists():
+        return None
+    s = json.loads(sj.read_text())
+    states, bad = {'BOUND': 0, 'DRIFTED': 0, 'MISSING': 0}, []
+    made_in = s.get('out_dir') or _original_out(s.get('products') or [])
+    for p in s.get('products') or []:
+        f = _rebase(Path(p['path']), made_in, out)
+        state = 'MISSING' if not f.is_file() else ('BOUND' if sha256(f) == p['sha256'] else 'DRIFTED')
+        states[state] += 1
+        if state != 'BOUND':
+            bad.append((state, str(f)))
+    return states, bad, s
+
+
 def run(out):
     out = Path(out).resolve()
     sj = out / 'summary.json'

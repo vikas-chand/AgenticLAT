@@ -15,7 +15,7 @@ The run is autonomous (no human gates). It stops by itself on a refusal (exit 2)
 ## Inputs (request.json; relative paths resolve against the request's folder)
 ```yaml
 event:    {name: "GRB 260226A", t0_met: 793795080.0, ra_deg: 41.93, dec_deg: 7.73, position_source: "GCN ...",
-           trigger_met: 793795080.958}             # optional timing origin (onset, duration); else evolution.t0_met
+           trigger_met: 793795080.958}             # timing origin (onset, duration): the GBM TRIGTIME; else t0_met
 data:     {ft1: path or [paths], ft2: path, ft2_fine: path}   # on disk; time-partitioned FT1 files are fine;
                                                   # ft2_fine = 1-s pointing file; never download without OK
 analysis:
@@ -104,7 +104,7 @@ from the AIC preference and is descriptive only: a preferred model can still fit
 VERIFY: `python -c "import json;d=json.load(open('runs/EVENT/report/evolution.json'));print(d['T0_decay_MET'],d['T0_decay_source'],d['preferred'],d['adequacy'])"`
 
 ## Phase 6 — timing (`timing`) and position (`localize`)
-Onset = first photon with P > 0.9 after the timing origin (event.trigger_met, else evolution.t0_met, else event T0;
+Onset = first photon with P > 0.9 after the timing origin (event.trigger_met = GBM TRIGTIME, else event T0; never the decay origin;
 independent of the decay T0), with the catalogue uncertainty (t2 - t1)/2 and the window whose model gave that photon
 its P: the onset depends on the binning, so report the window with it. LAT T05/T95/T90 from the P-weighted (and effective-area corrected) cumulative
 distribution: related to, not the same as, the 1st-catalogue estimator; errors are conditional on the analysed

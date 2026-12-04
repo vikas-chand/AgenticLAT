@@ -18,19 +18,51 @@ def _req(args):
         raise SystemExit(2)
 
 
-def is_complete(out_dir, request_path):
-    """A run counts as done only if its summary says complete and was made from the same resolved request."""
+def reusable(out_dir, request_path):
+    """(ok, reason): a finished run may be skipped by `batch` only if its summary says complete, it was made from the
+    same resolved request, every listed product verifies (as `verify` does), every input file still has the hash
+    check-data recorded, and its fits were made by this package code and these Fermitools packages (3rd review,
+    finding 5: the request hashes alone used to suffice)."""
     from . import request as rq
-    sj = Path(out_dir) / 'summary.json'
-    if not sj.exists():
-        return False
-    s = json.loads(sj.read_text())
+    from . import verify
+    from .util import code_sha256, fermitools_versions, sha256
+    out = Path(out_dir)
+    ps = verify.product_states(out)
+    if ps is None:
+        return False, 'no summary.json'
+    states, bad, s = ps
     try:
         req = rq.load(request_path)
-    except Exception:
-        return False
-    return (s.get('run_status') == 'complete' and s.get('request_sha256') == req['_sha256']
-            and s.get('effective_sha256') == rq.effective_sha256(req))
+    except Exception as exc:
+        return False, f'request does not load: {exc}'
+    if s.get('run_status') != 'complete':
+        return False, f"run_status {s.get('run_status')!r}"
+    if s.get('request_sha256') != req['_sha256'] or s.get('effective_sha256') != rq.effective_sha256(req):
+        return False, 'made from another request or other resolved settings'
+    if not s.get('products'):
+        return False, 'summary lists no products'
+    if bad:
+        return False, f"{len(bad)} product(s) {', '.join(sorted({b[0] for b in bad}))}"
+    cd = out / 'check_data.json'
+    files = json.loads(cd.read_text()).get('files', []) if cd.exists() else []
+    if not files:
+        return False, 'no check_data.json input record'
+    for f in files:
+        p = Path(f.get('path', ''))
+        if not p.is_file() or sha256(p) != f.get('sha256'):
+            return False, f"input {f.get('role')} changed or missing ({p.name})"
+    fits_ = [json.loads(f.read_text()) for f in sorted((out / 'fits').glob('*.json')) if not f.stem.endswith('_spectra')]
+    idents = [d.get('identity') or {} for d in fits_]
+    if not idents or any(i.get('code_sha256') != code_sha256() for i in idents):
+        return False, 'fits made by other package code'
+    if any(i.get('fermitools') != fermitools_versions() for i in idents):
+        return False, 'fits made with other Fermitools packages'
+    return True, 'complete, verified, same request, inputs, code and Fermitools'
+
+
+def is_complete(out_dir, request_path):
+    """Kept for callers: True only if `reusable` says so."""
+    return reusable(out_dir, request_path)[0]
 
 
 def _positive_int(x):
@@ -191,10 +223,13 @@ def main(argv=None):
         codes = {}
         for r in args.requests:
             o = Path(args.out_root) / Path(r).stem
-            if is_complete(o, r):
-                print(f'batch: {o.name} already complete for this request; skipped')
+            ok, why = reusable(o, r)
+            if ok:
+                print(f'batch: {o.name} skipped: {why}')
                 codes[o.name] = 0
                 continue
+            if (o / 'summary.json').exists():
+                print(f'batch: {o.name} not reused ({why}); running it again (fit caches refuse stale results)')
             codes[o.name] = _sub(['run', '--request', r, '--out', str(o), '--jobs', str(args.jobs)])
             print(f'batch: {o.name} -> exit {codes[o.name]}')
         bad = {k: v for k, v in codes.items() if v}

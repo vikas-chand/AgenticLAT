@@ -65,13 +65,14 @@ DETECT_TS, DETECT_NP, DETECT_P = 25.0, 3, 0.9
 
 def detection_claim(out, an):
     """'LAT detection' is a separate, stricter claim than a light-curve point (TS >= ts_detect): TS >= 25 in ONE window
-    fixed before the fit and >= 3 photons with P > 0.9 in it (2nd LAT GRB catalogue, 2019ApJ...878...52A Sect. 3.2:
+    fixed before the fit and >= 3 photons with P > 0.9 in it (2nd LAT GRB catalogue, 2019ApJ...878...52A Sect. 3.3:
     TS = 25 is > 5 sigma for one test; quality cut N(P>0.9) >= 3). The window is analysis.detection_window, else the
     integrated window INT. No trials correction: position and window are fixed in advance, unlike the catalogue's
     blind search. TS_bkg_constrained is reported beside TS."""
     crit = dict(TS_min=DETECT_TS, n_P_gt_0p9_min=DETECT_NP,
                 rule='TS >= 25 and >= 3 photons with P > 0.9 in one window fixed before the fit (2019ApJ...878...52A '
-                     'Sect. 3.2); light-curve points use the weaker TS >= ts_detect')
+                     'Sect. 3.3); light-curve points use the weaker TS >= ts_detect; an operational criterion for a '
+                     'window chosen in advance, not an unconditional 5-sigma claim')
     name = an.get('detection_window') or ('INT' if (out / 'fits' / 'INT.json').exists() else None)
     if not name:
         return dict(status='not evaluated', reason='no integrated window (INT) and no analysis.detection_window', **crit)
@@ -359,10 +360,17 @@ def run(req, out, run_status=None, stages=None):
         if pf.get('status') == 'ok':
             main = dict(method='profile likelihood, ' + pf['weighting']['kind'].split(':')[0],
                         preferred=pf['preferred'], PL_alpha=pf['PL']['alpha'], PL_alpha_err=pf['PL']['alpha_err'],
-                        BPL={k: pf['BPL'][k] for k in ('alpha1', 'alpha1_err', 'alpha2', 'alpha2_err', 't_break')}
+                        PL_alpha_err_minus=pf['PL'].get('alpha_err_minus'),
+                        PL_alpha_err_plus=pf['PL'].get('alpha_err_plus'),
+                        BPL={k: pf['BPL'].get(k) for k in ('alpha1', 'alpha1_err', 'alpha1_err_minus', 'alpha1_err_plus',
+                                                           'alpha2', 'alpha2_err', 'alpha2_err_minus', 'alpha2_err_plus',
+                                                           't_break', 't_break_err_minus', 't_break_err_plus')}
                         if 'BPL' in pf else None,
                         delta_AIC_PL_minus_BPL=pf.get('delta_AIC_PL_minus_BPL'), converged=pf['converged'],
-                        n_upper_limit_windows=len(pf['upper_limit_windows']), T0_scan_range=_t0_scan_range(pf))
+                        n_upper_limit_windows=len(pf['upper_limit_windows']), T0_scan_range=_t0_scan_range(pf),
+                        outside_grid=[f"{o['model']} {o['window']} {o['side']}" for o in pf.get('outside_grid', [])],
+                        errors_note='likelihood-ratio intervals (Delta S = 1): asymptotic, conditional on T0 and the '
+                                    'binning; the T0-scan range is a separate systematic, not a Gaussian error')
         else:
             main = dict(method=f"chi2 on flux points (profile fit {pf.get('status', 'absent')})", **chi2_fit)
         extra.update(decay=dict(T0_decay_MET=evj['T0_decay_MET'], T0_decay_source=evj['T0_decay_source'], **main,
@@ -434,6 +442,10 @@ def run(req, out, run_status=None, stages=None):
     if (extra.get('decay') or {}).get('converged') is False:
         summary['warnings'].append(f"decay fit ({extra['decay']['method']}): the preferred model "
                                    f"({extra['decay']['preferred']}) did not converge; do not quote its indices")
+    if (extra.get('decay') or {}).get('outside_grid'):
+        summary['warnings'].append('decay profile fit: a best model falls outside a window\'s profile grid ('
+                                   + ', '.join(extra['decay']['outside_grid']) + '); that term uses the tail '
+                                   'continuation, not a likelihood evaluation')
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

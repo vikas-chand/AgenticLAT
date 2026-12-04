@@ -38,7 +38,7 @@
         },
         "trigger_met": {
           "type": "number",
-          "description": "Trigger time (MET), the timing origin for onset and duration. Default: evolution.t0_met, then t0_met."
+          "description": "Trigger time (MET), the timing origin for onset and duration: the GBM trigger time (TRIGTIME) when there is one. Default: t0_met (never evolution.t0_met)."
         },
         "trigger_source": {
           "type": "string"
@@ -252,7 +252,7 @@
         },
         "t0_source": {
           "type": "string",
-          "description": "Provenance for the decay origin (and the timing origin when event.trigger_met is absent)."
+          "description": "Provenance for the decay origin. The timing origin never uses evolution.t0_met: it is event.trigger_met, else event.t0_met."
         }
       }
     },

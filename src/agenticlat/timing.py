@@ -10,7 +10,9 @@ analysed window is still a detection.
 
 Time origin: the timing origin is separate from the decay-fit origin, so changing the decay origin (for example the
 T0 scan or `run --t0-met`) never changes which photons enter the duration. Precedence: explicit argument (standalone
-`timing --t0-met`), event.trigger_met, evolution.t0_met, event.t0_met.
+`timing --t0-met`), event.trigger_met (the GBM trigger time, TRIGTIME), event.t0_met. The decay origin
+(evolution.t0_met) is never used (PI decision 4 Dec 2026 after the 3rd review, finding 15: editing the decay origin
+used to move the timing cut when trigger_met was absent).
 """
 import json
 from pathlib import Path
@@ -27,10 +29,9 @@ def _t_frac(t, w, frac):
 
 
 def timing_origin(req, t0_met=None, t0_source=None):
-    ev, evo = req['event'], req.get('evolution') or {}
+    ev = req['event']
     for val, src in ((t0_met, t0_source or 'command line'),
                      (ev.get('trigger_met'), ev.get('trigger_source') or 'event.trigger_met'),
-                     (evo.get('t0_met'), evo.get('t0_source') or 'evolution.t0_met'),
                      (ev.get('t0_met'), 'event.t0_met')):
         if val is not None:
             return float(val), src
@@ -87,7 +88,7 @@ def run(req, out, p_onset=0.9, n_boot=1000, seed=1, t0_met=None, t0_source=None)
     hp = p > p_onset
     ih = np.flatnonzero(hp)
     onset = dict(first_photon_s=float(t[ih[0]]) if len(ih) else None,
-                 # 2nd LAT GRB catalogue (2019ApJ...878...52A Sect. 3.3): delta T_LAT,0 = (t2 - t1) / 2 over the first
+                 # 2nd LAT GRB catalogue (2019ApJ...878...52A Sect. 3.6): delta T_LAT,0 = (t2 - t1) / 2 over the first
                  # two photons with P > 0.9
                  first_photon_err_s=float((t[ih[1]] - t[ih[0]]) / 2) if len(ih) >= 2 else None,
                  first_photon_energy_MeV=float(e[ih[0]]) if len(ih) else None,

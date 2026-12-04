@@ -23,6 +23,11 @@ import numpy as np
 from .util import utc_now, write_json
 
 
+def _pm(v, fmt='.2f'):
+    """An error for printing: 'open' when the likelihood-ratio interval is open or unavailable (3rd review, finding 16)."""
+    return format(v, fmt) if v is not None and np.isfinite(v) else 'open'
+
+
 def _avg(f, t0, t1, pieces=None):
     """Mean of f over the good-time pieces of [t0, t1] (the whole window when pieces is None or empty)."""
     pieces = pieces or [(t0, t1)]
@@ -202,24 +207,58 @@ def exposure_kernels(win, pieces, rows, n_nodes=17):
 
 
 class Profile:
-    """-2 Delta lnL of one window as a function of photon flux: monotone cubic (PCHIP) in log flux inside the grid;
-    outside it, flat-or-rising towards low flux (upper limits flatten there) and always rising above."""
-    def __init__(self, flux, d2):
+    """-2 Delta lnL of one window as a function of photon flux. Inside the grid: monotone cubic (PCHIP) in log flux.
+    Below it (3rd review, finding 1): with the zero-flux value d2_zero (the null fit, -2 Delta lnL(0) = TS + ...),
+    a parabola in flux through the lowest grid point with its slope that reaches d2_zero at zero flux (linear
+    interpolation if that parabola would not rise monotonically); without it, the old flat-or-rising line, flagged.
+    Above it: the parabola in flux with the last slope, centred on the profile minimum (a Gaussian continuation).
+    `outside` counts the evaluations outside the grid; the decay fit reports where its best models land."""
+    def __init__(self, flux, d2, d2_zero=None):
         from scipy.interpolate import PchipInterpolator
         o = np.argsort(flux)
-        x, y = np.log(np.asarray(flux, float)[o]), np.asarray(d2, float)[o]
-        self.x0, self.x1, self.y0, self.y1 = x[0], x[-1], y[0], y[-1]
+        f, y = np.asarray(flux, float)[o], np.asarray(d2, float)[o]
+        x = np.log(f)
+        self.F0, self.F1, self.x0, self.x1, self.y0, self.y1 = f[0], f[-1], x[0], x[-1], y[0], y[-1]
         self.f = PchipInterpolator(x, y, extrapolate=False)
+        d = self.f.derivative()
+        self.Fmin = float(f[int(np.argmin(y))])
+        self.d2_zero = None if d2_zero is None or not np.isfinite(d2_zero) else float(d2_zero)
+        s_lo = float(d(x[0])) / f[0]                           # dy/dF at the lowest grid point (<= 0 for a detection)
+        self.lo_kind = 'line in log flux (no zero-flux value)'
         self.s0 = max((y[0] - y[1]) / (x[1] - x[0]), 0.0)
-        self.s1 = max((y[-1] - y[-2]) / (x[-1] - x[-2]), 1.0)
+        if self.d2_zero is not None:
+            c = (self.d2_zero - y[0] + s_lo * f[0]) / f[0] ** 2
+            # parabola y0 + s (F - F0) + c (F - F0)^2 through (0, d2_zero): kept only if it runs monotonically
+            # between the two end values and stays >= 0 on [0, F0]; otherwise a straight line between them
+            ff = np.linspace(0.0, f[0], 64)
+            pp = y[0] + s_lo * (ff - f[0]) + c * (ff - f[0]) ** 2
+            dp = np.diff(pp)
+            mono = np.all(dp <= 1e-9) if self.d2_zero >= y[0] else np.all(dp >= -1e-9)
+            if mono and np.all(pp >= -1e-9):
+                self.lo_kind, self.c_lo, self.s_lo = 'parabola to the zero-flux value', c, s_lo
+            else:
+                self.lo_kind = 'linear to the zero-flux value'
+        s_hi = float(d(x[-1])) / f[-1]
+        self.s_hi = max(s_hi, 0.0)
+        self.c_hi = max(self.s_hi / (2 * max(f[-1] - self.Fmin, 1e-300)), 1e-300)
+        self.outside = 0
+
+    def lower(self, F):
+        if self.lo_kind.startswith('parabola'):
+            return self.y0 + self.s_lo * (F - self.F0) + self.c_lo * (F - self.F0) ** 2
+        if self.lo_kind.startswith('linear'):
+            return self.d2_zero + (self.y0 - self.d2_zero) * max(F, 0.0) / self.F0
+        return self.y0 + self.s0 * (self.x0 - np.log(max(F, 1e-300)))
 
     def __call__(self, F):
-        x = np.log(max(float(F), 1e-300))
-        if x < self.x0:
-            return self.y0 + self.s0 * (self.x0 - x)
-        if x > self.x1:
-            return self.y1 + self.s1 * (x - self.x1) + 10.0 * (x - self.x1) ** 2
-        return float(self.f(x))
+        F = float(F)
+        if F < self.F0:
+            self.outside += 1
+            return float(self.lower(F))
+        if F > self.F1:
+            self.outside += 1
+            return float(self.y1 + self.s_hi * (F - self.F1) + self.c_hi * (F - self.F1) ** 2)
+        return float(self.f(np.log(F)))
 
 
 def _sum_profiles(model, kernels, profiles, d=0.0):
@@ -253,11 +292,22 @@ def _minimise(S, p0, steps):
     return x, f0, err, ok
 
 
-def _lr_bound(S, x, i, Smin, direction, step, lim=None, level=1.0):
+class LowerMinimum(Exception):
+    """An interval search found a lower S than the fit's minimum: the fit is not at the global minimum. `z` holds the
+    parameters where it was found, to restart the fit from."""
+    def __init__(self, msg, z):
+        super().__init__(msg)
+        self.z = np.asarray(z, float)
+
+
+def _lr_bound(S, x, i, Smin, direction, step, lim=None, level=1.0, notes=None):
     """Where the profile of S in parameter i (the others re-minimised) rises by `level` (1: a 68% interval for one
-    parameter) on one side of the best fit. None if it does not within the limit or 40 steps."""
+    parameter) on one side of the best fit. None if it does not within the limit or 40 steps, or if an inner fit
+    fails twice (3rd review, finding 3: every inner minimisation is checked; a failed one is retried once from the
+    best fit's other parameters). Raises LowerMinimum if an inner fit goes below Smin."""
     from scipy.optimize import minimize
     others = [j for j in range(len(x)) if j != i]
+    notes = notes if notes is not None else []
 
     def prof(v, start):
         def f(y):
@@ -265,14 +315,30 @@ def _lr_bound(S, x, i, Smin, direction, step, lim=None, level=1.0):
             z[others] = y
             z[i] = v
             return S(z)
-        r = minimize(f, start, method='Nelder-Mead', options=dict(xatol=1e-6, fatol=1e-6, maxiter=6000))
-        return float(r.fun) - Smin - level, r.x
+        best = None
+        for st in (start, np.asarray(x, float)[others]):
+            r = minimize(f, st, method='Nelder-Mead', options=dict(xatol=1e-6, fatol=1e-6, maxiter=6000))
+            if np.isfinite(r.fun) and np.all(np.isfinite(r.x)) and (best is None or r.fun < best.fun):
+                best = r
+            if best is not None and best.success:
+                break
+        if best is None or not best.success:
+            notes.append(f'inner fit failed at parameter {i} = {v:.6g}')
+            return None, start
+        if best.fun < Smin - 1e-3:
+            z = np.array(x, float)
+            z[others] = best.x
+            z[i] = v
+            raise LowerMinimum(f'S = {best.fun:.4f} < S_min = {Smin:.4f} at parameter {i} = {v:.6g}', z)
+        return float(best.fun) - Smin - level, best.x
     v, start = float(x[i]), np.asarray(x, float)[others]
     for _ in range(40):
         v2 = v + direction * step
         if lim is not None and (v2 - lim) * direction > 0:
             v2 = lim
         val, st2 = prof(v2, start)
+        if val is None:
+            return None
         if val > 0:
             break
         if lim is not None and v2 == lim:
@@ -284,6 +350,8 @@ def _lr_bound(S, x, i, Smin, direction, step, lim=None, level=1.0):
     for _ in range(30):
         mid = 0.5 * (lo + hi)
         val, st = prof(mid, start)
+        if val is None:
+            return None
         if val > 0:
             hi = mid
         else:
@@ -293,13 +361,32 @@ def _lr_bound(S, x, i, Smin, direction, step, lim=None, level=1.0):
     return 0.5 * (lo + hi)
 
 
-def _lr_errors(S, x, Smin, i, step, lims=(None, None)):
-    """Likelihood-ratio interval (Delta S = 1) of parameter i: (minus, plus, symmetric mean); None where open."""
-    lo = _lr_bound(S, x, i, Smin, -1, step, lims[0])
-    hi = _lr_bound(S, x, i, Smin, +1, step, lims[1])
+def _lr_errors(S, x, Smin, i, step, lims=(None, None), notes=None):
+    """Likelihood-ratio interval (Delta S = 1) of parameter i: (minus, plus, symmetric mean); None where open or
+    where an inner fit failed (said in `notes`). LowerMinimum propagates to the caller."""
+    lo = _lr_bound(S, x, i, Smin, -1, step, lims[0], notes=notes)
+    hi = _lr_bound(S, x, i, Smin, +1, step, lims[1], notes=notes)
     m = None if lo is None else float(x[i] - lo)
     p = None if hi is None else float(hi - x[i])
     return m, p, (0.5 * (m + p) if m is not None and p is not None else None)
+
+
+def _outside_grid(res, tref, kernels, profiles, d=0.0):
+    """Windows where a fitted model's predicted flux falls outside that window's profile grid (3rd review, finding 1):
+    there the objective uses the tail continuation, not a likelihood evaluation."""
+    out = []
+    models = [('PL', _pl([res['PL']['log10_F_ref'], res['PL']['alpha']], tref))]
+    if 'BPL' in res:
+        b = res['BPL']
+        models.append(('BPL', _bpl([b['log10_F_break'], b['alpha1'], b['alpha2'], np.log10(b['t_break'])])))
+    for name, model in models:
+        for k, ((T, q, D), pr) in enumerate(zip(kernels, profiles)):
+            F = float(np.sum(q * model(T - d)) / D)
+            if F < pr.F0 or F > pr.F1:
+                out.append(dict(model=name, window=k, flux=F, grid=[float(pr.F0), float(pr.F1)],
+                                side='below' if F < pr.F0 else 'above', term=float(pr(F)),
+                                tail=pr.lo_kind if F < pr.F0 else 'parabola in flux (Gaussian continuation)'))
+    return out
 
 
 def fit_decay_profile(win, kernels, profiles, n_detected, start=None, d=0.0, errors=True):
@@ -313,11 +400,25 @@ def fit_decay_profile(win, kernels, profiles, n_detected, start=None, d=0.0, err
     p0 = [start['PL']['log10_F_ref'], start['PL']['alpha']] if start else [-4.0, 1.5]
     S_pl = lambda p: _sum_profiles(_pl(p, tref), kernels, profiles, d)
     p, Smin, e, ok = _minimise(S_pl, p0, [0.01, 0.01])
+    notes_pl = []
+    if errors:
+        for _ in range(3):                    # a lower minimum found by the interval search restarts the fit there
+            try:
+                m_, p_, s_ = _lr_errors(S_pl, p, Smin, 1, e[1] if np.isfinite(e[1]) and e[1] > 0 else 0.1,
+                                        notes=notes_pl)
+                break
+            except LowerMinimum as lm:
+                notes_pl.append(f'restarted: {lm}')
+                p, Smin, e, ok = _minimise(S_pl, lm.z, [0.01, 0.01])
+        else:
+            m_ = p_ = s_ = None
+            ok = False
+            notes_pl.append('interval search kept finding lower minima; not converged')
     out['PL'] = dict(log10_F_ref=float(p[0]), alpha=float(p[1]), alpha_err=float(e[1]), S=Smin, AIC=Smin + 4,
                      converged=ok, errors='Hessian')
     if errors:
-        m_, p_, s_ = _lr_errors(S_pl, p, Smin, 1, e[1] if np.isfinite(e[1]) and e[1] > 0 else 0.1)
-        out['PL'].update(alpha_err=s_, alpha_err_minus=m_, alpha_err_plus=p_, errors='likelihood ratio, Delta S = 1')
+        out['PL'].update(alpha_err=s_, alpha_err_minus=m_, alpha_err_plus=p_, errors='likelihood ratio, Delta S = 1',
+                         interval_notes=notes_pl)
     if n >= 6 and n_detected >= 3:
         def S_b(q):
             if not lo_t <= q[3] <= hi_t:
@@ -335,17 +436,30 @@ def fit_decay_profile(win, kernels, profiles, n_detected, start=None, d=0.0, err
             if best is None or f < best[1]:
                 best = (np.asarray(c, float), f)
         q, Sb, eb, okb = _minimise(S_b, best[0], [0.01, 0.01, 0.01, 0.005])
+        notes_b = []
+        if errors:
+            st = lambda k, dflt: eb[k] if np.isfinite(eb[k]) and eb[k] > 0 else dflt
+            for _ in range(3):
+                try:
+                    a1 = _lr_errors(S_b, q, Sb, 1, st(1, 0.2), notes=notes_b)
+                    a2 = _lr_errors(S_b, q, Sb, 2, st(2, 0.1), notes=notes_b)
+                    lt = _lr_errors(S_b, q, Sb, 3, st(3, 0.02), (lo_t, hi_t), notes=notes_b)
+                    break
+                except LowerMinimum as lm:
+                    notes_b.append(f'restarted: {lm}')
+                    q, Sb, eb, okb = _minimise(S_b, lm.z, [0.01, 0.01, 0.01, 0.005])
+            else:
+                a1 = a2 = lt = (None, None, None)
+                okb = False
+                notes_b.append('interval search kept finding lower minima; not converged')
         tb = 10 ** q[3]
         out['BPL'] = dict(log10_F_break=float(q[0]), alpha1=float(q[1]), alpha1_err=float(eb[1]), alpha2=float(q[2]),
                           alpha2_err=float(eb[2]), t_break=float(tb), t_break_err=float(tb * np.log(10) * eb[3]),
                           S=Sb, AIC=Sb + 8, converged=okb, errors='Hessian',
                           break_at_edge=bool(min(abs(q[3] - lo_t), abs(q[3] - hi_t)) < 0.01))
         if errors:
-            st = lambda k, dflt: eb[k] if np.isfinite(eb[k]) and eb[k] > 0 else dflt
-            a1 = _lr_errors(S_b, q, Sb, 1, st(1, 0.2))
-            a2 = _lr_errors(S_b, q, Sb, 2, st(2, 0.1))
-            lt = _lr_errors(S_b, q, Sb, 3, st(3, 0.02), (lo_t, hi_t))
-            out['BPL'].update(alpha1_err=a1[2], alpha1_err_minus=a1[0], alpha1_err_plus=a1[1],
+            out['BPL'].update(interval_notes=notes_b,
+                              alpha1_err=a1[2], alpha1_err_minus=a1[0], alpha1_err_plus=a1[1],
                               alpha2_err=a2[2], alpha2_err_minus=a2[0], alpha2_err_plus=a2[1],
                               t_break_err_minus=None if lt[0] is None else float(tb - 10 ** (q[3] - lt[0])),
                               t_break_err_plus=None if lt[1] is None else float(10 ** (q[3] + lt[1]) - tb),
@@ -357,9 +471,17 @@ def fit_decay_profile(win, kernels, profiles, n_detected, start=None, d=0.0, err
         out['preferred'] = 'PL'
         out['note'] = f'BPL not fitted: {n} windows, {n_detected} detected (needs >= 6 and >= 3)'
     out['converged'] = bool(out[out['preferred']]['converged'])
+    out['outside_grid'] = _outside_grid(out, tref, kernels, profiles, d)
     out['deviance_note'] = ('S = sum of -2 Delta lnL from each window\'s own best flux: for Gaussian windows it is '
                             'the chi^2; descriptive, not a calibrated goodness of fit')
     return out
+
+
+def weighting_index(fp, fitted_index, ul_index):
+    """Exposure-weighting index of a window = the index its profile used (3rd review, finding 4): the fitted index for
+    a free-index profile, even when it sits at a bound; the upper-limit index for a fixed-index profile."""
+    free_profile = str(fp.get('index', 'free')) == 'free'
+    return float(fitted_index) if free_profile and np.isfinite(fitted_index) else float(ul_index)
 
 
 def profile_decay(req, out, lc, peak_name, shift, gti, chi2_res, scan_shifts):
@@ -381,9 +503,7 @@ def profile_decay(req, out, lc, peak_name, shift, gti, chi2_res, scan_shifts):
         if not fp or fp.get('status') != 'ok':
             missing.append(str(r['name']))
             continue
-        measured = (not r['upper_limit'] and bool(r['index_free']) and not bool(r['index_at_bound'])
-                    and np.isfinite(r['index']))
-        idx = float(r['index']) if measured else float(req['analysis']['ul_index'])   # the index of its profile/UL
+        idx = weighting_index(fp, float(r['index']), float(req['analysis']['ul_index']))
         use.append((str(r['name']), float(r['t0']) - shift, float(r['t1']) - shift, bool(r['upper_limit']), fp, idx))
     if missing and not use:
         return dict(status='unavailable', reason='no flux profiles in the fit files (run made before 2 Dec 2026 or '
@@ -408,9 +528,12 @@ def profile_decay(req, out, lc, peak_name, shift, gti, chi2_res, scan_shifts):
     use = [u for u, k in zip(use, keep) if k]
     kernels = [k for k in kernels if k is not None]
     win = [(u[1], u[2]) for u in use]
-    profiles = [Profile(u[4]['flux'], u[4]['dloglike2']) for u in use]
+    profiles = [Profile(u[4]['flux'], u[4]['dloglike2'], u[4].get('d2_at_zero_flux')) for u in use]
     n_det = sum(not u[3] for u in use)
     res = fit_decay_profile(win, kernels, profiles, n_det, start=chi2_res)
+    for o in res.get('outside_grid', []):
+        o['window'] = use[o['window']][0]
+    tails = {u[0]: pr.lo_kind for u, pr in zip(use, profiles)}
     scan = []
     for dsh in scan_shifts:
         if win[0][0] - dsh <= 0:
@@ -419,10 +542,13 @@ def profile_decay(req, out, lc, peak_name, shift, gti, chi2_res, scan_shifts):
                                errors=False)
         scan.append(dict(t0_shift_s=float(dsh), alpha_PL=r2['PL']['alpha'], alpha1=r2.get('BPL', {}).get('alpha1'),
                          alpha2=r2.get('BPL', {}).get('alpha2'), t_break=r2.get('BPL', {}).get('t_break'),
-                         preferred=r2['preferred']))
+                         preferred=r2['preferred'], converged_PL=r2['PL']['converged'],
+                         converged_BPL=r2.get('BPL', {}).get('converged'),
+                         n_outside_grid=len(r2.get('outside_grid', []))))
     return dict(status='ok', method='sum of per-window profile likelihoods of the photon flux', weighting=weighting,
                 fitted_windows=[u[0] for u in use], upper_limit_windows=[u[0] for u in use if u[3]],
-                windows_without_profile=missing, windows_without_exposure=dropped, **res, t0_scan=scan)
+                windows_without_profile=missing, windows_without_exposure=dropped,
+                weighting_index={u[0]: u[5] for u in use}, lower_tails=tails, **res, t0_scan=scan)
 
 
 def adequacy(m, n, warning=None):
@@ -555,7 +681,7 @@ def run(req, out, t0_met=None, t0_source=None):
                    rf"$t_b$ = {pp['t_break']:.0f} s")
         else:
             f_p = _pl([pp['log10_F_ref'], pp['alpha']], prof['t_ref'])
-            lab = rf"profile PL: $\alpha$ = {pp['alpha']:.2f} $\pm$ {pp['alpha_err']:.2f}"
+            lab = rf"profile PL: $\alpha$ = {pp['alpha']:.2f} $\pm$ {_pm(pp['alpha_err'])}"
         ax.plot(tt, f_p(tt), '-', color='k', lw=2.2, alpha=0.75, label=lab + ' (main result)', zorder=6)
         uln = set(prof['upper_limit_windows'])
         ulr = lc[[str(nm) in uln for nm in lc['name']]]
@@ -609,11 +735,14 @@ def run(req, out, t0_met=None, t0_source=None):
     if prof.get('status') == 'ok':
         pp = prof[prof['preferred']]
         m2 = (f"evolution: profile fit ({len(prof['fitted_windows'])} windows, {len(prof['upper_limit_windows'])} upper "
-              f"limits, {prof['weighting']['kind'].split(':')[0]}): PL alpha={prof['PL']['alpha']:.2f}+-{prof['PL']['alpha_err']:.2f}")
+              f"limits, {prof['weighting']['kind'].split(':')[0]}): PL alpha={prof['PL']['alpha']:.2f}+-{_pm(prof['PL']['alpha_err'])}")
         if 'BPL' in prof:
             b = prof['BPL']
-            m2 += (f"; BPL a1={b['alpha1']:.2f}+-{b['alpha1_err']:.2f} a2={b['alpha2']:.2f}+-{b['alpha2_err']:.2f} "
+            m2 += (f"; BPL a1={b['alpha1']:.2f}+-{_pm(b['alpha1_err'])} a2={b['alpha2']:.2f}+-{_pm(b['alpha2_err'])} "
                    f"tb={b['t_break']:.1f} s; dAIC(PL-BPL)={prof['delta_AIC_PL_minus_BPL']:.1f}")
+        if prof.get('outside_grid'):
+            print('evolution: WARNING profile fit: ' + '; '.join(f"{o['model']} {o['window']} {o['side']} its grid"
+                                                                for o in prof['outside_grid']))
         print(m2 + f"; preferred {prof['preferred']} (main result)")
         if not prof['converged']:
             print(f"evolution: WARNING the profile fit's preferred model did not converge; do not quote its indices")

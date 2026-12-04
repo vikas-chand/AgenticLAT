@@ -106,39 +106,27 @@ def _nominal_sigma(ts, k):
     return float(norm.isf(chi2.sf(ts, k) / 2))
 
 
-def refit_window(req, out, name):
+def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
+    """PL, PLEC and BPL for one window: starts, the PLEC second start, nuisance priors, the retry ladder and the record
+    of each model. Shared by the spectral step and the curvature simulations (hpc/curvature_sims.py), so simulated
+    and real data are fitted by the same code (3rd review, finding 7). Returns {label: record}; choose_model() and
+    TS_curv are applied by the caller."""
     import numpy as np
-    from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
+    from UnbinnedAnalysis import UnbinnedAnalysis
 
     from .likelihood import robust_fit
-    out = Path(out).resolve()
-    d = json.loads((out / 'fits' / f'{name}.json').read_text())
-    res_path = out / 'fits' / f'{name}_spectra.json'
-    an = req['analysis']
+    work = Path(work)
     emin, emax = float(an['emin_mev']), float(an['emax_mev'])
-    work = Path(d['workdir'])
-    os.chdir(work)
-    summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
-    irf = summ['irf']
-    ft2 = str(Path(summ['ft2_path']).resolve())
-    base_xml = Path(d['best_xml']).read_text()
-    gamma = float(d['index'])
-    integral = float(d['photon_flux'])
     e0 = float(np.sqrt(emin * min(emax, 10 * emin)))
     if abs(gamma + 1) > 1e-6:
         k0 = integral * (gamma + 1) * e0 ** gamma / (emax ** (gamma + 1) - emin ** (gamma + 1))
     else:
         k0 = integral / (e0 * np.log(emax / emin))
-    # the same exposure as the main fit: direct FT2 integration (expCube=None) or the livetime cube
-    obs = UnbinnedObs(d['event_file'], ft2, expMap=d['exposure_map'],
-                      expCube=None if an['exposure'] == 'direct' else d['livetime_cube'], irfs=irf)
     out_models = {}
     trials = [('PL', None),
-                        ('PLEC', _plec_xml(k0, max(gamma + 0.5, -5.5), e0, max(3 * emin, 0.3 * d['highest_photon_energy_MeV']),
-                                           emin, emax)),
-                        ('BPL', _bpl_xml(integral, gamma, float(np.sqrt(emin * max(d['highest_photon_energy_MeV'], 2 * emin))),
-                                         emin, emax))]
-    retry = {'PLEC': _plec_xml(k0, gamma, e0, 3 * float(d['highest_photon_energy_MeV']), emin, emax)}
+              ('PLEC', _plec_xml(k0, max(gamma + 0.5, -5.5), e0, max(3 * emin, 0.3 * highest_photon_MeV), emin, emax)),
+              ('BPL', _bpl_xml(integral, gamma, float(np.sqrt(emin * max(highest_photon_MeV, 2 * emin))), emin, emax))]
+    retry = {'PLEC': _plec_xml(k0, gamma, e0, 3 * float(highest_photon_MeV), emin, emax)}
     while trials:
         label, spec = trials.pop(0)
         xml = work / f'model_{label}.xml'
@@ -148,32 +136,55 @@ def refit_window(req, out, name):
             apply_priors(like, an)                    # the same nuisance priors as the main fit
             try:                                      # the retry ladder of the window fits (PI, 2 Dec 2026)
                 neg, fitrec = robust_fit(like)
-                code = 0
             except RuntimeError as exc:
                 if label in retry:                    # PLEC: one more start before giving up
                     trials.insert(0, (label, retry.pop(label)))
+                    out_models.setdefault('_retried', []).append(label)
                     continue
                 out_models[label] = dict(status='failed', error=str(exc)[:400])
                 continue
             spec_f = like['GRB'].funcs['Spectrum']
             pars = {}
-            for p in spec_f.paramNames:
-                par = spec_f.getParam(p)
+            for pn in spec_f.paramNames:
+                par = spec_f.getParam(pn)
                 if par.isFree():
                     lo, hi = par.getBounds()
                     v = par.getValue()
                     # indices: within 2% of their allowed range; energies/normalisations: within 1% of the limit
-                    near = (lambda b: abs(v - b) <= 0.02 * (hi - lo)) if p.startswith('Index') else \
+                    near = (lambda b: abs(v - b) <= 0.02 * (hi - lo)) if pn.startswith('Index') else \
                            (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
-                    pars[p] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
-                                   bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
-            out_models[label] = dict(status='ok' if code == 0 else f'optimizer code {code}', logL=-neg,
-                                     optimizer=fitrec['optimizer'], optimizer_attempts=fitrec['attempts'],
-                                     n_free_grb=len(pars), parameters=pars,
+                    pars[pn] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
+                                    bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
+            out_models[label] = dict(status='ok', logL=-neg, optimizer=fitrec['optimizer'],
+                                     optimizer_attempts=fitrec['attempts'], n_free_grb=len(pars), parameters=pars,
                                      photon_flux=float(like.flux('GRB', emin, emax)),
                                      energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
         except Exception as exc:          # a failed alternative model is recorded, never fatal
             out_models[label] = dict(status='failed', error=repr(exc))
+    retried = out_models.pop('_retried', [])
+    for label in retried:
+        if label in out_models:
+            out_models[label]['second_start'] = True
+    return out_models
+
+
+def refit_window(req, out, name):
+    from UnbinnedAnalysis import UnbinnedObs
+    out = Path(out).resolve()
+    d = json.loads((out / 'fits' / f'{name}.json').read_text())
+    res_path = out / 'fits' / f'{name}_spectra.json'
+    an = req['analysis']
+    work = Path(d['workdir'])
+    os.chdir(work)
+    summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
+    irf = summ['irf']
+    ft2 = str(Path(summ['ft2_path']).resolve())
+    base_xml = Path(d['best_xml']).read_text()
+    # the same exposure as the main fit: direct FT2 integration (expCube=None) or the livetime cube
+    obs = UnbinnedObs(d['event_file'], ft2, expMap=d['exposure_map'],
+                      expCube=None if an['exposure'] == 'direct' else d['livetime_cube'], irfs=irf)
+    out_models = fit_models(obs, base_xml, float(d['index']), float(d['photon_flux']),
+                            float(d['highest_photon_energy_MeV']), an, work)
     best, why = choose_model(out_models)
     result = dict(window=name, made_utc=utc_now(), models=out_models, preferred=best, preferred_reason=why,
                   rule='a model is valid if its fit converged with finite errors and no parameter at a fit limit; an '

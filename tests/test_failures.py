@@ -105,18 +105,49 @@ class CompletionTests(unittest.TestCase):
             (out / 'summary.json').write_text(json.dumps(dict(status='ok', steps_done=['check-data', 'prepare', 'fit', 'report'])))
             self.assertFalse(is_complete(out, rp))
 
-    def test_complete_for_the_same_request_is_skipped(self):
+    def _complete_run(self, d):
+        """A synthetic finished run: one product, one input file, one fit made by this code (3rd review, finding 5)."""
+        from agenticlat.util import code_sha256, fermitools_versions, sha256
+        rp = minimal_request_file(d)
+        req = load(rp)
+        out = Path(d) / 'run'
+        (out / 'fits').mkdir(parents=True)
+        prod = out / 'report.txt'
+        prod.write_text('product')
+        inp = Path(d) / 'ft1.fits'
+        inp.write_text('events')
+        (out / 'check_data.json').write_text(json.dumps(dict(files=[dict(role='ft1', path=str(inp), sha256=sha256(inp))])))
+        (out / 'fits' / 'A01.json').write_text(json.dumps(dict(identity=dict(code_sha256=code_sha256(),
+                                                                             fermitools=fermitools_versions()))))
+        s = dict(run_status='complete', request_sha256=req['_sha256'], effective_sha256=effective_sha256(req),
+                 out_dir=str(out), products=[dict(path=str(prod), sha256=sha256(prod))])
+        (out / 'summary.json').write_text(json.dumps(s))
+        return rp, out, s, prod, inp
+
+    def test_complete_verified_run_for_the_same_request_is_skipped(self):
         with tempfile.TemporaryDirectory() as d:
-            rp = minimal_request_file(d)
-            req = load(rp)
-            out = Path(d) / 'run'
-            out.mkdir()
-            (out / 'summary.json').write_text(json.dumps(dict(run_status='complete', request_sha256=req['_sha256'],
-                                                              effective_sha256=effective_sha256(req))))
+            rp, out, s, prod, inp = self._complete_run(d)
             self.assertTrue(is_complete(out, rp))
-            (out / 'summary.json').write_text(json.dumps(dict(run_status='partial', request_sha256=req['_sha256'],
-                                                              effective_sha256=effective_sha256(req))))
+            (out / 'summary.json').write_text(json.dumps(dict(s, run_status='partial')))
             self.assertFalse(is_complete(out, rp))
+
+    def test_no_products_changed_product_input_or_code_is_not_skipped(self):
+        from agenticlat.cli import reusable
+        with tempfile.TemporaryDirectory() as d:
+            rp, out, s, prod, inp = self._complete_run(d)
+            (out / 'summary.json').write_text(json.dumps(dict(s, products=[])))
+            self.assertFalse(is_complete(out, rp))                      # the review's synthetic summary
+            (out / 'summary.json').write_text(json.dumps(s))
+            prod.write_text('edited')
+            self.assertIn('DRIFTED', reusable(out, rp)[1])
+        with tempfile.TemporaryDirectory() as d:
+            rp, out, s, prod, inp = self._complete_run(d)
+            inp.write_text('other events')
+            self.assertIn('input ft1 changed', reusable(out, rp)[1])
+        with tempfile.TemporaryDirectory() as d:
+            rp, out, s, prod, inp = self._complete_run(d)
+            (out / 'fits' / 'A01.json').write_text(json.dumps(dict(identity=dict(code_sha256='old'))))
+            self.assertIn('other package code', reusable(out, rp)[1])
 
 
 class VerifyTests(unittest.TestCase):

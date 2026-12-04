@@ -2,6 +2,8 @@
   "event": {
     "name": "GRB 260226A (Banerjee et al. bins)",
     "t0_met": 793795080.958,
+    "trigger_met": 793795080.95811,
+    "trigger_source": "GBM trigger time, TRIGTIME in glg_tte_n7_bn260226443_v00.fit",
     "ra_deg": 41.93,
     "dec_deg": 7.73
   },
