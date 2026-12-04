@@ -259,7 +259,8 @@ def _fit(req, row, work, summary):
             if not is_helper:                      # light-curve windows only: the decay fit sums these profiles
                 try:
                     out['flux_profile'] = flux_profile(like, out['photon_flux'], out['photon_flux_err'], response,
-                                                       ULIDX if ts < TSMIN else None, neglog_best=neglog, ts=ts)
+                                                       ULIDX if ts < TSMIN else None, neglog_best=neglog, ts=ts,
+                                                       best_state=best)
                 except Exception as exc:
                     out['flux_profile'] = dict(status='failed', reason=repr(exc)[:300])
                 finally:
@@ -461,12 +462,16 @@ def _profile_grid(f_best, f_err, response, upper_limit):
         core = np.linspace(lo_c, hi_c, 15)
         low = np.geomspace(f_best / 30, lo_c, 6)[:-1]
         high = np.linspace(hi_c, f_best + 8 * f_err, 4)[1:]
-        return np.unique(np.r_[low, core, high, f_best])
+        g = np.sort(np.r_[low, core, high])
+        g = g[np.abs(g - f_best) > 1e-9 * f_best]       # the best flux exactly once (rounding made near-twins)
+        g = np.sort(np.r_[g, f_best])
+        return g[np.r_[True, np.diff(np.log(g)) > 1e-9]]
     s = max((f_best or 0) + 3 * (f_err or 0), 3.0 / response)
     return np.geomspace(s * 1e-3, s * 3, PROFILE_POINTS)
 
 
-def flux_profile(like, f_best, f_err, response, fix_index=None, n=PROFILE_POINTS, neglog_best=None, ts=None):
+def flux_profile(like, f_best, f_err, response, fix_index=None, n=PROFILE_POINTS, neglog_best=None, ts=None,
+                 best_state=None):
     """Profile likelihood of the GRB photon flux (PowerLaw2 Integral, the flux in the analysis band): at each grid
     value the flux is fixed and every other free parameter (index, background normalisations) is refitted with the
     retry ladder. The decay fit sums these profiles instead of treating each flux point as Gaussian (PI decision
@@ -476,35 +481,60 @@ def flux_profile(like, f_best, f_err, response, fix_index=None, n=PROFILE_POINTS
     minimum), recorded as `d2_at_zero_flux` when TS and the best -lnL are given. The profile is refused (status
     'failed') when more than a quarter of its points fail, when the best-flux point fails, or when its minimum sits on
     a grid edge (for an upper-limit window the low edge is allowed). Returns flux (ph cm^-2 s^-1) and -2 Delta lnL
-    relative to the profile minimum; the caller restores the fit state."""
+    relative to the profile minimum; the caller restores the fit state.
+
+    Starts (v5 check, 4 Dec 2026: refits that began where the previous grid point left off fell into worse local
+    minima, by up to 14 in -2 lnL at the best flux): every grid point is refitted from the window's best-fit state
+    (`best_state`, a LikelihoodState) and from the previous point's solution, and the lower -lnL is kept. A
+    free-index profile must reproduce the window fit's -lnL at the best flux within 0.05, else it is refused."""
     import numpy as np
+    from LikelihoodState import LikelihoodState
     spec = like['GRB'].funcs['Spectrum']
     par, idx = spec.getParam('Integral'), spec.getParam('Index')
     scale = par.getScale()
-    if fix_index is not None:
-        idx.setValue(fix_index)
-        idx.setFree(False)
     grid = _profile_grid(f_best, f_err, response, fix_index is not None)
     lo_b, hi_b = par.getBounds()
     grid = grid[(grid / scale > lo_b) & (grid / scale < hi_b)]
-    par.setFree(False)
-    like.syncSrcParams('GRB')
-    n_free = sum(len(like.freePars(s)) for s in like.sourceNames())
-    vals, opts = [], {}
-    for f in grid:
+
+    def fix(f):
+        if fix_index is not None:
+            idx.setValue(fix_index)
+            idx.setFree(False)
+        par.setFree(False)
         par.setValue(float(f) / scale)
         like.syncSrcParams('GRB')
-        try:
-            if n_free:
-                neg, rec = robust_fit(like, covar=False)
-                opts[rec['optimizer']] = opts.get(rec['optimizer'], 0) + 1
-            else:
-                neg = float(like())
-            vals.append(float(neg))
-        except RuntimeError:
+
+    fix(grid[0])
+    n_free = sum(len(like.freePars(s)) for s in like.sourceNames())
+    vals, opts, prev, n_prev_better = [], {}, None, 0
+    for f in grid:
+        cands = []
+        for label, state in (('best', best_state), ('previous', prev)):
+            if state is None and not (label == 'best' and best_state is None and prev is None):
+                continue
+            if state is not None:
+                state.restore()
+            fix(f)
+            try:
+                if n_free:
+                    neg, rec = robust_fit(like, covar=False)
+                    opts[rec['optimizer']] = opts.get(rec['optimizer'], 0) + 1
+                else:
+                    neg = float(like())
+                cands.append((float(neg), label, LikelihoodState(like, float(neg))))
+            except RuntimeError:
+                pass
+        if cands:
+            neg, label, st = min(cands, key=lambda c: c[0])
+            n_prev_better += label == 'previous' and len(cands) > 1
+            vals.append(neg)
+            prev = st
+        else:
             vals.append(float('nan'))
-    vals = np.asarray(vals)
-    return _profile_record(grid, vals, f_best, fix_index, opts, neglog_best, ts)
+    rec = _profile_record(grid, np.asarray(vals), f_best, fix_index, opts, neglog_best, ts)
+    rec['starts'] = ('best fit and previous point, lower kept' if best_state is not None else 'previous point only')
+    rec['n_previous_start_lower'] = int(n_prev_better)
+    return rec
 
 
 def _profile_record(grid, vals, f_best, fix_index, opts, neglog_best=None, ts=None):
@@ -527,6 +557,12 @@ def _profile_record(grid, vals, f_best, fix_index, opts, neglog_best=None, ts=No
         return dict(status='failed', reason=f'profile minimum on the grid edge (flux {g[i0]:.4g}); not bracketed',
                     **base)
     m = float(v[i0])
+    if fix_index is None and neglog_best is not None and f_best and f_best > 0:
+        k = int(np.argmin(np.abs(g - f_best)))
+        if v[k] - neglog_best > 0.05:
+            return dict(status='failed', reason=f'profile does not reach the window fit at the best flux (-lnL higher '
+                                                 f'by {v[k] - neglog_best:.3f}): a refit fell into a worse minimum',
+                        **base)
     rec = dict(status='ok', flux=[float(x) for x in g], dloglike2=[float(2 * (x - m)) for x in v], neglog_min=m,
                optimizers=opts, index='free' if fix_index is None else f'fixed at {fix_index:g} (as for the upper limit)',
                quantity='photon flux in the analysis band [ph cm^-2 s^-1]; -2 Delta lnL from the profile minimum',

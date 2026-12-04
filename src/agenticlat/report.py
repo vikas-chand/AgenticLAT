@@ -442,6 +442,9 @@ def run(req, out, run_status=None, stages=None):
     if (extra.get('decay') or {}).get('converged') is False:
         summary['warnings'].append(f"decay fit ({extra['decay']['method']}): the preferred model "
                                    f"({extra['decay']['preferred']}) did not converge; do not quote its indices")
+    if 'profile fit incomplete' in str((extra.get('decay') or {}).get('method', '')):
+        summary['warnings'].append('decay: the profile fit is incomplete (a window has no usable flux profile; see '
+                                   'report/evolution.json profile_fit.reason); the decay block shows the chi^2 fit')
     if (extra.get('decay') or {}).get('outside_grid'):
         summary['warnings'].append('decay profile fit: a best model falls outside a window\'s profile grid ('
                                    + ', '.join(extra['decay']['outside_grid']) + '); that term uses the tail '

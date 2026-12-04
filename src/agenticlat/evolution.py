@@ -217,6 +217,8 @@ class Profile:
         from scipy.interpolate import PchipInterpolator
         o = np.argsort(flux)
         f, y = np.asarray(flux, float)[o], np.asarray(d2, float)[o]
+        keep = np.r_[True, np.diff(np.log(f)) > 1e-9]          # near-identical fluxes: keep the first (v5 crash)
+        f, y = f[keep], y[keep]
         x = np.log(f)
         self.F0, self.F1, self.x0, self.x1, self.y0, self.y1 = f[0], f[-1], x[0], x[-1], y[0], y[-1]
         self.f = PchipInterpolator(x, y, extrapolate=False)
@@ -545,7 +547,12 @@ def profile_decay(req, out, lc, peak_name, shift, gti, chi2_res, scan_shifts):
                          preferred=r2['preferred'], converged_PL=r2['PL']['converged'],
                          converged_BPL=r2.get('BPL', {}).get('converged'),
                          n_outside_grid=len(r2.get('outside_grid', []))))
-    return dict(status='ok', method='sum of per-window profile likelihoods of the photon flux', weighting=weighting,
+    # a window without a usable profile makes the profile fit incomplete (3rd review, finding 2): it is still recorded,
+    # but the summary then falls back to the chi^2 fit over all windows instead of quoting a fit over a subset
+    status = 'incomplete' if (missing or dropped) else 'ok'
+    return dict(status=status, method='sum of per-window profile likelihoods of the photon flux', weighting=weighting,
+                reason=(f"no usable profile for {', '.join(missing + dropped)}; fitted without them, not the main result"
+                        if status == 'incomplete' else None),
                 fitted_windows=[u[0] for u in use], upper_limit_windows=[u[0] for u in use if u[3]],
                 windows_without_profile=missing, windows_without_exposure=dropped,
                 weighting_index={u[0]: u[5] for u in use}, lower_tails=tails, **res, t0_scan=scan)

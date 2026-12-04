@@ -288,3 +288,30 @@ class SimulationCollectorTests(unittest.TestCase):
     def test_zero_exceedances_upper_limit(self):
         cs = _curvsims()
         self.assertAlmostEqual(cs._tail_upper95(0, 100), 0.0295, places=4)
+
+
+class V5ProfileFixTests(unittest.TestCase):
+    """Found in the v5 reruns (4 Dec 2026): a grid holding the best flux twice crashed the decay fit; profiles that
+    did not return to the window fit's -lnL at the best flux distorted it."""
+
+    def test_symmetric_grid_has_the_best_flux_once_and_strictly_increasing(self):
+        F, s = 0.0148, 0.0011                       # F - 4 sigma > F/3: core symmetric, midpoint = F up to rounding
+        g = _profile_grid(F, s, 1.0, False)
+        self.assertTrue(np.all(np.diff(np.log(g)) > 0))
+        self.assertEqual(int(np.sum(np.isclose(g, F, rtol=1e-12, atol=0))), 1)
+
+    def test_profile_accepts_near_identical_fluxes(self):
+        f = np.array([1.0, 2.0, 2.0 * (1 + 1e-15), 3.0, 4.0])
+        y = (f - 2.0) ** 2
+        pr = E.Profile(f, y, 9.0)
+        self.assertAlmostEqual(pr(2.0), 0.0)
+
+    def test_profile_not_reaching_the_fit_at_the_best_flux_is_refused(self):
+        g = np.linspace(0.5, 1.5, 21)
+        v = 100 + 0.5 * ((g - 1.0) / 0.1) ** 2
+        v[10] += 0.2                                 # refit at the best flux stuck 0.2 above the fit
+        r = _profile_record(g, v, 1.0, None, {}, neglog_best=100.0, ts=400.0)
+        self.assertEqual(r['status'], 'failed')
+        self.assertIn('does not reach', r['reason'])
+        r = _profile_record(g, v, 1.0, -2.0, {}, neglog_best=100.0, ts=400.0)   # upper-limit profile: not checked
+        self.assertEqual(r['status'], 'ok')
