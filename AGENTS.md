@@ -23,5 +23,9 @@ Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or fai
 - A refusal (exit 2) means the request must change. Never work around a check.
 - Never overwrite a finished run; use a new `--out` folder.
 - Report only numbers that exist in the run's files. Say so when something could not be verified.
+- Before reporting numbers from a run folder you did not make in this session, run
+  `bin/agenticlat verify --out <folder>`. If it reports DRIFTED or MISSING products or an incomplete run, say so
+  and do not present the affected numbers as results. (Claude Code enforces this with a Stop hook in
+  `.claude/settings.json`; other hosts follow this rule.)
 - Ask the user before changing a method default (background treatment, exposure, binning, reference time T0).
 - Tests: `PYTHONPATH=src python -m unittest discover -s tests` (no Fermitools needed).

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/bin/hooks/verify_before_report.py\"",
+            "timeout": 60,
+            "statusMessage": "Checking that run folders were verified"
+          }
+        ]
+      }
+    ]
+  }
+}

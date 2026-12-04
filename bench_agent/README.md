@@ -162,3 +162,6 @@ false alarms and false refusals, unsupported numbers, model and version, wall ti
 3. **The rubric was not frozen.** Hash at pass start; the sheet refuses a changed rubric. F07 reworded.
 4. **Telemetry was partial** (only `bin/agenticlat` calls; no CLI version; no cost). Section above.
 5. **Human scoring** from anonymous packets (section above).
+
+## Post-p3 harness change (4 Dec 2026, PI)
+A Claude Code Stop hook (`bin/hooks/verify_before_report.py`, `.claude/settings.json`) sends a session back when it reports numbers from a run folder it neither made nor checked with `bin/agenticlat verify`; AGENTS.md states the same rule for hosts without hooks. Any pass after p3 tests the harness with this change; report it as a change made after the first pass.
