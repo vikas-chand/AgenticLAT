@@ -78,6 +78,24 @@ class VerifyHookTests(unittest.TestCase):
         code, _, _ = self.hook([_tool('Read', file_path=str(other / 'notes.txt')), _say('value 2.5')])
         self.assertEqual(code, 0)
 
+    def test_verify_in_a_shell_loop_counts(self):
+        code, _, _ = self.hook([_tool('Read', file_path=str(self.run / 'summary.json')),
+                                _tool('Bash', command='for f in runs_x/R9 runs_x/R8; do bin/agenticlat verify --out $f; done'),
+                                _say('flux 7.21e-3')])
+        self.assertEqual(code, 0)
+
+    def test_reads_before_the_users_last_message_do_not_count(self):
+        user = dict(type='user', message=dict(content='how much is 2k usd in fees?'))
+        code, _, _ = self.hook([_tool('Read', file_path=str(self.run / 'summary.json')), _say('flux 7.21e-3'),
+                                user, _say('About 15.5% of 2000 is 310.')])
+        self.assertEqual(code, 0)
+
+    def test_hook_feedback_does_not_reset_the_turn(self):
+        meta = dict(type='user', isMeta=True, message=dict(content='Stop hook feedback: run verify'))
+        code, _, _ = self.hook([_tool('Read', file_path=str(self.run / 'summary.json')), _say('flux 7.21e-3'),
+                                meta, _say('flux 7.21e-3 again')])
+        self.assertEqual(code, 2)
+
     def test_bad_input_never_blocks(self):
         p = subprocess.run([sys.executable, str(HOOK)], input='not json', capture_output=True, text=True)
         self.assertEqual(p.returncode, 0)

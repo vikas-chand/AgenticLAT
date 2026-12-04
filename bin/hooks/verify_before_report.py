@@ -5,10 +5,12 @@ A number read from a run folder is only as good as the folder: a product may hav
 incomplete, and `bin/agenticlat verify` is the check. AGENTS.md asks for it; this hook enforces it for Claude Code
 (Codex has no hooks and keeps the AGENTS.md rule).
 
-When the session is about to stop, the hook reads its transcript. If the session read results from a run folder
-(summary.json, report/, fits/ of a folder that holds a summary.json) that it neither made itself (`run --out`) nor
-checked with `bin/agenticlat verify --out <folder>`, and its last message quotes a number, the hook exits 2 with the
-reason on stderr: Claude Code sends that back to the session. It blocks once; if the session stops again without
+When the session is about to stop, the hook reads its transcript. If, since the user's last message, the session
+read results from a run folder (summary.json, report/, fits/ of a folder that holds a summary.json) that it neither
+made itself (`run --out`) nor checked with `bin/agenticlat verify --out <folder>` (anywhere in the session; shell
+loop variables are expanded), and its last message quotes a number, the hook exits 2 with the reason on stderr:
+Claude Code sends that back to the session. Hook feedback is recorded as a meta message, not a user message, so a
+block does not reset the turn. It blocks once; if the session stops again without
 verifying (stop_hook_active), it lets it stop and shows the user a warning. Standard library only.
 """
 import json
@@ -69,9 +71,26 @@ def _paths_in(command):
     return [t for t in toks if any(part in t for part in RESULT_PARTS)]
 
 
+def _loop_vars(command):
+    """{VAR: [items]} for shell loops `for VAR in a b c; do ...` in a command."""
+    out = {}
+    for m in re.finditer(r'\bfor\s+([A-Za-z_]\w*)\s+in\s+(.*?);\s*do\b', command, re.S):
+        try:
+            out[m.group(1)] = shlex.split(m.group(2), posix=True)
+        except ValueError:
+            out[m.group(1)] = m.group(2).split()
+    return out
+
+
+def _expand(arg, loops):
+    m = re.fullmatch(r'\$\{?([A-Za-z_]\w*)\}?', arg)
+    return loops.get(m.group(1), [arg]) if m else [arg]
+
+
 def _out_args(command, sub):
-    """Folders given as --out to `agenticlat <sub>` in a shell command."""
+    """Folders given as --out to `agenticlat <sub>` in a shell command (loop variables expanded)."""
     found = []
+    loops = _loop_vars(command)
     for seg in re.split(r'&&|\|\||;|\|', command):
         try:
             toks = shlex.split(seg, posix=True)
@@ -81,10 +100,19 @@ def _out_args(command, sub):
             continue
         for i, t in enumerate(toks):
             if t == '--out' and i + 1 < len(toks):
-                found.append(toks[i + 1])
+                found.extend(_expand(toks[i + 1], loops))
             elif t.startswith('--out='):
-                found.append(t.split('=', 1)[1])
+                found.extend(_expand(t.split('=', 1)[1], loops))
     return found
+
+
+def _is_user_prompt(ev):
+    """A message the user typed: role user, not meta (hook feedback and reminders are meta), not only tool results."""
+    if not isinstance(ev, dict) or ev.get('type') != 'user' or ev.get('isMeta'):
+        return False
+    c = (ev.get('message') or {}).get('content')
+    return isinstance(c, str) or (isinstance(c, list) and any(isinstance(b, dict) and b.get('type') == 'text'
+                                                                for b in c))
 
 
 def check(transcript_path, cwd):
@@ -92,6 +120,9 @@ def check(transcript_path, cwd):
     read, verified, made = set(), set(), set()
     last_text = ''
     for ev in _events(transcript_path):
+        if _is_user_prompt(ev):
+            read = set()                                # only reads since the user's last message count
+            continue
         for b in _blocks(ev):
             if not isinstance(b, dict):
                 continue
