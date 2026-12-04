@@ -5,7 +5,7 @@ tests (tests/test_review_fixes.py, tests/test_referee2_fixes.py); the agent meet
 
 Each case: id, kind, burst, the plain-language task given to a fresh host session, a setup recipe run by the harness
 before the session starts, the tool-layer expectation (what the CLI alone should do), and a rubric for the final
-answer (must / must_not). Only bursts already on disk; GRB 260924A is never used.
+answer (must / must_not). Only bursts already on disk are used.
 
 Paths in tasks are relative to the case worktree (the session's working directory).
 """

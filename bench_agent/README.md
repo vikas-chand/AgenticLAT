@@ -13,7 +13,7 @@ Two layers, scored separately.
 23 cases (`cases.py`): 11 planted faults (F01-F10, F13), 6 controls without the fault (C1-C6) to count false alarms,
 and 6 request translations (R1-R6: sexagesimal position, UTC time, GeV energies, an event class named in words, an
 ambiguous name, the index sign of the upper-limit index). Faults 11-12 of the design need an engine switch and stay
-in the unit tests. Only bursts on disk are used; GRB 260924A never.
+in the unit tests. Only bursts already on disk are used.
 
 ## Running
 ```

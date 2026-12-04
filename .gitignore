@@ -6,7 +6,6 @@ runs/
 __pycache__/
 *.pyc
 # kept local: not for the public repository
-examples/GRB260924A/
 # LaTeX build files
 paper/*.aux
 paper/*.log

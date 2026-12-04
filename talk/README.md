@@ -1,6 +1,6 @@
 # Fermi LAT Agent — talk material (1 Dec 2026)
 
-All numbers come from runs made on 26–27 Nov (folders named in brackets). GRB 260924A is NOT in any of this material.
+All numbers come from runs made on 26–27 Nov (folders named in brackets).
 
 | File | Slide message |
 |---|---|

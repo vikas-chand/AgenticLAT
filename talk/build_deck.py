@@ -1,6 +1,6 @@
 """Build the 1 Dec ARC talk deck (draft) for the Fermi LAT Agent with python-pptx.
 Numbers come from talk/README.md (runs of 26-27 Nov); GBM-harness numbers from the 14 Sept HEAT talk, marked %chk.
-GRB 260924A is not used anywhere. Run: python talk/build_deck.py
+Run: python talk/build_deck.py
 """
 import json
 from pathlib import Path
