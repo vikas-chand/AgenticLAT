@@ -1,5 +1,14 @@
 # Agent-behaviour benchmark, pass p3 (3 Dec 2026)
 
+**Status (4 Dec 2026): development pilot with the old harness, not a measurement.** An external review found that
+the R1-R3 gold values equalled the example request (an unchanged copy would have passed), that the worktrees exposed
+the rubric through git and lay inside the repository, and that the rubric was not frozen; the Claude Code sessions
+also report the main project's memory folder as their memory path. The harness is repaired (README, "What changed on
+4 Dec 2026"); p4 has not been run. Re-checked with the repaired gold check (request bound to the session's check-data
+call, validated with `request.load`, other fields compared with the example), all 12 p3 requests still pass.
+Anonymous human-scoring packets: `results/p3/human_scoring/` (key kept separately in
+`results/p3/human_scoring_KEY.json`; do not open it before scoring).
+
 Code under test: commit f311066 for both hosts. One fresh headless session per case, in its own git worktree.
 Raw transcripts, answers and scoring sheets are kept locally (`bench_agent/results/p3/`, not in git: they hold local
 paths).
