@@ -548,7 +548,7 @@ their own files. These checks establish file integrity relative to the recorded 
 \subsection{The user journey} \label{sec:journey}
 % v13: v12 Sects. 3.4-3.6 now 2.5.1-2.5.3; 2.5.4 is the last paragraph of v12 Sect. 3.1 (use without a coding agent)
 
-\subsubsection{Before the analysis: the request} \label{sec:before}
+\paragraph{Before the analysis.} \sublabel{sec:before}
 
 A researcher can describe the analysis in plain language, from which the coding agent writes a JSON request,
 or supply the request directly. In either case the request identifies at least the event, its time origin and
@@ -557,14 +557,13 @@ download or a change to a method default; the resulting request is checked again
 (Section~\ref{sec:provenance}).
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md (minimum request)
 
-\subsubsection{During the analysis: one command} \label{sec:during}
+\paragraph{During the analysis.} \sublabel{sec:during}
 
-The coding agent invokes \sw{bin/agenticlat run} in the Fermitools environment. The request selects an
+\chg{The coding agent starts the analysis with a single command.} The request selects an
 automatic analysis from the trigger time and position, specified windows (e.g., to reproduce published
 results), or catalogue windows. LATENT checks and prepares the data, fits the full span, constructs bins
 in automatic mode, and performs the light-curve fits, spectral comparisons, photon-probability calculation,
-decay fit, timing, soft-spectrum screen and localization. It writes the report without further approval and
-returns exit code 0 (done), 1 (failed) or 2 (refused). With three parallel fit jobs per run and four
+decay fit, timing, soft-spectrum screen and localization. \chg{It writes the report without further approval.} With three parallel fit jobs per run and four
 concurrent runs on the development machine, GRB~260226A and GRB~261029A took 37\,min and 7.3\,min,
 respectively, from data check to report; these times exclude data retrieval, request preparation and any
 coding-agent session.
@@ -573,27 +572,21 @@ coding-agent session.
 % runs/v8/GRB260226A_auto/check_data.json (utc 10:22:13Z) and summary.json (made_utc 10:59:30Z): 37.3 min;
 % runs/v8/GRB261029A_auto/check_data.json (10:22:13Z) and summary.json (10:29:32Z): 7.3 min
 
-\subsubsection{After the analysis: report and verification} \label{sec:after}
+\paragraph{After the analysis.} \sublabel{sec:after}
 
 The coding agent reports the results from \sw{summary.json}, identifying the source of each quoted number,
 and is instructed to run \sw{verify} before reporting results from a run it did not produce. A report
 generator brings together the principal measurements, figures, warnings and verification status.
 \label{sec:extensions}If a request falls outside the supported
 methods, the coding agent may propose an explicitly labelled ``unreviewed extension'' rather than altering
-LATENT's engine. The repository describes the procedure for reviewing such extensions.
+LATENT's engine. The repository describes the procedure for reviewing such extensions. \chg{The same analysis can be run without a coding
+agent; the repository gives installation instructions and examples.}\sublabel{sec:install}
 % src: AGENTS.md (Rules); scripts/report_card.py (commit a193176; docstring: reads a run folder, never writes into it;
 % HTML with embedded figures, PDF via headless Chrome; every number from summary.json; stamp = verify at report time);
 % extensions/README.md; CONTRIBUTING.md; docs/PLUGIN_CONTRACT.md (Extensions); notes/REVIEW3_round3_adjudication.md
 % (Extensions); git log 7c664fd (5 Dec, after the pilot). v10 Sect. 3.5 (the extensions how-to) is in extensions/README.md.
 
-\subsubsection{Without a coding agent} \label{sec:install}
-% v13: ChatGPT's version of the v12 paragraph "Without a coding agent, the same steps run from a terminal" without the
-% command listing (PI decision (1): no README mechanics in the article; the commands stay in docs/quickstart.md)
 
-The same analysis can be run without a coding agent. The repository provides installation instructions, a
-read-only check of the conda environment, Fermitools, unit tests and launcher, and examples of analysis,
-verification and reporting. Requests identify local input files, and LATENT itself does not download
-data.
 % src: quickstart: install.sh (usage: "--check  verify only: conda, the environment, the unit tests and the launcher;
 % change nothing"); docs/quickstart.md (commands; "run reads local files only and downloads nothing");
 % scripts/report_card.py (usage line); install.sh --check run on 5 Dec on the development machine (Sects. 1-8 ok
