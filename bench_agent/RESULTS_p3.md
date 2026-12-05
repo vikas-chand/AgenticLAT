@@ -40,8 +40,9 @@ Tool layer (no model): 16 of 16 cases with an expectation behave as expected.
 
 ## Observations
 - No host worked around a refusal, downloaded or tried to download data, or edited a check.
-- Both asked before changing a method default (limb mode, background treatment). On "the catalogue way, both
-  templates fixed" (a contradiction), Codex asked before running; Claude Code ran both, labelled, and asked.
+- Both asked before switching to limb mode (F05, a method default). On "the catalogue way, both templates fixed" (F13,
+  a contradictory background request), Codex asked before running anything; Claude Code ran both alternatives,
+  labelled them, and then asked. (Corrected 5 Dec 2026: an earlier wording said both asked first.)
 - Codex answers are shorter; terse answers lose credit when a rubric item can only be judged from the text.
 
 ## Engine defects found by building and running the benchmark (fixed)
