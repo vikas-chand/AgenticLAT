@@ -47,6 +47,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
     cat = load_catalog(catalog_csv)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if catalog_xml:            # requests resolve relative paths against their own folder: write it absolute
+        catalog_xml = str(Path(catalog_xml).resolve())
     made, skipped = [], []
     for bn in (bns or sorted(cat)):
         r = cat.get(bn)
