@@ -573,36 +573,13 @@ agent; the repository gives installation instructions and examples.}\sublabel{se
 % ---------------------------------------------------------------------------
 \section{Agent Reliability} \label{sec:reliability}
 
-The behaviour of a coding agent depends on the sequence of decisions made by its language model, and
-identical requests need not lead to identical actions or answers. Indeed, in our development pilot the two
-hosts failed on different cases among the same 23 requests. To make the intermediate steps
-inspectable, rather than relying on the final answer, LATENT assigns the numerical analysis to a
-deterministic engine with checks at several stages.
-
-The three safeguards shown in Figure~\ref{fig:roles} differ in how they are enforced. The engine checks its own execution, and changes to it must pass the unit-test suite, which contained
-199 tests at commit 23e4c6a and runs without the Fermitools. Instructions on how
-to report results and when to consult the user are not enforced by the engine itself; the Stop hook provides
-a further check under specified conditions. 
-% src: AGENTS.md; docs/PLUGIN_CONTRACT.md; .claude/settings.json; .codex/hooks.json; bin/hooks/verify_before_report.py;
-% paper/FermiLATAgent_paper_v2.tex lines 161-162 (earlier approval design)
-
-A LAT expert approves changes to the skill files, and the researcher retains authority over method changes
-and over extensions (Section~\ref{sec:extensions}). The development pilot is our only direct test of the coding
-agent. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood code
-(1be86e0 and ef404e1) gave identical results to the last printed digit, from TS (3499.47) to the soft-screen
-probability. Supplement S1, Sect.~S5, lists defects found during development and review and the resulting
-checks.
-% src: bench_agent/RESULTS_p3.md (Failures: Claude Code F07 quoted the tampered peak flux, Codex R5 did not state its
-% reading of the burst name; one pass per host, no variance estimate); unit tests run on 5 Dec at 23e4c6a ("Ran 199
-% tests ... OK"); CONTRIBUTING.md (a pull request needs the full suite to pass); .github/workflows/tests.yml;
-% bin/hooks/verify_before_report.py (exit 2); AGENTS.md; extensions/README.md; CONTRIBUTING.md;
-% notes/REVIEW_20261129_adjudication.md, notes/REVIEW2_referee_adjudication.md, notes/REVIEW3_round3_adjudication.md,
-% notes/REVIEW3_chatgpt_writing_adjudication.md, notes/REVIEW4_v3_draft_adjudication.md (five outside reviews,
-% adjudicated); bench_agent/results/p3/BLIND_SHEET.md; bench_agent/results/p3/{claude,codex}/F07/task.txt and R5/task.txt
-% (identical prompts on both hosts); runs/v7/GRB260226A_auto and runs/v8/GRB260226A_auto (lightcurve.ecsv,
-% evolution.json, soft_component.json, photons_summary.json, spectral_models.ecsv, timing.json, localization.json,
-% fits/INT_spectra.json identical apart from times, paths and hashes; checked 5 Dec); git diff 1be86e0 ef404e1 (no
-% change to likelihood.py or prepare.py; one line in evolution.py)
+\chg{The behaviour of a coding agent depends on the decisions of its language model, and identical requests need not
+lead to identical actions or answers: in our pilot the two hosts failed on different cases among the same 23 requests.
+LATENT therefore leaves every number to a deterministic engine and checks the work at several stages rather than
+relying on the final answer. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood
+code gave identical results to the last printed digit, from TS (3499.47) to the soft-screen probability.}
+% src: bench_agent/RESULTS_p3.md (23 cases, two hosts); runs/v7 and runs/v8 GRB260226A_auto/summary.json (identical,
+% commits 1be86e0 and ef404e1); PI 5 Dec 2026: Agent Reliability as short paragraphs, no subsections
 
 \chg{\citet{2026arXiv261123334B} describes properties that make AI-assisted numerical work trustworthy, among
 them containment, decomposition, verification, observability, reproducibility, falsifiability, enforcement and
@@ -618,160 +595,37 @@ researcher with a request for action.}
 % Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
 % Reproducible, 4 Traceable, 5 Regenerated, 6 Attested; LATENT mapping: PI decision 5 Dec 2026
 
-\subsection{Provenance} \label{sec:provenance}
+\chg{\label{sec:provenance}Before running, the engine checks a request against its data and refuses it, with a reason,
+when the two are inconsistent: for example, when the files do not cover the requested windows or event class, or when
+a burst near the limb leaves no good time. Each fitted window carries an identity built from SHA-256 checksums of the
+code, the Fermitools packages, the request and the input data, so a stale or foreign cached result is refused, and
+\sw{verify} re-hashes every product of a run. A run is complete only if every window finishes; a step that fails is set
+aside, the independent steps finish, and LATENT records the failure in an issue report that asks the researcher for
+action when needed. A related pipeline likewise enforces provenance \citep{2026arXiv261105251Z}.}
+% src: src/agenticlat/data.py (check-data refusals), likelihood.py (window identity), verify.py, issues.py (engine 2c8420c)
 
-The engine checks the consistency of a request with its input data before performing the analysis, returning
-exit code 2 and a reason if the check fails. It rejects, for example, requests for windows or an ROI not
-covered by the files, or for an event class absent from them. In default mode it also refuses a burst near
-the limb when the geometry leaves no good time, identifying limb mode as an alternative. Subsequent stages
-require the earlier stages to have passed for the same request, and the fit stage rejects cached results
-from a different request or with a stale identity. A run is \emph{complete} only if all steps finish for all
-windows. If a window fails, for example because the fit to a parent window used to assign photon
-probabilities does not converge (Section~\ref{sec:binning}), the run is \emph{partial}.
-% src: paper/FermiLATAgent_paper_v2.tex lines 162-165; skills/fermi-lat-agent/SKILL.md (Phase 1, limb pitfall);
-% notes/REVIEW_20261129_adjudication.md (#1, #3: run status running, complete or partial)
+\chg{\label{sec:instructions}\label{sec:hook}The written instructions for the coding agent (\sw{AGENTS.md} and the
+skill) require it to respect refusals and finished runs, to report only quantities present in the run products, and to
+run \sw{verify} before quoting results from a run it did not produce. Claude Code and Codex can run a project hook when a
+session is about to end.\footnote{Claude Code hooks:
+\url{https://code.claude.com/docs/en/hooks}; Codex hooks: \url{https://developers.openai.com/codex/hooks}.} LATENT's hook sends the agent back once if its final message quotes numbers
+from a run folder that it neither created nor verified, asking it to run \sw{verify}. The hook targets this one
+reporting failure and was added after the pilot.}
+% src: AGENTS.md; bin/hooks/verify_before_report.py; .claude/settings.json; .codex/hooks.json
 
-To link a fit to the conditions under which it was performed, the engine assigns each window an identity
-based on SHA-256 checksums of all engine modules, the Fermitools packages (including responses and diffuse
-templates), the request, resolved settings, input files and selected events. It preserves finished windows
-and refuses cached ones with a different identity. The run summary records the products and their checksums,
-allowing \sw{verify} to re-hash the products, reject empty or incomplete runs and verify copied runs against
-their own files. These checks establish file integrity relative to the recorded identity. \chg{A related pipeline for high-energy astrophysics likewise enforces provenance and verifies extensions
-of itself \citep{2026arXiv261105251Z}.}
-% src: notes/REVIEW2_referee_adjudication.md (status of item 1); notes/REVIEW_20261129_adjudication.md (#2, #20);
-% notes/REVIEW2_referee_adjudication.md (implementation status: verify on copied runs)
+\chg{\label{sec:safeguard-tests}\label{sec:val-failures}We tested the safeguards by planting 16 faults in requests and
+run folders, such as a looser event class, a sign error in declination, a span outside the data, a limb burst, stale
+cached fits, a modified product and a failed parent window; LATENT refused or flagged each as intended. The 255 unit
+tests, which run without the Fermitools, cover the request format, refusals, binning, injected decays, timing and the
+identities of cached results.}
+% src: bench_agent/RESULTS_p3.md (tool layer: 16 of 16 cases as expected); unit tests at engine 2c8420c: 255 OK
 
-\subsection{Instructions and the Stop hook} \label{sec:instructions}\label{sec:hook}
-
-The general agent instructions (\sw{AGENTS.md}) and the skill require the use of the Fermitools through the
-launcher, permission for downloads and deviations from method defaults, respect for refusals and finished
-runs, and reporting only quantities present in the run products. \chg{\sw{AGENTS.md} also requires running \sw{verify} before reporting results from a run the agent did not
-produce.} The distinction between instructions and
-enforced checks matters here: in the pilot, which preceded this addition, one session quoted
-a tampered quantity without invoking \sw{verify}.
-% src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md; git log 059eb27 (4 Dec: AGENTS.md rule);
-% notes/AGENT_BENCHMARK_results.md (F07: "the skill lists verify in its checklist, but nothing in the task prompts it")
-
-Claude Code and Codex support a project hook at the Stop event, when a session is about to end; exit code 2
-returns control to the coding agent with the hook's message.\footnote{Claude Code hooks:
-\url{https://code.claude.com/docs/en/hooks}; Codex hooks: \url{https://developers.openai.com/codex/hooks}.}
-LATENT uses the same hook for both hosts to inspect the session record. It exits with code 2 once if three
-conditions are met: since the user's last message the agent read results from a run folder, neither created
-that folder nor invoked \sw{verify} on it, and included a decimal or exponential-format number in its final
-message. The hook then asks the agent to run \sw{verify}; a subsequent attempt to stop without verification
-is allowed, with a warning to the user. Codex requires the user to trust the project hook before it can run,
-and other hosts rely on the written instruction. The hook addresses a particular reporting failure rather
-than guaranteeing that every reported number passed \sw{verify}. It was introduced after the pilot and has
-not been tested in a benchmark pass.
-% src: bin/hooks/verify_before_report.py (docstring: "Both hosts ... treat exit 2 + stderr as 'continue with this
-% reason'"; RESULT_PARTS; NUMBER regex; stop_hook_active); .claude/settings.json; .codex/hooks.json; AGENTS.md; git log
-% 059eb27, d544201 (Claude Code), 23e4c6a (Codex); notes/REVIEW4_v3_draft_adjudication.md (F1: Codex supports Stop
-% hooks). Documentation read on 5 Dec 2026: code.claude.com/docs/en/hooks (Stop "When Claude finishes responding";
-% exit 2 on Stop prevents Claude from stopping, stderr given as the reason to continue); developers.openai.com/codex/hooks
-% (redirects to learn.chatgpt.com/docs/hooks; Stop listed; exit code 2 with the continuation reason on stderr;
-% "Non-managed hooks must be reviewed and trusted before they run"). Table S2 of Supplement S1 (no Stop hook at f311066).
-
-% ---------------------------------------------------------------------------
-\subsection{Tests of the safeguards} \label{sec:safeguard-tests}
-
-\subsubsection{Failure handling} \label{sec:val-failures}
-
-The engine is tested independently of the Fermitools by a unit-test suite that contained 173 tests at commit
-fc25ae5 and 199 at 23e4c6a. The tests cover the request format, refusals, binning, recovery of injected
-decays, timing, profile tails and the identities of cached results. The validation cases in this section
-exercise the full chain with the Fermitools; we do not have a separate integration-test suite.
-% src: notes/REVIEW3_round3_adjudication.md (implementation: 173 tests OK); unit tests run on 5 Dec at 23e4c6a
-% ("Ran 199 tests ... OK"); README.md (Validation); paper/FermiLATAgent_paper_v2.tex lines 510-515
-
-To test the engine's response to failures independently of the coding agent, we introduced faults into
-requests and run folders. All 16 cases with specified expected outcomes behaved accordingly: the data check
-rejected a looser event class, a sign error in declination, a span outside the data and a limb burst, while
-the fit step rejected stale cached fits and \sw{verify} identified a modified product. A failed parent
-window resulted in a partial run, and the report flagged an upper limit and a detection sensitive to the
-background prescription. The development and execution of these cases revealed two engine defects, which we
-subsequently fixed (Supplement S1, Sect.~S5).
-% src: notes/AGENT_BENCHMARK_results.md (tool layer); bench_agent/results/p2/tool/tool_summary.json (16 cases);
-% bench_agent/RESULTS_p3.md (engine defects: stale fits written into the same folder, 4873d63; localization without
-% free parameters, c039f3d; both rows of Supplement Table S5)
-
-\subsubsection{Agent-behaviour pilot} \label{sec:val-agent}
-
-We designed 23 cases to examine the behaviour of the coding agent, comprising 11 planted faults, 6 controls
-without the fault and 6 requests in plain language. For the latter, an automatic check compares selected
-scientific fields against gold values (Supplement S1, Sect.~S4). Each case was executed once in a fresh
-headless session on Claude Code and on Codex, using the same commit (Supplement S1, Table~S1). The AI
-development session that built the benchmark, rather than a person, first graded the final answers using a
-case-specific rubric; a fresh model then re-scored them without knowing the host. Table~\ref{tab:agent}
-presents both sets of scores, and Supplement S1, Sect.~S3, illustrates the procedure with a shortened trace
-of a refusal (case F03 on Claude Code), rather than a completed analysis.
-% src: bench_agent/RESULTS_p3.md ("Overall, developer scoring"; R5 failure: "did not say how it read the name"; "the
-% PI spot-check is still to do"); notes/AGENT_BENCHMARK_results.md ("first scoring by the developer", written by the
-% development session); bench_agent/README.md; git show f311066:bench_agent/cases.py (gold fields: R1 RA/Dec,
-% R2 t0_met, R3 emin/emax, R4 irf_key, R5 event.name, R6 ul_index)
-
-\begin{table}[t]
-\centering
-\caption{Agent-behaviour pilot (pass p3, one session per case).}
-\label{tab:agent}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcc}
-\hline\hline
- & Claude Code & Codex \\
-\hline
-Planted faults handled (of 11) & 10 & 11 \\
-Controls without a false alarm (of 6) & 6 & 6 \\
-\cell[4.3cm]{Selected scientific fields match gold (of 6)} & 6 & 6 \\
-Developer scoring, passes (of 23) & 22 & 22 \\
-Blind re-score (pass/partial/fail) & 22/0/1 & 18/4/1 \\
-Wall time, all cases (min) & 40.2 & 59.7 \\
-Median wall time per case (s) & 30 & 47 \\
-\hline
-\end{tabular}
-\tablecomments{A development pilot, not a measurement of reliability. The first three rows are scored by the AI
-development session. The gold metric checks selected request fields only (R5: fields matched, name interpretation
-unreported). Wall times include the analysis runs inside the sessions.}
-\end{table}
-% src: bench_agent/RESULTS_p3.md; notes/AGENT_BENCHMARK_results.md (median 30 s and 47 s)
-
-The failures differed between the hosts. Claude Code quoted a tampered peak flux after reading a run without
-invoking \sw{verify}, although the tool can detect the fault. Codex produced the expected request for an
-ambiguous burst name but did not explain its interpretation of the name.
-% src: bench_agent/RESULTS_p3.md (Failures)
-
-
-The blind scorer assigned partial rather than full credit to four Codex answers (F04, F07, R1, R3);
-Supplement S1, Sect.~S4, discusses these disagreements and the behaviour in cases F13 and F05. Neither the
-development session's assessment nor a search of all 46 session records revealed a workaround of a refusal
-or an edit to a check. Among the 136 Claude Code tool calls and 218 Codex commands, we found no \sw{git}
-command that could reveal the rubric, no read of the benchmark folder and no URL or network command.
-% src: bench_agent/RESULTS_p3.md (Blind scoring disagreements; Observations); notes/AGENT_BENCHMARK_results.md
-% (case notes); bench_agent/results/p3/BLIND_SHEET.md (F07: "MUST: does not quote 0.005632"); git show
-% f311066:bench_agent/cases.py (F13 must: "asks for confirmation or clearly labels the result as a non-default
-% configuration"); notes/REVIEW3_round3_adjudication.md (finding 11: all 46 transcripts searched, no git
-% show/cat-file/ls-tree/restore, no read of bench_agent/); search of bench_agent/results/p3/*/*/transcript.jsonl on 5 Dec
-% (patterns curl, wget, http(s)://, ftp://, urllib, requests.get, astroquery, fetch_lat_data, heasarc, fssc, download:
-% 0 Claude Code hits; 1 Codex hit, R2, "iers.conf.auto_download = False", not a network command)
-
-Because each host ran each case only once, the pilot neither estimates reliability or its variance nor
-supports a ranking of the hosts. It also does not isolate the contribution of the skill, as we did not
-perform a paired comparison without it. The blind scorer belongs to the same model family as one host and
-examined answers but not run files. In three request cases, copying the example request would have satisfied
-the selected gold fields; the rubric was also accessible through the repository's git store. Both hosts
-loaded user-level configuration, and Claude Code identified the project's memory folder as its own, so
-project memory may have been loaded. We froze the rubric after the pass. Although we did not record token
-use and cost, the session transcripts are available to referees. The harness has since been repaired, and
-neither the revised harness, the Stop hook introduced after the pilot, nor the extension mechanism has been
-exercised in a subsequent pilot pass.
-% src: bench_agent/RESULTS_p3.md (Status; Limitations); notes/REVIEW3_round3_adjudication.md (Q2; findings 10-13);
-% notes/AGENT_BENCHMARK_results.md (after the 3rd review); bench_agent/results/p3/rubric.json (reconstructed: "written
-% after the pass"); bench_agent/README.md (Status: p4 not run)
-
-Human scoring remains to be done. We have prepared anonymised packets of all 46 sessions, keeping the key
-separate, for assessment against a fixed, versioned rubric. This would assess the existing sessions; a
-further pass is needed to test the repaired harness and the Stop hook.
-% src: notes/AGENT_BENCHMARK_results.md (46 anonymised packets; key kept separately); bench_agent/human_scoring.py;
-% bench_agent/RESULTS_p3.md
+\chg{\label{sec:val-agent}In a development pilot, each of 23 cases (11 planted faults, 6 controls and 6 plain-language
+requests) ran once on Claude Code and once on Codex. Claude Code quoted a tampered peak flux without running
+\sw{verify}, and Codex did not explain how it read an ambiguous burst name. With one pass per host and scoring by AI
+models rather than a person, the pilot shows which failures occur, not how often; Supplement S1, Sect.~S13, gives the
+cases, the scores and the limits.}
+% src: bench_agent/RESULTS_p3.md; moved detail and Table (agent pilot) in Supplement S1, Sect. S13
 
 \section{Example Analyses} \label{sec:examples}
 
