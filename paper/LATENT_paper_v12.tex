@@ -107,20 +107,13 @@ by factors of 2--4 (Section~\ref{sec:background}).}
 % notes/REVIEW_20261129_adjudication.md (isotropic-bound table; TS 2-4x lower with bounds [0.001, 1000]);
 % chng[2] approved by the PI 5 Dec 2026 (the binning example 7.6 vs 9.6 stays in Sect. 6)
 
-The Fermitools \citep{2019ascl.soft05011F} provide the tools for this analysis. Packages such as fermipy
+\chg{The Fermitools \citep{2019ascl.soft05011F} provide the analysis software, and packages such as fermipy
 \citep{2017ICRC...35..824W}, Enrico \citep{2013ICRC...33.2784S}, easyFermi \citep{2022A&C....4000609D} and 3ML
-\citep{2015arXiv150708343V} combine these tools. An automated pipeline searches LAT data for counterparts of
-neutrino alerts \citep{2023arXiv230906164A}. The LAT Transient Factory has searched for counterparts of GRB triggers
-in real time since the first catalog. The standard ground processing also includes blind searches. The LAT
-Collaboration used automated scripts for 2FLGC \citep[Sects.~1, 3.2 and 3.6]{2019ApJ...878...52A}.
-FLaapLUC \citep{2018A&C....22....9L} issues rapid alerts on flux changes of predefined LAT sources from aperture photometry.
-These tools address discovery, monitoring and numerical analysis. Here we address the choices and checks involved
-in the detailed characterisation of individual transients.
-% src: 2FLGC text (2019ApJ...878...52A): Sect. 1 ("continual blind searches are performed as part of the standard
-% ground processing"), Sect. 3.2 ("LTF has been running continuously ever since, looking in real time for GRB
-% counterparts in LAT data"), Sect. 3.6 ("an automated analysis, which is implemented in a series of python scripts");
-% arXiv:1709.04065 abstract (FLaapLUC: Fermi Science Tools, aperture photometry, relative flux variations of
-% predefined sources, alerts for target-of-opportunity observations).
+\citep{2015arXiv150708343V} make it easier to use. These tools still leave the scientific choices to the analyst, and
+with them the checks that each choice was applied. An AI agent could carry out this routine work, provided that the
+method is written down and its execution is checked.}
+% chng[5] approved by the PI 5 Dec 2026: the discovery and alert pipelines (neutrino follow-up, LTF, ground-processing
+% searches, 2FLGC scripts, FLaapLUC) dropped from the introduction; the LTF stays in the rapid-response paragraph.
 
 AI agents now write and run analysis code in physics. NuSrcAgent runs IceCube neutrino source searches from requests
 in plain language and checks fits against fixed rules \citep{2026arXiv261133324Z}. Other agents support high-energy
