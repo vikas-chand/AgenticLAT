@@ -530,8 +530,7 @@ Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burs
 A researcher can describe the analysis in plain language, from which the coding agent writes a JSON request,
 or supply the request directly. In either case the request identifies at least the event, its time origin and
 position, and the event and spacecraft files. When using a coding agent, the researcher is consulted before a
-download or a change to a method default; the resulting request is checked against the supplied data
-(Section~\ref{sec:provenance}).
+download or a change to a method default; the resulting request is checked against the supplied data.
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md (minimum request)
 
 \paragraph{During the analysis.} \sublabel{sec:during}
@@ -579,8 +578,7 @@ hosts failed on different cases among the same 23 requests. To make the intermed
 inspectable, rather than relying on the final answer, LATENT assigns the numerical analysis to a
 deterministic engine with checks at several stages.
 
-The three safeguards shown in Figure~\ref{fig:roles} differ in how they are enforced. The engine checks its
-own execution (Section~\ref{sec:provenance}), and changes to it must pass the unit-test suite, which contained
+The three safeguards shown in Figure~\ref{fig:roles} differ in how they are enforced. The engine checks its own execution, and changes to it must pass the unit-test suite, which contained
 199 tests at commit 23e4c6a and runs without the Fermitools. Instructions on how
 to report results and when to consult the user are not enforced by the engine itself; the Stop hook provides
 a further check under specified conditions. 
