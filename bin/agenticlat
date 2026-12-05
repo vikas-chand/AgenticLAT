@@ -1,7 +1,7 @@
 #!/bin/zsh
 # AgenticLAT launcher: activates the conda env that holds fermitools + threeML,
 # exports the fermitools/CALDB variables, and runs `python -m agenticlat`.
-# Provenance: GRB 261029A results/lat/scripts/run_heavy.zsh (2026-10-29), generalised:
+# Provenance: the PI's earlier single-burst analysis (run_heavy.zsh), generalised:
 # the env name, conda location and repository path are no longer hard-coded.
 # Calling the env's python without this activation aborts on `import pyLikelihood`
 # (SIGABRT, exit 134; found in the Step 0 check, 2026-11-25).

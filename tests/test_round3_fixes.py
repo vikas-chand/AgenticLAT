@@ -339,7 +339,7 @@ class V3ReviewFixTests(unittest.TestCase):
                      ref_upper_limit=False) for r in (0.9999664704910427, 1.0060228316222133, 1.0010695193598584,
                                                       1.0022235610337549, 0.9969153735666932)]
         rows.append(dict(TS_ratio=1.37, flux_ratio=2.061895827617578, index_free=False, index_diff_sigma=float('nan'),
-                         agent_upper_limit=False, ref_upper_limit=True))    # GRB 261029A LC26
+                         agent_upper_limit=False, ref_upper_limit=True))    # a real case: upper limit in the reference
         c = _comparison_block({'label': 'ref'}, rows)
         self.assertEqual((c['n_matched'], c['n_TS'], c['n_flux'], c['n_flux_excluded_upper_limit']), (6, 6, 5, 1))
         self.assertAlmostEqual(c['median_flux_ratio'], 1.00107, places=5)

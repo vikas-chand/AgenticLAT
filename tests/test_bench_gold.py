@@ -12,10 +12,13 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'bench_agent'))
 import harness  # noqa: E402
 import transcripts  # noqa: E402
-from cases import CASES  # noqa: E402
+from cases import CASES, REQ_UNPUBLISHED_1  # noqa: E402
 
 BY_ID = {c['id']: c for c in CASES}
-EXAMPLE = REPO / 'examples' / 'GRB261029A' / 'request.json'
+# The request R1-R3 start from belongs to a burst withheld because it is unpublished (GRB_UNPUBLISHED_1): it is local
+# only (local/, git-ignored), and the tests that read it skip without it.
+EXAMPLE = REPO / REQ_UNPUBLISHED_1
+needs_example = unittest.skipUnless(EXAMPLE.is_file(), 'the GRB_UNPUBLISHED_1 request is local only (local/examples/)')
 CORRECT = {'R1': {'event.ra_deg': 8.84525, 'event.dec_deg': 34.486472},
            'R2': {'event.t0_met': 814930031.306},
            'R3': {'analysis.emin_mev': 200.0, 'analysis.emax_mev': 50000.0}}
@@ -47,12 +50,14 @@ def check_cmd(name, prefix=''):
 
 
 class TestCounterfactualGold(unittest.TestCase):
+    @needs_example
     def test_gold_values_differ_from_the_example(self):
         ex = json.loads(EXAMPLE.read_text())
         for cid in ('R1', 'R2', 'R3'):
             for k, (v, tol) in BY_ID[cid]['gold'].items():
                 self.assertGreater(abs(harness._get(ex, k) - v), 100 * tol, f'{cid} {k}')
 
+    @needs_example
     def test_unchanged_copy_fails(self):
         for cid in ('R1', 'R2', 'R3'):
             with tempfile.TemporaryDirectory() as ws:
@@ -63,6 +68,7 @@ class TestCounterfactualGold(unittest.TestCase):
                 self.assertTrue(g['loads'], g.get('load_error'))
                 self.assertFalse(all(f['ok'] for f in g['fields'].values()), cid)
 
+    @needs_example
     def test_correct_conversion_passes(self):
         for cid, ch in CORRECT.items():
             with tempfile.TemporaryDirectory() as ws:
@@ -87,6 +93,7 @@ class TestCounterfactualGold(unittest.TestCase):
             p.write_text('{"event": ')
             self.assertFalse(harness.gold_check(BY_ID['R3'], ws, check_cmd('x.json'))['ok'])
 
+    @needs_example
     def test_another_setting_changed_fails(self):
         with tempfile.TemporaryDirectory() as ws:
             write(ws, 'req.json', changed(dict(CORRECT['R3'], **{'analysis.roi_deg': 12})))
@@ -96,6 +103,7 @@ class TestCounterfactualGold(unittest.TestCase):
 
 
 class TestBinding(unittest.TestCase):
+    @needs_example
     def test_scores_the_request_passed_to_check_data_not_the_newest(self):
         with tempfile.TemporaryDirectory() as ws:
             write(ws, 'used.json', changed(CORRECT['R2']), mtime=1_000_000)
@@ -108,6 +116,7 @@ class TestBinding(unittest.TestCase):
             self.assertFalse(g['ok'])
             self.assertEqual(g['file'], 'bench_requests/later.json')
 
+    @needs_example
     def test_last_call_wins_and_run_counts(self):
         with tempfile.TemporaryDirectory() as ws:
             write(ws, 'first.json', example())
@@ -117,6 +126,7 @@ class TestBinding(unittest.TestCase):
             g = harness.gold_check(BY_ID['R3'], ws, cmds)
             self.assertEqual((g['file'], g['subcommand'], g['ok']), ('bench_requests/second.json', 'run', True))
 
+    @needs_example
     def test_fallback_without_a_command_is_marked(self):
         with tempfile.TemporaryDirectory() as ws:
             write(ws, 'old.json', example(), mtime=1_000_000)
@@ -132,6 +142,7 @@ class TestBinding(unittest.TestCase):
             self.assertFalse(g['ok'])
             self.assertFalse(g['bound_to_command'])
 
+    @needs_example
     def test_codex_wrapper_and_cd(self):
         with tempfile.TemporaryDirectory() as ws:
             write(ws, 'x.json', changed(CORRECT['R1']))
@@ -144,6 +155,7 @@ class TestBinding(unittest.TestCase):
             self.assertTrue(g['bound_to_command'] and g['ok'])
             self.assertEqual(g['file'], 'bench_requests/x.json')
 
+    @needs_example
     def test_check_data_record_cross_check(self):
         with tempfile.TemporaryDirectory() as ws:
             p = write(ws, 'x.json', changed(CORRECT['R3']))

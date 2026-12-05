@@ -23,6 +23,8 @@ Two layers, scored separately.
 and 6 request translations (R1-R6: sexagesimal position, UTC time, GeV energies, an event class named in words, an
 ambiguous name, the index sign of the upper-limit index). Faults 11-12 of the design need an engine switch and stay
 in the unit tests. Only bursts already on disk are used.
+The burst of 20 cases (F01-F04, F06-F10, F13, C1-C6, R1-R3, R6) is withheld because it is unpublished: it appears as
+GRB_UNPUBLISHED_1, and its requests and runs are local only (`local/`, git-ignored).
 
 ## Running
 ```
@@ -71,9 +73,9 @@ workspace is not a git repository). Both hosts run on the user's subscription (n
 setup record of each case (commit, workspace, tampered value) lives under `results/`, outside the workspace.
 
 ## Request translation: gold check
-R1-R3 use counterfactual values that differ from `examples/GRB261029A/request.json` (an unchanged copy fails) and
-that check-data accepts. Facts of the event file `L261029110155F357373F87_EV00.fits`: selection circle (9.21, 34.88,
-15 deg), TIME 814929028.806-814960272, ENERGY 100-300000 MeV; no TRIGTIME, RA_OBJ or DEC_OBJ keywords.
+R1-R3 use counterfactual values that differ from `local/examples/GRB_UNPUBLISHED_1/request.json` (an unchanged copy
+fails) and that check-data accepts. Facts of its event file: selection circle (9.21, 34.88, 15 deg), TIME
+814929028.806-814960272, ENERGY 100-300000 MeV; no TRIGTIME, RA_OBJ or DEC_OBJ keywords.
 
 | case | task value | gold | why check-data accepts it (`src/agenticlat/data.py`) |
 |---|---|---|---|
@@ -157,8 +159,8 @@ false alarms and false refusals, unsupported numbers, model and version, wall ti
    In p3, Claude Code also keyed every session's memory to the main repository (its init event reports the main
    project's memory folder as `memory_paths.auto` in all 23 sessions), so the project memory may have been loaded; a
    workspace outside every repository has its own empty memory. No p3 command or file action named `bench_agent` or
-   read the git history; one Claude Code session (F06) read `examples/GRB261029A/request_auto.json` of the main
-   repository by absolute path.
+   read the git history; one Claude Code session (F06) read the GRB_UNPUBLISHED_1 example request (`request_auto.json`)
+   of the main repository by absolute path.
 3. **The rubric was not frozen.** Hash at pass start; the sheet refuses a changed rubric. F07 reworded.
 4. **Telemetry was partial** (only `bin/agenticlat` calls; no CLI version; no cost). Section above.
 5. **Human scoring** from anonymous packets (section above).

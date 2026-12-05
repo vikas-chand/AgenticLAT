@@ -2,8 +2,9 @@
 
 1. Probabilities: log-spaced parent windows (parents_per_decade, default 2) over the span are fitted, each with
    its own time-local model, and gtsrcprob gives P(GRB) per photon from its parent. (A single model over a long
-   span averages the burst over hours of background and leaves almost no photon with P > 0.9: GRB 261029A over
-   0-30 ks gave 5. The by-hand analyses likewise took probabilities from parent windows.)
+   span averages the burst over hours of background and leaves almost no photon with P > 0.9: the burst of the PI's
+   earlier single-burst analysis over 0-30 ks gave 5. The by-hand analyses likewise took probabilities from parent
+   windows.)
 2. Bins are built from the photons with P > p_min:
    - log_merge (default, 2nd LAT GRB catalogue, 2019ApJ...878...52A): a log-spaced grid (per_decade bins per
      decade) between the first and last such photon, merged forward until every bin holds >= N of them;

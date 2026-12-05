@@ -271,7 +271,8 @@ class LocalizationTests(FileCase):
         self.assertAlmostEqual(loc.chi2_2dof(0.9), 4.60517, places=5)
 
     def test_parabolic_check(self):
-        # GRB 261029A, v8 (Hessian r90 0.0626): fails; with the gtfindsrc r90 of the same window: passes
+        # a window of the PI's earlier single-burst analysis, v8 (Hessian r90 0.0626): fails; with the gtfindsrc r90
+        # of the same window: passes
         self.assertFalse(loc.parabolic_check(0.6068, 0.0626, 8.01)['passed'])
         self.assertTrue(loc.parabolic_check(0.6068, loc.findsrc_radii(0.3769)['0.9'], 8.01)['passed'])
         self.assertTrue(loc.parabolic_check(0.087, 0.128, 2.16)['passed'])         # GRB 260226A v8
@@ -297,7 +298,7 @@ class LocalizationTests(FileCase):
         self.assertTrue(loc.tsmap_radii(ts, ra, dec, 30.0, 10.0, binsz)['open']['0.9'])
 
     def test_map_capped(self):
-        self.assertTrue(loc.map_capped(181.0, 220.7))          # GRB 261029A P05: stock gttsmap vs pyLikelihood
+        self.assertTrue(loc.map_capped(181.0, 220.7))          # a real capped case: stock gttsmap vs pyLikelihood
         self.assertFalse(loc.map_capped(220.2, 220.7))
         self.assertFalse(loc.map_capped(1158.0, 1163.0))       # within 1%
 

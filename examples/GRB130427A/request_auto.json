@@ -1,0 +1,34 @@
+{
+  "event": {
+    "name": "GRB 130427A",
+    "trigger_id": "bn130427324",
+    "t0_met": 388741629.42,
+    "t0_source": "FERMILGRB trigger_met",
+    "ra_deg": 173.14,
+    "dec_deg": 27.73,
+    "pos_err_deg": 0.04,
+    "position_source": "FERMILGRB ra/dec"
+  },
+  "data": {
+    "ft1": "../../data/sample/bn130427324/L261205021432DB143E6C88_EV00.fits",
+    "ft2": "../../data/sample/bn130427324/gll_1s_weekly_bn130427324.fits"
+  },
+  "analysis": {
+    "irf_key": "p8_transient010e",
+    "catalog_xml": "../../data/catalogs/gll_psc_v32.xml",
+    "exposure": "cube",
+    "windows": "auto",
+    "binning": {
+      "span": [
+        0.0,
+        42239.391999959946
+      ]
+    }
+  },
+  "gate": "human",
+  "evolution": {
+    "t0_met": 388741629.42,
+    "t0_source": "FERMILGRB trigger_met"
+  },
+  "note": "Automatic binning with the default (2nd LAT GRB catalogue) conventions over the span of the event file (0-42.2 ks): trigger time and position from the LAT GRB catalogue (FERMILGRB), 1-s spacecraft rows cut from the HEASARC weekly files, livetime-cube exposure. Data: scripts/fetch_lat_data.py --catalog data/catalog/fermilgrb.csv --weekly-1s bn130427324 (the LAT data server names the event file per query; set ft1 to the name you receive)."
+}

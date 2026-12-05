@@ -197,8 +197,9 @@ def run(req, out, run_status=None, stages=None):
             binning_info.update(p0=bjd['params'].get('p0'), bb_input=bjd['params'].get('bb_input'),
                                 n_bb_input=bjd['bayesian_blocks'].get('n_input'))
     # a window with no exposure (no good time, or no source response) is set aside: flagged in the light curve with no
-    # flux or limit, listed in the issues, and the run still completes (v8 GRB 261029A light curve: LC26 lies after the
-    # ROI reached the zenith limit); any other unaccepted status is a failure
+    # flux or limit, listed in the issues, and the run still completes (a v8 light curve of the PI's earlier
+    # single-burst analysis: one window lies after the ROI reached the zenith limit); any other unaccepted status is a
+    # failure
     from .issues import SET_ASIDE
     set_aside = [r['name'] for r in rows if r['status'] in SET_ASIDE]
     failed = [r['name'] for r in rows if r['status'] not in ('ok',) + SET_ASIDE]

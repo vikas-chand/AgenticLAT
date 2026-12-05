@@ -19,7 +19,7 @@
     "emin_mev": 100,
     "emax_mev": 100000,
     "ts_detect": 25,
-    "catalog_xml": "../../data/catalog/gll_psc_v32.xml",
+    "catalog_xml": "../../data/catalogs/gll_psc_v32.xml",
     "windows": [
       {
         "name": "BB1",

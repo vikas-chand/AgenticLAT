@@ -10,9 +10,6 @@ referee package (`scripts/make_referee_package.py`).
 | `v8_GRB260226A_auto.pdf` | GRB 260226A, automatic windows |
 | `v8_GRB260226A_bb.pdf` | GRB 260226A, by-hand Bayesian-block bins, decay origin at the GBM trigger |
 | `v8_Banerjee_bins.pdf` | GRB 260226A in the 14 bins of Banerjee et al. (2026), their band and event class |
-| `v8_GRB261029A_auto.pdf` | GRB 261029A from trigger time and position (rapid-response demonstration) |
-| `v8_GRB261029A_auto_limb.pdf` | GRB 261029A, limb option (per-photon zenith cut), a check |
-| `v8_GRB261029A_lc_matched30s.pdf` | GRB 261029A, earlier analysis's windows and 30-s spacecraft file (matched settings) |
 | `v8_bn180720598_catalog.pdf`, `v8_bn190114873_catalog_limb.pdf` | catalogue windows of GRB 180720B and GRB 190114C (limb mode) |
 | `pilot_v8_*_catalog.pdf`, `pilot_v8_*_auto.pdf` | the ten-burst comparison with the second LAT GRB catalogue (catalogue windows and automatic windows) |
 

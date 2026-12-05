@@ -5,7 +5,7 @@ AICc = AIC + 2k(k+1)/(n-k-1) with k = 2 (PL) and 4 (BPL) and n = windows in the 
 Delta AICc = Delta AIC - [2*4*5/(n-5) - 2*2*3/(n-3)]. The engine applies its preference rule to AIC; this reports AICc.
 
   python scripts/aicc_check.py runs/pilot_v8/*_auto runs/v8/GRB260226A_auto runs/v8/GRB260226A_bb runs/v8/Banerjee_bins \
-      runs/v8/GRB261029A_auto_limb > runs/pilot_v8/aicc_check.txt
+      > runs/pilot_v8/aicc_check.txt
 """
 import json
 import sys

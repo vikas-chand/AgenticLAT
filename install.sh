@@ -294,8 +294,8 @@ done
 echo "8. Example inputs (not downloaded by this script)"
 in_env python -B - <<'PY' || true
 import json, os
-reqs = ['examples/GRB260226A/request_auto.json', 'examples/GRB261029A/request_auto.json']
-cat = 'data/catalog/gll_psc_v32.xml'
+reqs = ['examples/GRB260226A/request_auto.json', 'examples/GRB130427A/request_auto.json']
+cat = 'data/catalogs/gll_psc_v32.xml'
 if os.path.isfile(cat):
     print(f'  ok    {cat} ({os.path.getsize(cat) / 1e6:.1f} MB)')
 else:

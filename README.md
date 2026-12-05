@@ -37,7 +37,7 @@ launcher, and reports what is missing. It downloads no LAT data.
 After installation, open the LATENT folder and ask, for example,
 
 ```text
-Analyze GRB 261029A from its trigger time and position
+Analyze GRB 130427A from its trigger time and position
 ```
 
 The agent then follows `AGENTS.md` and the skill [`skills/fermi-lat-agent/SKILL.md`](skills/fermi-lat-agent/SKILL.md):
@@ -45,7 +45,7 @@ The agent then follows `AGENTS.md` and the skill [`skills/fermi-lat-agent/SKILL.
 1. It writes a request JSON for the burst: its name, trigger time (mission elapsed time, MET), position and their
    sources, the paths of the LAT event (FT1) and spacecraft (FT2) files and of the 4FGL catalogue XML, and a time
    span for automatic binning. The trigger time and position come from you (for example from the GCN circular) or
-   from an existing request; [`examples/`](examples) holds requests for GRB 260226A and GRB 261029A.
+   from an existing request; [`examples/`](examples) holds requests for GRB 260226A and GRB 130427A.
 2. It needs the data on disk: LATENT analyses local files, and `run` downloads nothing. If files are missing, the
    agent names each file, its source (the FSSC LAT data server or HEASARC; see
    [data attribution](docs/data_attribution.md)) and its size, and downloads only after your OK.
@@ -143,10 +143,9 @@ An analysis outside this list can be written as an extension (see [Extensions](#
 
 ## Examples from the paper
 
-- **GRB 261029A: rapid response.** The request named the GBM trigger time, a position, the event and spacecraft
-  files, a span of 0–30 ks and an ROI of 10°, and no windows; the automatic run went from the command to verified
-  products in minutes. The run was scripted, with the data on disk
-  ([`examples/GRB261029A/request_auto.json`](examples/GRB261029A/request_auto.json)).
+- **GRB 130427A: from the trigger time and position.** The request names the trigger time and position of the LAT
+  GRB catalogue (FERMILGRB), the event file and the 1-s spacecraft file, the span of the event file (0–42 ks), and no
+  windows ([`examples/GRB130427A/request_auto.json`](examples/GRB130427A/request_auto.json)).
 - **GRB 260226A: a sustained soft spectrum found automatically.** The soft-spectrum screen, which runs on every
   burst, flagged a sustained soft LAT spectrum; the screen was developed on this burst, so this is not an
   independent test. The decay index depends on the assumed T0, and the preference for spectral curvature is weak
@@ -268,12 +267,12 @@ statistic (flux only over windows detected in both analyses; index only where it
 
 | Reference case | TS ratio (n) | Flux ratio (n) | Largest index difference / combined error (n) | Source |
 | --- | ---: | ---: | ---: | --- |
-| GRB 261029A, earlier analysis, matched settings (30-s spacecraft file) | 1.0002 (6) | 1.0011 (5) | 0.0049 (5) | `runs/v8/GRB261029A_lc_matched30s` |
 | GRB 260226A, by-hand Bayesian-block bins, agent defaults | 0.9939 (9) | 1.0069 (9) | 0.2386 (9) | `runs/v8/GRB260226A_bb` |
 | GRB 260226A, bins of Banerjee et al. (2026) | 0.8872 (14) | 1.0623 (14) | 0.3682 (12) | `runs/v8/Banerjee_bins` |
 | GRB 180720B, LAT GRB catalog windows | 0.7111 (3) | 0.9889 (3) | 0.1129 (3) | `runs/v8/bn180720598_catalog` |
 | GRB 190114C, LAT GRB catalog windows, limb mode | 0.7410 (3) | 0.9929 (3) | 0.4640 (3) | `runs/v8/bn190114873_catalog_limb` |
 | Ten LAT GRB catalog bursts (pilot), 28 windows | 0.8115 (28) | 1.0058 (27) | see `catalog_windows.ecsv` | `runs/pilot_v8/compare/catalog_summary.json` |
+<!-- GRB 130427A row after the v10 reruns -->
 
 The published-bin reference identifies
 [Banerjee et al. (2026), arXiv:2607.26129, Table S1](https://arxiv.org/abs/2607.26129)

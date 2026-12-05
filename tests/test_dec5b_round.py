@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import sys
 import types
 import unittest
@@ -21,7 +22,20 @@ from support import ROOT, FileCase, minimal_request
 
 from agenticlat import binning, cli, issues, localize as loc, request
 
-PG_SOURCE = Path.home() / 'Desktop/Projects/GRB261029A/ported/tools/profile_grid.py'
+def _profile_grid_source():
+    """The original of profile_grid.py (it lies outside the repository): the environment variable
+    AGENTICLAT_PROFILE_GRID_SOURCE, else the key profile_grid_source of the git-ignored local/paths.json; None when
+    neither names a path."""
+    p = os.environ.get('AGENTICLAT_PROFILE_GRID_SOURCE')
+    if not p:
+        try:
+            p = json.loads((ROOT / 'local' / 'paths.json').read_text()).get('profile_grid_source')
+        except (OSError, ValueError, AttributeError):
+            p = None
+    return Path(p).expanduser() if p else None
+
+
+PG_SOURCE = _profile_grid_source()
 PG_COPY = ROOT / 'src' / 'agenticlat' / 'profile_grid.py'
 
 
@@ -69,15 +83,18 @@ class ProfileGridCopyTests(unittest.TestCase):
         data = PG_COPY.read_bytes()
         head, body = data.split(b'\n', 7)[:7], data.split(b'\n', 7)[7]
         text = b'\n'.join(head).decode()
-        self.assertIn('GRB261029A/ported/tools/profile_grid.py', text)
+        self.assertIn("SOURCE: the PI's earlier analysis tools (profile_grid.py)", text)
         self.assertIn('72671d4179f2d0daf666eb663f5fef5f', text)          # md5 of the source
         self.assertEqual(hashlib.md5(body).hexdigest(), '99b38ff91e8be79ebf99e4c850ea2e22')
-        forbid = [x.strip() for x in (ROOT / 'notes' / 'release_forbidden.txt').read_text().splitlines()
-                  if x.strip() and not x.startswith('#')]
+        listed = ROOT / 'notes' / 'release_forbidden.txt'           # git-ignored: present on the PI's machine only
+        forbid = [x.strip() for x in listed.read_text().splitlines()
+                  if x.strip() and not x.startswith('#')] if listed.is_file() else []
         for f in forbid:
             self.assertNotIn(f.encode(), data)
 
-    @unittest.skipUnless(PG_SOURCE.is_file(), 'the PI source tree is not on this machine')
+    @unittest.skipUnless(PG_SOURCE is not None and PG_SOURCE.is_file(),
+                         'the original of profile_grid.py is not named here (AGENTICLAT_PROFILE_GRID_SOURCE or '
+                         'local/paths.json) or not on this machine')
     def test_body_equals_source_lines_4_on(self):
         src = PG_SOURCE.read_bytes()
         self.assertEqual(hashlib.md5(src).hexdigest(), '72671d4179f2d0daf666eb663f5fef5f')
@@ -634,7 +651,8 @@ class RunChainTests(FileCase):
 
 
 class ReportNoExposureTests(IssueFolder):
-    """A requested window with no exposure no longer fails the report (v8 GRB 261029A light curve, LC26)."""
+    """A requested window with no exposure no longer fails the report (a v8 light curve of the PI's earlier
+    single-burst analysis)."""
 
     def test_report_completes_with_the_window_set_aside(self):
         from agenticlat import report

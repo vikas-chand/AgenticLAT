@@ -1,6 +1,6 @@
 """fit: unbinned likelihood in one time window (PowerLaw2 source + diffuse + frozen field).
 
-Provenance: GRB 261029A results/lat/scripts/fit_window.py (2026-10-29), itself from
+Provenance: the PI's earlier single-burst analysis (fit_window.py), itself from
 an earlier single-burst analysis (fit_lat_bin.py) and LATBright GRB 260226A s01j. Kept unchanged:
 - the gtburst LATData chain and its native Minuit optimiser;
 - a livetime cube per window from an FT2 subset of +-300 s (gtltcube zmax=180, because the
@@ -146,8 +146,8 @@ def _fit(req, row, work, summary):
 
         def _doLikelihood(self, xmlmodel, tsmin, emin, emax, clul=.95):
             if an['exposure'] == 'direct':
-                # point-source exposure by direct FT2 integration (expCube=None), as in the GRB 261029A record's
-                # final fits (results/lat/scripts/refit_direct.py); diffuse sources keep the exposure map
+                # point-source exposure by direct FT2 integration (expCube=None), as in the final fits of the PI's
+                # earlier single-burst analysis (refit_direct.py); diffuse sources keep the exposure map
                 import UnbinnedAnalysis as UA
                 self.obs = UA.UnbinnedObs(self.eventFile, self.ft2File, expMap=self.exposureMap, expCube=None,
                                           irfs=self.irf)

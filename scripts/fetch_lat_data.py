@@ -48,7 +48,7 @@ def get(url, dest):
 
 
 WEEKLY_1S = 'https://heasarc.gsfc.nasa.gov/FTP/fermi/data/lat/weekly/1s_spacecraft/'
-W961_START_MET = 814924805.0          # 2026-10-29 00:00:00 UTC (week 961 per the FSSC timeline; GRB 261029A's week)
+W961_START_MET = 814924805.0          # 2026-10-29 00:00:00 UTC (week 961 per the FSSC timeline)
 
 
 def _week(met):

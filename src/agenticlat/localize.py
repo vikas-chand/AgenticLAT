@@ -2,7 +2,7 @@
 replaced, with a Fermitools gttsmap TS map.
 
 PI, 5 Dec 2026: "If an existing tool does this, use it". This replaces the engine's own Nelder-Mead search and Hessian
-radius (ported from the GRB 261029A record). Statistical radii only: no systematic is folded in.
+radius (ported from the PI's earlier single-burst analysis). Statistical radii only: no systematic is folded in.
 
 Steps and tools. Each gt tool is run as a command line with key=value arguments through subprocess, as prepare.py and
 likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
@@ -16,9 +16,9 @@ likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
    GRB position in the model file, which the engine sets to the request position. The tool's ra/dec parameters are
    used only when the target is missing from the model. Search arguments: optimizer=MINUIT ftol=1e-10 reopt=yes
    atol=1e-3 toltype=ABS posacc=1e-2, as in the PI's earlier localisation pipeline (localize_validated.run_gtfindsrc,
-   used for GRB 261029A). clobber=no, because with clobber=yes the tool rewrites srcmdl. Exposure: expcube=none for
-   analysis.exposure 'direct' (point-source exposure by FT2 integration, as UnbinnedObs(expCube=None) in the window
-   fits), else the window's livetime cube.
+   used for his earlier single-burst analysis). clobber=no, because with clobber=yes the tool rewrites srcmdl.
+   Exposure: expcube=none for analysis.exposure 'direct' (point-source exposure by FT2 integration, as
+   UnbinnedObs(expCube=None) in the window fits), else the window's livetime cube.
    The error radius is the tool's own (Likelihood/src/gtfindsrc/gtfindsrc.cxx, findSrc::errEst). The tool fits
    -lnL = a + AA r^2 by least squares to the trial points within Delta(-lnL) < 2 of the best one, and reports
    r = 1.51 / sqrt(2 AA). The constant 1.51 ~ sqrt(chi2_2dof(0.68)) = 1.5096, so r is the 68% radius of a circular
@@ -41,11 +41,11 @@ likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
    are recorded beside them. A map is valid when:
    - it is not capped. The stock test source is a PowerLaw with Prefactor <= 1e-6 ph cm^-2 s^-1 MeV^-1 at 100 MeV and
      index in [-3.5, -1] (Likelihood/src/TsMap/TsMap.cxx, setPointSourceSpectrum). A burst brighter than that cannot be
-     represented, which is why the PI's earlier GRB 261029A analysis replaced it (profile_grid.py). The map counts as
+     represented, which is why the PI's earlier single-burst analysis replaced it (profile_grid.py). The map counts as
      capped when its maximum falls below peak_TS by more than max(1, 1% of peak_TS);
    - its 90% region is closed (does not reach the map edge).
 7. A capped gttsmap map is replaced by the PI's earlier code, profile_grid.run_map (agenticlat/profile_grid.py, a byte
-   copy of ~/Desktop/Projects/GRB261029A/ported/tools/profile_grid.py; PI decision, 5 Dec 2026). It keeps the TsMap
+   copy of profile_grid.py of the PI's earlier analysis tools; PI decision, 5 Dec 2026). It keeps the TsMap
    algorithm (null fit, the GRB moved over the grid, nuisance parameters refitted, TS = 2 Delta lnL) in native
    pyLikelihood with the window's own GRB spectrum, so the flux is not capped. Same grid as the capped map (centre,
    pixels, size; enlarged twice at most while the 90% region is open), same radii (Delta TS 4.605 at 90%), same
@@ -98,7 +98,7 @@ METHOD = 'Fermitools gtfindsrc (position, error radius), pyLikelihood TS at the 
          "PI's earlier profile_grid.run_map"
 PROFILE_GRID_LABEL = "profile_grid (PI's earlier code)"
 PROFILE_GRID_SOURCE = dict(module='agenticlat.profile_grid',
-                           source='~/Desktop/Projects/GRB261029A/ported/tools/profile_grid.py',
+                           source="the PI's earlier analysis tools (profile_grid.py)",
                            source_md5='72671d4179f2d0daf666eb663f5fef5f',
                            copied='lines 4-95 byte for byte (md5 99b38ff91e8be79ebf99e4c850ea2e22)')
 # GRB PowerLaw of the PI's earlier pipeline (localize_validated.write_base_model): Prefactor scale and bounds, Scale

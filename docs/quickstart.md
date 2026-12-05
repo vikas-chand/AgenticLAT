@@ -25,8 +25,8 @@ the request's own folder.
 
 | Request | Input files it names |
 | --- | --- |
-| `examples/GRB260226A/request_auto.json` | `data/GRB260226A/`: LAT event file (FT1) `gll_ft1_tr_bn260226443_v00.fit`, spacecraft file (FT2, 30-s rows) `gll_ft2_tr_bn260226443_v00.fit`, 1-s pointing file `gll_pt_bn260226443_v00.fit`; `data/catalog/gll_psc_v32.xml` |
-| `examples/GRB261029A/request_auto.json` | `data/GRB261029A/`: an event file from the LAT data server; `data/GRB261029A_1s/`: a 1-s spacecraft file cut from the HEASARC weekly files; `data/catalog/gll_psc_v32.xml` |
+| `examples/GRB260226A/request_auto.json` | `data/GRB260226A/`: LAT event file (FT1) `gll_ft1_tr_bn260226443_v00.fit`, spacecraft file (FT2, 30-s rows) `gll_ft2_tr_bn260226443_v00.fit`, 1-s pointing file `gll_pt_bn260226443_v00.fit`; `data/catalogs/gll_psc_v32.xml` |
+| `examples/GRB130427A/request_auto.json` | `data/sample/bn130427324/`: an event file from the LAT data server and a 1-s spacecraft file cut from the HEASARC weekly files (`scripts/fetch_lat_data.py --catalog data/catalog/fermilgrb.csv --weekly-1s bn130427324`); `data/catalogs/gll_psc_v32.xml` |
 | `examples/Banerjee2026_GRB260226A/request.json` | the GRB 260226A files above; the published table `reference.ecsv` ships with the request |
 
 Place the files, or symbolic links to them, at these paths. With other files, copy the request to a new folder
@@ -58,17 +58,18 @@ print(s['run_status']); print(json.dumps(s['headline']['lat_detection'], indent=
 The light curve is `runs/GRB260226A_auto/report/lightcurve.ecsv` and its figure `report/figA_lightcurve.png`; the
 README lists every product.
 
-## 3. GRB 261029A: from the trigger time and position
+## 3. GRB 130427A: from the trigger time and position
 
 ```bash
 bin/agenticlat run \
-  --request examples/GRB261029A/request_auto.json \
-  --out runs/GRB261029A_auto \
+  --request examples/GRB130427A/request_auto.json \
+  --out runs/GRB130427A_auto \
   --jobs 6
 ```
 
-The request names only the GBM trigger time, the position, the event and spacecraft files, a span of 0–30 ks and an
-ROI of 10°, with no windows: the rapid-response case of the paper.
+The request names only the trigger time and position of the LAT GRB catalogue (FERMILGRB), the event file, the 1-s
+spacecraft file and the span of the event file (0–42 ks), with no windows. The LAT data server names the event file
+per query: set `ft1` to the name you receive.
 
 ## 4. Comparison with a published light curve
 
@@ -82,8 +83,8 @@ bin/agenticlat run \
 The request uses the 14 bins, the energy band (0.1–1 GeV), the event class and the detection threshold of Table S1
 of Banerjee et al. (2026, [arXiv:2607.26129](https://arxiv.org/abs/2607.26129)). The window-by-window comparison is
 in `runs/Banerjee_bins/report/comparison.ecsv` and `report/fig_agent_vs_reference.png`, and its medians in
-`summary.json` under `comparison`. `examples/GRB260226A/request.json` (nine Bayesian-block windows) and
-`examples/GRB261029A/request.json` (six windows) compare with earlier analyses in the same way.
+`summary.json` under `comparison`. `examples/GRB260226A/request.json` (nine Bayesian-block windows) compares with an
+earlier analysis in the same way.
 
 ## 5. Verify a run
 
@@ -124,7 +125,7 @@ the README (Steps); the skill gives a check after each one.
 
 ```bash
 bin/agenticlat catalog-requests --catalog data/catalog/fermilgrb.csv --data-root data/sample \
-  --catalog-xml data/catalog/gll_psc_v32.xml --out runs/bench/requests --bn bn180720598
+  --catalog-xml data/catalogs/gll_psc_v32.xml --out runs/bench/requests --bn bn180720598
 bin/agenticlat batch runs/bench/requests/*.json --out-root runs/bench --jobs 4
 bin/agenticlat catalog-compare --runs runs/bench --catalog data/catalog/fermilgrb.csv --out runs/bench/compare
 ```

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_CASES = ('GRB260226A', 'Banerjee2026_GRB260226A', 'GRB261029A')
+PUBLIC_CASES = ('GRB260226A', 'Banerjee2026_GRB260226A', 'GRB130427A')
 
 
 def minimal_request():

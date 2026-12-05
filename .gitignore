@@ -30,3 +30,6 @@ bench_agent/results/
 
 # session log (local)
 supervision.md
+
+# local-only material (unpublished bursts, machine paths): never in the public repository
+local/
