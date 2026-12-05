@@ -166,11 +166,11 @@ published results LATENT reproduces, which failures it catches and how its resul
 % v13: PI decision (b), 5 Dec: LATENT is request-driven; no automatic notice listener, no analysis "before a
 % researcher examines the data"; wording of this paragraph set by the PI via the coordinator (5 Dec)
 
-In Section~\ref{sec:design} we describe the design of LATENT: its three layers and the division of
-responsibility, the analysis method, the measurements, the provenance checks and the course of an analysis
-from the request to the report. Section~\ref{sec:reliability} explains the safeguards. Section~\ref{sec:examples}
-presents the benchmark, the automatic identification of a sustained soft spectrum and the analysis from the trigger time and position, and Section~\ref{sec:validation} the validation. We summarise the results in
-Section~\ref{sec:population} and discuss the limitations and future work in Section~\ref{sec:limits}. \chg{Supplement
+\chg{Section~\ref{sec:design} gives an overview of LATENT: its architecture, the analysis it performs and the
+workflow from the request to the report. Section~\ref{sec:reliability} describes the safeguards that make its results
+reliable and the tests of those safeguards. Section~\ref{sec:examples} presents three example analyses and
+Section~\ref{sec:validation} the validation against earlier analyses and the LAT GRB catalog. We summarise the
+results in Section~\ref{sec:population} and discuss the limitations and future work in Section~\ref{sec:limits}.} \chg{Supplement
 S1 holds the cadence and convergence tests, the experiments and their settings, and the records of development.}
 % v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
 
@@ -233,7 +233,7 @@ a result returned. An accepted request runs without approval steps; a change of 
 % analyses we reproduce" replaced by "approved by a LAT expert when written or revised" (PI decision (a)); caption:
 % the three forward pointers (Sects. 2.4, 3.1, 2.5.3) removed by the PI's style rule, text otherwise unchanged
 
-\subsection{Analysis method} \label{sec:contract}
+\subsection{Analysis} \label{sec:contract}
 % v13: v12 Sect. 2 ("Analysis Contract"); its subsections 2.1-2.4 are paragraphs of 2.2 without headings (PI, 5 Dec,
 % second set), each keeping its label; "contract" removed (PI decision (c)); labels sec:contract and tab:contract kept
 
@@ -362,7 +362,7 @@ default origin of the decay fit.\label{sec:origins}
 % src: docs/PLUGIN_CONTRACT.md (evolution.t0_met: decay origin only; timing uses event.trigger_met, else
 % event.t0_met); notes/REVIEW3_round3_adjudication.md (PI decision B)
 
-\subsection{Measurements} \label{sec:methods}
+\sublabel{sec:methods}
 % v13: v12 Sect. 5 ("Methods"); its subsections 5.1-5.7 are run-in \paragraph headings of 2.3 (PI, 5 Dec, second set),
 % labels kept; text unchanged apart from the edits logged in paper/CHANGES_v12_to_v13.md
 
