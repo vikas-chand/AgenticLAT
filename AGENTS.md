@@ -25,8 +25,9 @@ Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or fai
 - Report only numbers that exist in the run's files. Say so when something could not be verified.
 - Before reporting numbers from a run folder you did not make in this session, run
   `bin/agenticlat verify --out <folder>`. If it reports DRIFTED or MISSING products or an incomplete run, say so
-  and do not present the affected numbers as results. (Claude Code enforces this with a Stop hook in
-  `.claude/settings.json`; other hosts follow this rule.)
+  and do not present the affected numbers as results. (A Stop hook enforces this in Claude Code,
+  `.claude/settings.json`, and in Codex, `.codex/hooks.json`, once the user trusts it with `/hooks`; other hosts
+  follow this rule.)
 - Ask the user before changing a method default (background treatment, exposure, binning, reference time T0).
 - A request the engine does not support: never edit `src/agenticlat` or a check to serve it. Offer an extension
   instead (`extensions/README.md`): its own folder copied from `extensions/_template`, run with

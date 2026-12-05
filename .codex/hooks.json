@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'd=\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)\"; python3 \"$d/bin/hooks/verify_before_report.py\"'",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -6,6 +6,9 @@ Per burst, into data/sample/<bn>/:
   present), 15 deg around the catalogue position, 100 MeV-100 GeV, from T0 - 100 s to T0 + max(10 ks, 1.2 tl1 + 1 ks);
   the 30-s spacecraft file of the same query.
 - 1-s pointing: gll_pt_<bn>_v*.fit from HEASARC fermi/data/lat/triggers/<year>/<bn>/current/ when it exists.
+- 1-s pointing for the whole analysis span (PI 5 Dec 2026, 3rd-round review of the paper): the HEASARC weekly
+  1-s spacecraft file(s) covering T0 - 200 s to the end of the event query + 200 s, cached in data/weekly_1s/, cut to
+  data/sample/<bn>/gll_1s_weekly_<bn>.fits (FT2 format, all columns) with a .json record (`--weekly-1s`).
 Pattern of the FSSC query from Projects/FBOTs_LAT/data/download_ft1_windows.py (ported, not imported).
 Writes data/sample/<bn>/FETCH.json (query, files, sizes, sha256). Already fetched bursts are skipped.
 
@@ -42,6 +45,63 @@ def get(url, dest):
             for chunk in r.iter_content(1 << 16):
                 fh.write(chunk)
     return dest
+
+
+WEEKLY_1S = 'https://heasarc.gsfc.nasa.gov/FTP/fermi/data/lat/weekly/1s_spacecraft/'
+W961_START_MET = 814924805.0          # 2026-10-29 00:00:00 UTC (week 961 per the FSSC timeline; GRB 261029A's week)
+
+
+def _week(met):
+    return int((met - W961_START_MET) // 604800.0) + 961
+
+
+def weekly_1s(bn, t0, t1, root, cache, listing=None):
+    """Cut the 1-s spacecraft rows covering [t0, t1] (MET) from the HEASARC weekly files into
+    root/<bn>/gll_1s_weekly_<bn>.fits; checks the actual file coverage and fetches the neighbouring week if needed."""
+    from astropy.io import fits
+    from astropy.table import Table, vstack
+    d, cache = Path(root) / bn, Path(cache)
+    out = d / f'gll_1s_weekly_{bn}.fits'
+    if out.exists():
+        return json.loads(Path(str(out) + '.json').read_text())
+    cache.mkdir(parents=True, exist_ok=True)
+    listing = listing or requests.get(WEEKLY_1S, timeout=120).text
+    weeks, parts, used = sorted({_week(t0) - 1, _week(t0), _week(t1), _week(t1) + 1}), [], []
+    for w in weeks:
+        names = sorted(set(re.findall(rf'href="(lat_1sec_spacecraft_weekly_w{w:03d}_p\d+_v\d+\.fits)"', listing)))
+        if not names:
+            continue
+        f = cache / names[-1]
+        if not f.exists():
+            get(WEEKLY_1S + names[-1], f)
+        with fits.open(f) as h:
+            s = h['SC_DATA'].data
+            if s['STOP'].max() < t0 or s['START'].min() > t1:
+                continue
+        tab = Table.read(f, hdu='SC_DATA')
+        parts.append(tab[(tab['STOP'] > t0) & (tab['START'] < t1)])
+        used.append(dict(name=f.name, sha256=sha256(f)))
+    if not parts:
+        raise RuntimeError(f'{bn}: no weekly 1-s file covers {t0:.0f}-{t1:.0f}')
+    tab = vstack(parts)
+    tab.sort('START')
+    keep = [0] + [i for i in range(1, len(tab)) if tab['START'][i] >= tab['STOP'][i - 1] - 1e-6]   # drop overlaps
+    tab = tab[keep]
+    with fits.open(cache / used[0]['name']) as h:
+        prim, hdr = h[0].copy(), h['SC_DATA'].header
+    hdu = fits.BinTableHDU(tab, name='SC_DATA')
+    for k in ('TELESCOP', 'INSTRUME', 'OBSERVER', 'MJDREFI', 'MJDREFF', 'TIMEUNIT', 'TIMESYS', 'TIMEREF', 'TIMEZERO'):
+        if k in hdr:
+            hdu.header[k] = hdr[k]
+    hdu.header['TSTART'], hdu.header['TSTOP'] = float(tab['START'].min()), float(tab['STOP'].max())
+    fits.HDUList([prim, hdu]).writeto(out)
+    gaps = [(float(a), float(b)) for a, b in zip(tab['STOP'][:-1], tab['START'][1:]) if b - a > 1.5]
+    rec = dict(bn=bn, source='HEASARC weekly 1-s spacecraft files', weekly_files=used, span_MET=[t0, t1],
+               rows=len(tab), covered_MET=[float(tab['START'].min()), float(tab['STOP'].max())],
+               n_gaps_over_1p5s=len(gaps), sha256=sha256(out))
+    Path(str(out) + '.json').write_text(json.dumps(rec, indent=1))
+    print(f"{bn}: 1-s pointing {len(tab)} rows from {', '.join(u['name'] for u in used)}; {len(gaps)} gaps > 1.5 s")
+    return rec
 
 
 def catalogue(path):
@@ -101,10 +161,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--catalog', required=True)
     ap.add_argument('--root', default=str(REPO / 'data' / 'sample'))
+    ap.add_argument('--weekly-1s', action='store_true', help='also cut 1-s pointing from the weekly files')
+    ap.add_argument('--cache', default=str(REPO / 'data' / 'weekly_1s'))
     ap.add_argument('bns', nargs='+')
     a = ap.parse_args(argv)
     cat = catalogue(a.catalog)
     total = 0
+    listing = requests.get(WEEKLY_1S, timeout=120).text if a.weekly_1s else None
     for bn in a.bns:
         if bn not in cat:
             print(f'{bn}: not in the catalogue table')
@@ -112,6 +175,9 @@ def main(argv=None):
         try:
             rec = fetch(bn, cat[bn], Path(a.root))
             total += sum(x['bytes'] for x in rec['files'])
+            if a.weekly_1s:
+                q = [float(x) for x in rec['query']['timefield'].split(',')]
+                weekly_1s(bn, q[0] - 200.0, q[1] + 200.0, a.root, a.cache, listing)
         except Exception as exc:
             print(f'{bn}: FAILED {exc}')
     print(f'total {total / 1e6:.1f} MB')

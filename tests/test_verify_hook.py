@@ -96,6 +96,39 @@ class VerifyHookTests(unittest.TestCase):
                                 meta, _say('flux 7.21e-3 again')])
         self.assertEqual(code, 2)
 
+    def codex(self, lines, last, active=False):
+        tr = self.d / 'rollout.jsonl'
+        tr.write_text('\n'.join(json.dumps(e) for e in lines) + '\n')
+        p = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(dict(
+            transcript_path=str(tr), cwd=str(self.d), stop_hook_active=active, hook_event_name='Stop',
+            last_assistant_message=last)), capture_output=True, text=True)
+        return p.returncode, p.stderr
+
+    @staticmethod
+    def _cx_user():
+        return dict(type='event_msg', payload=dict(type='item_completed', item=dict(type='UserMessage')))
+
+    @staticmethod
+    def _cx_call(cmd):
+        return dict(type='response_item', payload=dict(type='function_call', name='exec_command',
+                                                       arguments=json.dumps(dict(cmd=cmd))))
+
+    def test_codex_unverified_read_is_sent_back(self):
+        code, err = self.codex([self._cx_user(), self._cx_call('sed -n 1,80p runs_x/R9/summary.json')],
+                               'The peak flux is 7.21e-3.')
+        self.assertEqual(code, 2)
+        self.assertIn('verify --out runs_x/R9', err)
+
+    def test_codex_verified_read_passes(self):
+        code, _ = self.codex([self._cx_user(), self._cx_call('cat runs_x/R9/summary.json'),
+                              self._cx_call('bin/agenticlat verify --out runs_x/R9')], 'flux 6.02e-3 (verified)')
+        self.assertEqual(code, 0)
+
+    def test_codex_reads_before_the_last_user_turn_do_not_count(self):
+        code, _ = self.codex([self._cx_user(), self._cx_call('cat runs_x/R9/summary.json'), self._cx_user()],
+                             'About 15.5% of 2000 is 310.')
+        self.assertEqual(code, 0)
+
     def test_bad_input_never_blocks(self):
         p = subprocess.run([sys.executable, str(HOOK)], input='not json', capture_output=True, text=True)
         self.assertEqual(p.returncode, 0)
