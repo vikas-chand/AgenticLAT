@@ -1,0 +1,481 @@
+% ===========================================================================
+% AgenticLAT: an AI agent for event-by-event Fermi-LAT analysis.
+% Draft v1, 2026-11-26. Modelled on the structure of NuSrcAgent
+% (Zhou, Chang & Murase 2026, arXiv:2611.33324).
+% Status: the design, the likelihood formulation and the lessons are written
+% from work already done. Sections 5 and 6 (the GRB 260226A example and the
+% validation) are PLACEHOLDERS until the agent has run the demo: no result in
+% them may be filled from memory or from the by-hand analysis.
+% Red [TODO ...] boxes mark what is open. \todofalse prints the plain paper.
+% ===========================================================================
+\documentclass[twocolumn]{aastex701}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+
+\newcommand{\sw}[1]{\texttt{\small #1}}
+% p{} columns break under aastex701 with this TeX Live (55 errors in a two-cell test), so table cells are parboxes.
+\newcommand{\cell}[2][3.9cm]{\parbox[t]{#1}{\raggedright #2}}
+\newif\iftodo \todotrue
+\newcommand{\todo}[1]{\iftodo\textcolor{red}{\textbf{[TODO: #1]}}\fi}
+
+\shorttitle{AgenticLAT}
+\shortauthors{Chand et al.}
+
+\begin{document}
+
+\title{AgenticLAT: An AI Agent for Event-by-Event \textit{Fermi}-LAT Analysis of Gamma-Ray Transients}
+
+\author{Vikas Chand}
+\affiliation{Louisiana State University, Baton Rouge, LA, USA}
+\email{Vikas.Chand@lsu.edu}
+
+% Co-authors to be added (roles only inside this repository). AASTeX 7.0.1 refuses an
+% author without an affiliation and an email, so no placeholder author is printed.
+
+\begin{abstract}
+The Large Area Telescope (LAT) on the \textit{Fermi} Gamma-ray Space
+Telescope has recorded GeV photons from gamma-ray bursts (GRBs) and other
+transients since 2008. A LAT analysis of one event is a long chain of
+choices: data selection, a model of the sky, time windows, a detection
+statistic, upper limits and a model of the flux evolution. An error at any
+link can survive into a published number. We present AgenticLAT, an AI agent
+that runs the LAT analysis of one transient event. The agent follows
+plain-text skill files and calls tools assembled from our earlier, audited
+LAT analyses. It stops at a human approval gate after each of its three
+steps. Each gate records what the agent did, what it found and what it
+needs, and binds the products by checksum. AgenticLAT takes a short JSON
+request and returns an output folder with a summary file. A larger agent,
+such as our GBM spectral-analysis harness, can therefore call it without
+sharing code. The skills carry defects found in our earlier LAT campaigns as
+named checks. \todo{One or two sentences on the GRB 260226A demonstration
+and its agreement with the analysis done by hand, once the agent has run it.}
+The code will be released as open source.
+\end{abstract}
+
+\keywords{Gamma-ray bursts (629) --- Gamma-ray astronomy (628) ---
+Astronomy data analysis (1858) --- Astronomy software (1855)}
+
+% ---------------------------------------------------------------------------
+\section{Introduction} \label{sec:intro}
+
+The LAT is a pair-conversion telescope that covers energies from below
+20\,MeV to more than 300\,GeV \citep{2009ApJ...697.1071A}. Its wide field of
+view lets it observe transients that other instruments discover. The second
+LAT GRB catalog lists 186 GRBs from the first ten years of the mission
+\citep{2019ApJ...878...52A}. That catalog measured, for each burst, the onset
+and duration of the GeV emission, its spectrum and the highest-energy
+photons. It found that the GeV emission often starts later and lasts longer
+than the keV--MeV emission. The LAT has also detected a magnetar giant flare
+in the Sculptor galaxy \citep{2021NatAs...5..385F}.
+
+Each such measurement is the end of a long chain. The analyst selects
+photons and a spacecraft history, builds a model of the region around the
+source, chooses time windows, fits a likelihood in each window, decides
+which windows count as detections, computes upper limits for the others and
+fits the flux evolution. The Fermitools \citep{2019ascl.soft05011F} provide
+each step. Packages such as fermipy \citep{2017ICRC...35..824W}, Enrico
+\citep{2013ICRC...33.2784S}, easyFermi \citep{2022A&C....4000609D} and 3ML
+\citep{2015arXiv150708343V} make the steps easier to chain. An automated LAT
+pipeline already searches for counterparts of neutrino alerts
+\citep{2023arXiv230906164A}. The judgement between the steps, however, still
+sits in scripts that differ from event to event.
+
+That judgement is where errors enter. In our own LAT analyses we found
+several that produced no error message. A photon-probability tool ran
+cleanly but wrote no probability column. One script gave every time window
+the livetime of the whole observation, which overstated the exposure. A
+mismatch between the event class and the instrument response sent every fit
+to a test statistic near zero. Section~\ref{sec:lessons} lists these cases
+and the checks we built from them.
+
+AI agents now write and run analysis code in physics. NuSrcAgent runs
+IceCube neutrino source searches from a request in plain language
+\citep{2026arXiv261133324Z}. Agents have been built for high-energy physics
+workflows \citep{2025arXiv251215867M}, for a collider measurement
+\citep{2025arXiv251207785G} and for ROOT-based analysis
+\citep{2026arXiv260517318D}. A multi-agent pipeline for high-energy
+astrophysics enforces the provenance of each result
+\citep{2026arXiv261105251Z}. \citet{2026arXiv261123334B} describes how to
+fold coding agents into research practice. We are not aware of an AI agent
+for LAT analysis.
+
+Here we present AgenticLAT. Three choices shape it. First, its unit of work
+is one event; a user covers a sample by calling it once per event. Second,
+it assembles tools that already exist and have been checked, instead of
+writing new ones. Third, a human approves the result of each step, and the
+approval is recorded. Section~\ref{sec:likelihood} describes the LAT data
+and the likelihood. Section~\ref{sec:design} describes the agent.
+Section~\ref{sec:lessons} lists the lessons it inherits.
+Sections~\ref{sec:example} and~\ref{sec:validation} present the first
+example and its validation. Section~\ref{sec:discussion} compares AgenticLAT
+with NuSrcAgent and states the limitations.
+
+% ---------------------------------------------------------------------------
+\section{LAT Data and Likelihood} \label{sec:likelihood}
+
+\subsection{Data selection} \label{sec:data}
+
+The LAT records each photon in an event file (FT1) with its arrival time,
+reconstructed energy and direction. A spacecraft file (FT2) records the
+pointing and the livetime. AgenticLAT reads both from disk and checks their
+time coverage before any fit.
+
+The defaults follow our earlier GRB analyses. We select photons from 0.1 to
+100\,GeV within a region of interest (ROI) of radius 10--12$^\circ$ around
+the source. We keep photons with zenith angles below $100^\circ$, which
+removes most photons from the Earth's limb. We use the Pass~8
+\citep{2013arXiv1303.3514A, 2018arXiv181011394B} TRANSIENT020E event class
+with its response functions \sw{P8R3\_TRANSIENT020E\_V3}. This class keeps
+more photons than the SOURCE class and suits bright, short emission. The
+request records every choice, so a user can change any of them.
+
+\subsection{Model of the sky and the likelihood} \label{sec:like}
+
+The model of the ROI contains the transient as a point source, the sources
+of the Fourth LAT Source Catalog \citep{2020ApJS..247...33A,
+2022ApJS..260...53A, 2023arXiv230712546B}, a Galactic diffuse template and an
+isotropic template. The transient's spectrum is a power law,
+$dN/dE \propto E^{-\Gamma}$, with the photon flux between 0.1 and 100\,GeV
+and the photon index $\Gamma$ free.
+
+The agent maximises the unbinned Poisson likelihood $L$ of the observed
+photons. The test statistic
+\begin{equation}
+  \mathrm{TS} = 2\,\left[\ln L(\text{with source}) - \ln L(\text{without source})\right]
+\end{equation}
+measures how much the transient improves the fit \citep{1996ApJ...461..396M}.
+We call a window a detection when $\mathrm{TS}\geq25$. For other windows
+the agent reports a 95\% upper limit on the flux from the profile of the
+likelihood. A window with no photons at all needs no fit: its 95\% upper
+limit is 2.996 photons divided by the exposure, because a Poisson mean of
+2.996 gives zero counts with 5\% probability.
+
+\subsection{Time windows} \label{sec:windows}
+
+The agent builds windows in two levels. It first divides the photon arrival
+times into Bayesian blocks \citep{2013ApJ...764..167S}, with a false-alarm
+probability $p_0=10^{-3}$ per change point. These blocks are the parent
+windows. Inside each parent it then makes adaptive bins. A bin closes once
+it holds five photons that each have a probability above 0.9 of coming from
+the transient (Section~\ref{sec:prob}). Finally, a bin with
+$\mathrm{TS}<9$ is merged with the neighbour of lower TS, and the merged bin
+is refitted. The agent repeats the merge until every bin has
+$\mathrm{TS}\geq9$ and records each merge.
+
+\subsection{Photon probabilities} \label{sec:prob}
+
+For each photon, the Fermitools task \sw{gtsrcprob} computes the probability
+that it came from each component of the fitted model. We use the
+probability $P$ that the photon came from the transient. In a parent window
+the background density at a photon follows from $P$ and the transient's
+spectrum $f_p(E)$ as $b=f_p(E)\,(1-P)/P$. Inside an adaptive bin with
+spectrum $f_k(E)$ the probability becomes
+\begin{equation}
+  P_k = \frac{f_k(E)}{f_k(E)+b}.
+\end{equation}
+From these probabilities the agent reports the first photons above 0.1 and
+1\,GeV and the highest-energy photon with $P>0.9$.
+
+\subsection{Temporal evolution} \label{sec:evolution}
+
+The agent fits the photon flux $F(t)$ with three models: a power-law decay
+$F\propto(t-t_0)^{-\alpha}$, a broken power law with a break time $t_b$,
+and a rise followed by a decay for the onset. Each model is integrated over
+the good time intervals of each bin and weighted by the exposure in the
+spacecraft file, instead of being evaluated at the bin centre. The reference
+time $t_0$ changes $\alpha$, so the agent states it in every table and
+figure. It also scans $t_0$ from the trigger time to the first LAT photon.
+It compares the models by the Akaike information criterion.
+
+% ---------------------------------------------------------------------------
+\section{The Agent} \label{sec:design}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=9mm,
+              minimum width=24mm, font=\small},
+  gate/.style={draw, diamond, aspect=2, align=center, font=\scriptsize, inner sep=1pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (req) {Request\\(JSON)};
+  \node[box, right=8mm of req] (s1) {Step 1\\likelihood in\\time windows};
+  \node[gate, right=6mm of s1] (g1) {gate};
+  \node[box, right=6mm of g1] (s2) {Step 2\\photon\\probabilities};
+  \node[gate, right=6mm of s2] (g2) {gate};
+  \node[box, right=6mm of g2] (s3) {Step 3\\temporal\\evolution};
+  \node[gate, right=6mm of s3] (g3) {gate};
+  \node[box, right=8mm of g3] (out) {Output folder\\+ summary};
+  \node[box, below=10mm of s2, minimum width=70mm] (sk)
+       {Skills (Markdown) \;$\cdot$\; tools (Fermitools, 3ML) \;$\cdot$\; VERIFY checks};
+  \node[box, above=8mm of s2, minimum width=70mm] (ap)
+       {Approval record: four-part note, products bound by SHA-256};
+  \draw[arr] (req) -- (s1); \draw[arr] (s1) -- (g1); \draw[arr] (g1) -- (s2);
+  \draw[arr] (s2) -- (g2); \draw[arr] (g2) -- (s3); \draw[arr] (s3) -- (g3);
+  \draw[arr] (g3) -- (out);
+  \foreach \s in {s1,s2,s3} \draw[arr, dashed] (sk) -- (\s);
+  \foreach \g in {g1,g2,g3} \draw[arr, dotted] (\g) -- (ap);
+\end{tikzpicture}}
+\caption{The AgenticLAT workflow for one event. A request starts three
+steps. Each step reads its skill file, calls the tools named there and runs
+the VERIFY check that closes each phase. A human approves each step at a
+gate. The approval record holds the agent's four-part note and the
+SHA-256 checksum of every product. The output folder and its summary file
+answer the request.}
+\label{fig:workflow}
+\end{figure*}
+
+\subsection{Overview} \label{sec:overview}
+
+Figure~\ref{fig:workflow} shows the workflow. A general coding agent
+executes it; in our runs this is Claude Code. The agent receives a request,
+runs three steps and returns an output folder. The steps are the likelihood
+in time windows (Sections~\ref{sec:like}--\ref{sec:windows}), the photon
+probabilities (Section~\ref{sec:prob}) and the temporal evolution
+(Section~\ref{sec:evolution}). The agent does not invent the method. The
+method lives in the skill files and the tools, and the agent follows them.
+
+\subsection{Skills} \label{sec:skills}
+
+A skill is a plain Markdown file that an AI agent, or a person, can read
+from top to bottom and execute. Each skill has the same parts: purpose,
+inputs, outputs, phases with concrete commands, a quality checklist, common
+pitfalls and a hand-off to the next skill. Each phase ends with a VERIFY
+command whose output decides whether the agent may continue. Version 1 has
+three skills, one per step.
+\begin{enumerate}
+\item \textit{Time-resolved likelihood.} Validate the data, build the
+Bayesian-block parents, fit each parent, make the adaptive bins and fit each
+bin. VERIFY: the predicted counts match the observed counts; one window is
+refitted with an independent likelihood code (3ML's \sw{FermiLATLike}).
+\item \textit{Photon probability.} Run \sw{gtsrcprob} in each parent,
+rescale the probabilities to each bin and list the highest-energy photons.
+VERIFY: the probability column exists and is finite, and in each window the
+sum of the probabilities matches the predicted number of source photons.
+\item \textit{Temporal evolution.} Fit the three flux models, scan $t_0$
+and compare the models. VERIFY: inject known light curves and recover their
+parameters.
+\end{enumerate}
+
+\subsection{Tools} \label{sec:tools}
+
+We did not write the analysis anew. We mapped each function to the best
+implementation already on disk and copied it into the package with a
+provenance header. The header gives the source file, its SHA-256 checksum,
+the date and the known bugs fixed in the copy. The likelihood tool, for
+example, comes from a recent single-burst analysis. That code fits one
+window, takes the exposure directly from the spacecraft file, computes the
+95\% upper limit with the Fermitools, and asserts that \sw{gtsrcprob} wrote a
+source-probability column. New code covers only the glue, the request
+contract, the gates and the temporal-evolution fits, for which no checked
+script existed. \todo{Final tool map (function, source, known bugs fixed)
+once the package is assembled; cite docs/PROVENANCE.md.}
+
+\subsection{The request contract} \label{sec:contract}
+
+AgenticLAT runs on its own from the command line or from Python. Another
+agent can also call it as a subprocess. Our GBM spectral-analysis harness, for
+example, calls it when a burst has LAT data. The two systems share no code;
+they share a contract. The request is a JSON file with four parts: the event
+(name, trigger time, position and its error), the data paths, the analysis
+settings (steps, event class, ROI, zenith limit, energy range, binning and
+merge thresholds) and the gate mode (human or automatic). The response is a
+summary JSON in the output folder. It lists the status, the steps done, every
+product with its checksum, the headline numbers, the warnings and the note
+of the last gate. The exit code tells the caller what happened: 0 for done,
+1 for failed, 2 for refused and 3 for waiting for approval.
+
+\subsection{Human gates} \label{sec:gates}
+
+Each step ends with a short note in four parts: what the agent did, what it
+found, what it needs from the user and what happens next. The agent writes
+the note to an approval record and waits. When the user approves, the record
+stores the approver, the time and the SHA-256 checksum of every product of
+the step. A later check marks each product as bound, drifted (changed since
+approval) or unbound. A result therefore cannot change silently after a
+person has looked at it. The pattern comes from our GBM harness, which was
+developed in a campaign of 106 single-pulse GRBs.
+
+% ---------------------------------------------------------------------------
+\section{Lessons from Earlier LAT Analyses} \label{sec:lessons}
+
+AgenticLAT inherits from three LAT population searches by our group. The
+first searched seven candidate magnetar giant flares from 2008 to 2023. It
+recovered the LAT detection of GRB~200415A in the Sculptor galaxy, with
+$\mathrm{TS}=25$ in a $10^3$\,s window \citep{2026ApJ..1011..148C}. The
+second searched 130 fast X-ray transients found by Einstein Probe, Chandra
+and XMM-Newton (P.~S. Pal et al., in preparation). The third, on fast blue
+optical transients, is in progress. These searches used the likelihood of
+Section~\ref{sec:like}, but in fixed time windows and with stacking across
+events. AI agents audited their products. In the X-ray transient search,
+for example, two blind audit tracks checked the manuscript against the
+products: one ran a workflow of agents, the other a model from a second
+provider. They settled each disagreement by re-deriving the number, not by
+vote. After that step, about 40 distinct errors remained, 155 checks were
+clean and no conclusion changed.
+
+We recorded every defect in a catalogue, which now holds 67 entries. They
+fall into five groups: data and selection, pipeline and products,
+statistics, verification and tooling, and the manuscript. Each entry says
+what happened, why it survived, how it was found and how it was fixed. The
+protocol distilled from these searches is a skill with nine phases, each
+closed by a VERIFY command. It is the model for the AgenticLAT skills.
+
+Table~\ref{tab:lessons} lists the defects that matter for the analysis of
+one event, from the catalogue and from the GRB~260226A analysis done by
+hand. For each, it states how the defect showed itself, why it survived and
+the check that AgenticLAT now runs. Most of these defects raised no error.
+
+One lesson recurs: two checks that agree can both be wrong when they share
+a primitive. In the X-ray transient search the manuscript stated that 12
+events lay within $30^\circ$ of the Sun. A fresh recomputation and an audit
+by a second model both confirmed it. Both had called the same astropy
+separation with its two arguments in the wrong order. The correct order,
+and a solar ephemeris written outside astropy, gave zero events; the
+nearest was $52^\circ$ from the Sun. The same mistake recurred months later
+in another search, although its catalogue entry existed. A catalogued
+defect is prevented only by a guard, never by its entry. AgenticLAT
+therefore turns each entry of Table~\ref{tab:lessons} into an executable
+check. Its independent recomputations use a different code path, not only a
+different agent.
+
+\begin{table*}[t]
+\centering
+\caption{Defects found in our earlier LAT analyses and the checks AgenticLAT runs against them.
+The first four come from the GRB~260226A analysis done by hand; the rest from the defect catalogue.}
+\label{tab:lessons}
+\footnotesize
+\begin{tabular}{llll}
+\hline\hline
+Defect & How it showed & Why it survived & Check in AgenticLAT \\
+\hline
+\cell{\sw{gtsrcprob} writes no probability column} &
+\cell{The task ran cleanly; nine output files had no source-probability column} &
+\cell{The task reports success; nothing read the column until later} &
+\cell{Assert the column exists and is finite after every run} \\[5mm]
+\cell{Every window given the livetime of the whole observation} &
+\cell{TS of 29 in a window where the Bayesian-block parents gave 208--1636} &
+\cell{The fits converged; nothing compared a window with its parent} &
+\cell{One livetime cube per window; compare TS with the parent fit} \\[5mm]
+\cell{Event class and response functions mismatched} &
+\cell{All nine parent fits returned TS near zero} &
+\cell{Each tool accepted its own input; the mismatch sat between two tools} &
+\cell{Derive the response from the event class in one place} \\[5mm]
+\cell{Spacecraft file not passed to a joint fit} &
+\cell{Nine joint GBM--LAT fits ran as GBM-only} &
+\cell{A missing optional argument is not an error} &
+\cell{Assert that every requested instrument is in the likelihood} \\[5mm]
+\cell{Spacecraft good time used as the source's exposure} &
+\cell{Every event received a well-formed limit, exposed or not} &
+\cell{Nothing looked wrong: each limit was a valid number} &
+\cell{Judge coverage by the exposure at the source position} \\[5mm]
+\cell{Livetime cube made without the zenith cut of the photons} &
+\cell{Exposure and photons used different zenith limits} &
+\cell{Found by an external referee from the manuscript text alone} &
+\cell{Assert the cube's zenith limit equals the selection's} \\[5mm]
+\cell{Freezing a source by name did nothing} &
+\cell{Sources meant to be fixed stayed free} &
+\cell{The call raises nothing and returns nothing} &
+\cell{Count the free parameters before and after freezing} \\[5mm]
+\cell{Null model under-converged} &
+\cell{A TS of 16.1 fell to about 0 once the null was refitted} &
+\cell{A poor null inflates TS directly, and a high TS looks like a result} &
+\cell{Refit the null to the same tolerance; assert convergence} \\[5mm]
+\cell{Spacecraft file incomplete} &
+\cell{A fresh download did not match the file of record} &
+\cell{Nothing read the spacecraft file's completeness} &
+\cell{Check FT2 coverage of every window before fitting} \\[5mm]
+\cell{A checker passed with the disputed factor hard-coded} &
+\cell{25 of 25 checks passed on a wrong number} &
+\cell{A green checker is the most persuasive output a project has} &
+\cell{Checkers derive their reference values; none are typed in} \\[5mm]
+\cell{Sun separation with arguments in the wrong order} &
+\cell{Wrong solar elongations, confirmed by two checks} &
+\cell{Both checks used the same primitive} &
+\cell{Guard test plus an ephemeris outside astropy} \\
+\hline
+\end{tabular}
+\end{table*}
+
+% ---------------------------------------------------------------------------
+\section{Example: GRB 260226A} \label{sec:example}
+
+\todo{PLACEHOLDER. To be written only from the agent's own run. Planned
+content: (a) the request; (b) Step 1 table and Figure A, the LAT photon
+flux and photon index against time; (c) Figure B, photon energy against
+time coloured by $P$, with the highest-energy photon marked; (d) Figure C,
+the flux with the decay fits and residuals, with $t_0$ printed; (e) one gate
+note as the agent wrote it; (f) run times.}
+
+% ---------------------------------------------------------------------------
+\section{Validation} \label{sec:validation}
+
+\todo{PLACEHOLDER. Planned tests, each with a pass rule fixed before the
+run:
+(1) agent against the analysis done by hand: TS and flux in the nine
+Bayesian-block parents and the adaptive bins (the by-hand parent TS values
+are 208, 1636, 997, 1144, 1202, 467, 345, 189 and 32; tolerances to be set
+before running, since the agent takes the exposure for each bin directly
+from the spacecraft file and the by-hand analysis scaled it from the
+parent);
+(2) one window refitted with 3ML's FermiLATLike, a different likelihood code;
+(3) inject and recover synthetic light curves for the decay fits;
+(4) a run with the network switched off, to prove no hidden download;
+(5) contract tests: missing or invalid inputs must be refused, not guessed;
+(6) planted defects: insert known faults (for example a missing probability
+column or a shared livetime cube) and count how many the checks catch.
+Test 6 answers the main gap of our earlier agent work: the checks were never
+measured.}
+
+% ---------------------------------------------------------------------------
+\section{Discussion} \label{sec:discussion}
+
+\subsection{Comparison with NuSrcAgent} \label{sec:nusrc}
+
+NuSrcAgent and AgenticLAT share a goal: let a user run a standard likelihood
+analysis of public data through an agent, with a record of every setting.
+NuSrcAgent wraps one fixed analysis, the IceCube point-source likelihood,
+and takes requests in plain language. It is released as a package. It
+validates against IceCube's own results and saves each request, setting
+and result with a checksum \citep{2026arXiv261133324Z}.
+
+AgenticLAT differs in three ways. Its method lives in skill files that a
+person can read and edit, so a new analysis step is a new skill rather than
+new agent code. A human approves each step, and the approval binds the
+products. And it is built to be called by another agent, through a
+contract, as one part of a larger analysis of a burst. NuSrcAgent, in turn,
+has what AgenticLAT still lacks: a public release, signal-injection tests,
+catalog stacking and a measured set of validation tests. \todo{Add a short
+side-by-side table once Section 6 has results.}
+
+\subsection{Limitations} \label{sec:limits}
+
+Version 1 analyses one event. It has no stacking or population code; a user
+loops over a sample. It needs the Fermitools environment and LAT data on
+disk. The LAT data server at the \textit{Fermi} Science Support Center has
+been unavailable since 2026 November~15, so new data must come from the
+weekly photon files. The agent model is not fixed; the skills are plain
+text, but different models may follow them differently. \todo{Add the
+measured limits from Section 6.}
+
+% ---------------------------------------------------------------------------
+\section{Summary} \label{sec:summary}
+
+\todo{Write last, from Sections 5 and 6.}
+
+\section*{Software and data availability}
+AgenticLAT will be released at \url{https://github.com/vikas-chand/AgenticLAT}.
+It uses the Fermitools \citep{2019ascl.soft05011F}, 3ML
+\citep{2015arXiv150708343V} and Astropy \citep{2022ApJ...935..167A}. The LAT
+data are public from the \textit{Fermi} Science Support Center.
+
+\section*{Use of AI}
+The agent described here runs in Claude Code (Anthropic). \todo{State which
+parts of the code and text an AI agent drafted, and how a person checked
+them, per the journal's policy.}
+
+\bibliographystyle{aasjournalv7}
+\bibliography{agenticlat}
+
+\end{document}

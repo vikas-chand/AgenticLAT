@@ -1,0 +1,520 @@
+% ===========================================================================
+% Fermi LAT Agent: AI-run, event-by-event analysis of gamma-ray transients.
+% Draft v2, 2026-11-26. Structure follows NuSrcAgent (Zhou, Chang & Murase 2026,
+% arXiv:2611.33324). Every number comes from a run of the agent on 2026-11-26
+% (runs/v1/, runs/exposure_test/ and earlier runs named in the text), never from memory.
+% Red [TODO ...] boxes mark what is open. \todofalse prints the plain paper.
+% v1 (AgenticLAT_paper_v1.tex) is kept unchanged.
+% ===========================================================================
+\documentclass[twocolumn]{aastex701}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\newcommand{\sw}[1]{\texttt{\small #1}}
+\newcommand{\cell}[2][3.9cm]{\parbox[t]{#1}{\raggedright #2}}
+\newif\iftodo \todotrue
+\newcommand{\todo}[1]{\iftodo\textcolor{red}{\textbf{[TODO: #1]}}\fi}
+\newcommand{\fla}{Fermi LAT Agent}
+
+\shorttitle{Fermi LAT Agent}
+\shortauthors{Chand et al.}
+
+\begin{document}
+
+\title{Fermi LAT Agent: AI-Run, Event-by-Event Analysis of Gamma-Ray Transients}
+
+\author{Vikas Chand}
+\affiliation{Louisiana State University, Baton Rouge, LA, USA}
+\email{Vikas.Chand@lsu.edu}
+
+\begin{abstract}
+The Large Area Telescope (LAT) on the \textit{Fermi} Gamma-ray Space Telescope has detected GeV emission from
+hundreds of gamma-ray bursts (GRBs). Each LAT analysis of a burst is a long chain of choices, and most published
+analyses do not state all of them. We present the \fla, a harness with which an AI coding agent, such as Claude Code or Codex, runs the complete
+LAT analysis of one transient from its trigger time, position and data files. The agent follows a plain-text skill and calls tools
+taken from our earlier, audited LAT analyses. It checks the data, builds time bins from the photons' source
+probabilities, fits an unbinned likelihood in each bin, compares spectral models, measures the onset and duration
+of the LAT emission, fits the flux decay, localizes the source and writes a report with a machine-readable summary.
+We set its defaults from the analysis conventions of 71 LAT GRB papers, extracted with a verbatim quote for each
+value. On GRB~261029A the agent reproduces an independent analysis to 0.2\% in flux. On GRB~260226A it agrees with
+the published Table~S1 of Banerjee et al.\ to a median of 6\% in flux and 0.4$\sigma$ in photon index. A test with
+1-s pointing data showed that time windows shorter than one 30-s row of the standard spacecraft file have their
+exposure wrong by up to 27\%, whichever exposure method is used. The agent now uses 1-s pointing data when they
+exist and flags short windows otherwise. The code is open source.
+\end{abstract}
+
+\keywords{Gamma-ray bursts (629) --- Gamma-ray astronomy (628) --- Astronomy data analysis (1858) ---
+Astronomy software (1855)}
+
+% ---------------------------------------------------------------------------
+\section{Introduction} \label{sec:intro}
+
+The LAT is a pair-conversion telescope sensitive from below 20\,MeV to more than 300\,GeV
+\citep{2009ApJ...697.1071A}. The first LAT GRB catalog described 35 bursts from three years of operation
+\citep{2013ApJS..209...11A}, and the second listed 186 from ten years \citep{2019ApJ...878...52A}. For each burst
+these catalogs measured the onset and duration of the GeV emission, its spectrum, its temporal decay and the
+highest-energy photons. The GeV emission often starts later and lasts longer than the keV--MeV emission.
+
+The Fermitools \citep{2019ascl.soft05011F} provide every step of such an analysis. Packages such as fermipy
+\citep{2017ICRC...35..824W}, Enrico \citep{2013ICRC...33.2784S}, easyFermi \citep{2022A&C....4000609D} and 3ML
+\citep{2015arXiv150708343V} chain the steps, and an automated pipeline searches the LAT data for counterparts of
+neutrino alerts \citep{2023arXiv230906164A}. The choices between the steps, however, stay in scripts that differ
+from event to event.
+
+Those choices need expertise, and they leave little trace. An analyst picks the event class, the region of
+interest, the time bins, the background model, the detection threshold and the reference time of the decay. In
+71 LAT GRB papers that we examined (Section~\ref{sec:defaults}), 49 do not state the detection threshold and 38
+do not state how they treated the background normalisations. Errors also hide between the steps. In our own
+analyses, a tool that computes photon probabilities ran cleanly but wrote no probability column, and a script gave
+every time window the livetime of the whole observation (Appendix~\ref{app:lessons}).
+
+AI agents now write and run analysis code in physics. NuSrcAgent runs IceCube neutrino source searches from a
+request in plain language \citep{2026arXiv261133324Z}. Agents have been built for high-energy physics workflows
+\citep{2025arXiv251215867M}, for a collider measurement \citep{2025arXiv251207785G} and for ROOT-based analysis
+\citep{2026arXiv260517318D}. A multi-agent pipeline for high-energy astrophysics tracks the provenance of each
+result \citep{2026arXiv261105251Z}, and \citet{2026arXiv261123334B} describes how coding agents fit into research
+practice. We know of no agent for LAT analysis.
+
+Here we present the \fla. It analyses one event per run, and a user covers a sample by calling it once per event.
+It reuses tools from audited analyses instead of writing new ones, and it takes its defaults from the published
+conventions. It runs without human gates: executable checks stop the run instead, and every product is recorded
+with a checksum. Another agent, such as our GBM spectral-analysis system, can call it through a small JSON contract.
+The \fla\ is an independent tool; it is not a product of NASA, the \textit{Fermi} Science Support Center or the
+LAT Collaboration.
+
+Section~\ref{sec:likelihood} describes the LAT data and the likelihood. Section~\ref{sec:workflow} describes the
+workflow. Section~\ref{sec:exposure} presents the exposure of short time windows. Section~\ref{sec:examples}
+explains the installation and shows two example analyses, GRB~260226A and GRB~261029A. Section~\ref{sec:validation}
+summarises the validation, and Section~\ref{sec:conclusions} concludes. The appendices give the likelihood details
+(Appendix~\ref{app:likelihood}), the literature extraction (Appendix~\ref{app:extraction}), how the agent runs and
+what it records (Appendix~\ref{app:behind}), the lessons it inherits (Appendix~\ref{app:lessons}) and the
+validation tests (Appendix~\ref{app:tests}).
+
+% ---------------------------------------------------------------------------
+\section{LAT Data and Likelihood Formulation} \label{sec:likelihood}
+
+The LAT records each photon in an event file (FT1) with its arrival time, reconstructed energy and direction. A
+spacecraft file (FT2) records the pointing and the livetime, normally in rows of 30\,s. The agent reads both from
+disk. By default it selects photons from 0.1 to 100\,GeV within $12^\circ$ of the source, with zenith angles below
+$100^\circ$, in the Pass~8 \citep{2013arXiv1303.3514A, 2018arXiv181011394B} TRANSIENT020E class with the
+\sw{P8R3\_TRANSIENT020E\_V3} response. It keeps only good time intervals in which the region of interest is above
+the Earth's limb.
+
+The model of the region contains the transient as a point source with a power-law spectrum,
+$dN/dE \propto E^{\Gamma}$, the sources of the Fourth LAT Source Catalog within $17^\circ$ with their parameters
+frozen \citep{2020ApJS..247...33A, 2022ApJS..260...53A, 2023arXiv230712546B}, a Galactic diffuse template and an
+isotropic template. Following both LAT GRB catalogs \citep{2013ApJS..209...11A, 2019ApJ...878...52A}, the agent
+fixes the Galactic normalisation at 1 and fits the isotropic one.
+
+The agent maximises the unbinned Poisson likelihood $L$ in each time window. The test statistic
+$\mathrm{TS}=2[\ln L(\text{source})-\ln L(\text{no source})]$ measures the significance of the transient
+\citep{1996ApJ...461..396M}. Below $\mathrm{TS}=10$, as in the second catalog, the agent reports a 95\% upper limit
+with the photon index fixed at $-2$. Appendix~\ref{app:likelihood} gives the exposure and the upper limits.
+
+% ---------------------------------------------------------------------------
+\section{Analysis Workflow} \label{sec:workflow}
+
+\subsection{Overall workflow and plain-language interface} \label{sec:overall}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[box/.style={draw, rounded corners, align=center, minimum height=9mm, minimum width=19mm,
+                    font=\small}, arr/.style={-{Stealth[length=2mm]}, thick}]
+  \node[box] (req) {request\\(JSON)};
+  \node[box, right=5mm of req] (chk) {data\\check};
+  \node[box, right=5mm of chk] (prep) {selection\\and model};
+  \node[box, right=5mm of prep] (bin) {parents,\\bins};
+  \node[box, right=5mm of bin] (fit) {likelihood\\per bin};
+  \node[box, right=5mm of fit] (spec) {spectral\\models};
+  \node[box, right=5mm of spec] (pho) {photon\\probabilities};
+  \node[box, right=5mm of pho] (evo) {decay,\\timing};
+  \node[box, right=5mm of evo] (loc) {localization};
+  \node[box, right=5mm of loc] (out) {report +\\summary.json};
+  \foreach \a/\b in {req/chk,chk/prep,prep/bin,bin/fit,fit/spec,spec/pho,pho/evo,evo/loc,loc/out}
+     \draw[arr] (\a) -- (\b);
+  \node[box, below=8mm of fit, minimum width=110mm] (sk)
+       {skill (Markdown, a VERIFY check per phase) \;$\cdot$\; tools (Fermitools, gtburst, pyLikelihood)};
+  \node[box, above=8mm of fit, minimum width=110mm] (rec)
+       {records: request and window identities, SHA-256 of every product, refusals stop the run};
+  \foreach \s in {chk,bin,fit,evo,loc} \draw[arr, dashed] (sk) -- (\s);
+\end{tikzpicture}}
+\caption{Architecture of the \fla. One request starts an autonomous chain of steps for one event. Each step follows
+the skill and calls the tools named there. A refused data check stops the run; every product is recorded with its
+checksum, and \sw{summary.json} answers the request.}
+\label{fig:workflow}
+\end{figure*}
+
+Figure~\ref{fig:workflow} shows how the \fla\ turns a request into a result. The \fla\ is a harness: a skill, tools
+and one command that any coding agent able to read files and run shell commands can drive. The repository addresses
+Claude Code and Codex in their own conventions, and other agents through a plain \sw{AGENTS.md} file; the same design
+runs our GBM agent. In our runs Claude Code drove every analysis, while Codex wrote the unit tests and documentation
+and ran the data check. The user may write the request as JSON or ask in plain language, for
+example to analyse a burst with the LAT data in a given folder; the agent then writes the JSON request, runs the
+chain with one command, \sw{agenticlat run}, and reports from the summary. The method lives in the skill and the
+tools, not in the agent. A single run of the eleven steps on GRB~260226A, with nine windows, took 1\,min 34\,s on
+six cores of a laptop.
+
+\subsection{Analysis checks and reproducibility} \label{sec:checks}
+
+The agent runs without human approval steps. A first design stopped for approval after each step; for an analysis
+of one event this cost attention without catching anything, so the checks became executable instead. The data
+check refuses a request whose files do not cover the analysis, whose region of interest pokes out of the region
+in the event file, or whose event class is missing from the file. A later step refuses to run until the earlier
+one passed for the same request. Each fitted window carries an identity: the checksums of the engine, the request,
+the resolved settings and the selected events. A finished window is never overwritten, and a window with a
+different identity cannot be reused. The summary lists every product with its SHA-256 checksum.
+
+\subsection{Before the analysis: inputs and scientific choices} \label{sec:defaults}
+
+The minimum input is the event's name, trigger time, position, and the FT1 and FT2 files. The user may add a 1-s
+pointing file (Section~\ref{sec:exposure}), explicit time windows, a reference time for the decay and a reference
+table for comparison. All other settings take defaults.
+
+We chose the defaults from the published practice. An automated extraction read 95 Fermi-LAT GRB papers, of which
+71 analyse LAT data themselves, and recorded each analysis setting with a verbatim quote that a script checked
+against the paper's text (Appendix~\ref{app:extraction}). Table~\ref{tab:defaults} lists the resulting defaults.
+The second LAT GRB catalog is the reference for most of them, because single-burst papers rarely state their
+settings.
+
+\begin{table}[t]
+\centering
+\caption{Defaults of the \fla\ and their sources.}
+\label{tab:defaults}
+\footnotesize
+\begin{tabular}{ll}
+\hline\hline
+Setting & Default (source) \\
+\hline
+\cell[2.6cm]{Event class, zenith, ROI} & \cell[5.2cm]{TRANSIENT020E, $<100^\circ$, $12^\circ$; the LAT GRB catalog table uses TRANSIENT010E for 135, TRANSIENT020E for 85 and SOURCE for 11 of its 231 bursts} \\[7mm]
+\cell[2.6cm]{Background} & \cell[5.2cm]{Galactic fixed at 1, isotropic fitted \citep{2013ApJS..209...11A, 2019ApJ...878...52A}} \\[5mm]
+\cell[2.6cm]{Upper limits} & \cell[5.2cm]{95\%, index $-2$, below TS 10 \citep{2019ApJ...878...52A}} \\[3mm]
+\cell[2.6cm]{Time bins} & \cell[5.2cm]{log bins merged until $\geq N$ photons with $P>0.9$ \citep{2019ApJ...878...52A}; $N$ = 3, 5 or 10} \\[5mm]
+\cell[2.6cm]{Highest-energy photon} & \cell[5.2cm]{$P>0.9$ from the final model (both catalogs)} \\[3mm]
+\cell[2.6cm]{Decay reference time} & \cell[5.2cm]{GBM trigger (all LAT Collaboration papers examined)} \\[3mm]
+\cell[2.6cm]{Duration} & \cell[5.2cm]{5\% and 95\% of the integral distribution \citep{2013ApJS..209...11A}} \\[3mm]
+\cell[2.6cm]{Exposure} & \cell[5.2cm]{direct FT2 integration; 1-s pointing if available (Section~\ref{sec:exposure})} \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{During the analysis: bins, likelihood and photons} \label{sec:during}
+
+The agent first needs a probability for each photon to come from the transient. A single model over a long time
+span averages the burst with hours of background: over 0--30\,ks of GRB~261029A it left only 5 photons with
+$P>0.9$. The agent therefore fits parent windows spaced logarithmically, two per decade in time, and computes each
+photon's probability with \sw{gtsrcprob} in its own parent. For GRB~261029A this gave 79 photons with $P>0.9$.
+
+From these photons the agent builds the time bins with the rule of the second catalog. It lays a logarithmic grid
+of 20 bins per decade between the first and last photon with $P>0.9$ and merges grid bins until each holds at least
+$N$ such photons. By default $N$ is 3 for fewer than 100 such photons, 5 for fewer than 300 and 10 above. The agent
+then fits the likelihood in each bin. In every bin with $\mathrm{TS}\geq25$ and at least 15 photons it also fits a
+power law with an exponential cutoff and a broken power law. It prefers a curved model only if the Akaike
+information criterion improves by more than 2 and no parameter sits at a limit of its range. This last rule
+rejected a ``cutoff'' at 103\,MeV in a 15-photon bin whose index had run to its upper limit.
+
+\subsection{After the analysis: decay, timing, position and report} \label{sec:after}
+
+The agent fits the flux after its peak with a power law and a sharply broken power law. It averages each model over
+each window instead of evaluating it at the window centre, minimises $\chi^2$ on the logarithm of the flux and
+compares the models with the Akaike information criterion. It needs at least three detected points. The decay index
+depends on the reference time $T_0$, so the agent states $T_0$ and repeats the fit over a range of shifts. It takes
+the onset as the first photon with $P>0.9$, and the duration from the 5\% and 95\% points of the cumulative
+probability-weighted counts since the trigger, with and without a correction for the effective area of each window.
+It flags $T_{95}$ as a lower limit while the last window is still a detection. Finally it localizes the source by
+maximising TS over its position with photons above 200\,MeV, where the LAT localization is free of the bias near
+100\,MeV \citep{2012ApJS..203....4A}. The report holds the light curve, the comparison with a reference, three
+figures and the summary.
+
+% ---------------------------------------------------------------------------
+\section{Exposure of Short Time Windows} \label{sec:exposure}
+
+The exposure converts photon counts into a flux. The Fermitools compute it either from a livetime cube binned in
+inclination, or by integrating the spacecraft history directly at the source position. The agent first used the
+cube, as gtburst does. An independent analysis of GRB~261029A used direct integration, and its fluxes were 3--26\%
+higher in the same windows with the same photons. The cause was the exposure: 15\,054 against 12\,775\,cm$^2$\,s in
+one window.
+
+To decide between the methods we used GRB~260226A, for which a pointing history in 1-s rows exists. We fitted its
+nine Bayesian-block windows four times: with the cube or direct integration, and with the 30-s or the 1-s
+spacecraft file. Figure~\ref{fig:exposure} shows the result. With the 1-s file the two methods agree to better than
+1\%. With the 30-s file, both methods miss in windows shorter than one row, by the same amount: the flux is 27\% low
+in a 1.3-s window and 20\% low in a 2-s window. The problem is the cadence of the spacecraft file, not the exposure
+method. In long windows the direct method stays within 0.4\% of the 1-s result, while the cube is 7\% low in a
+481-s window.
+
+The agent therefore integrates the exposure directly, uses a 1-s pointing file whenever the user gives one, and
+otherwise flags every window shorter than one row of the spacecraft file. With direct integration it reproduces
+the independent GRB~261029A analysis to 0.2\% in flux.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_exposure_referee.pdf}
+\caption{Flux in the nine windows of GRB~260226A relative to the fit with direct exposure and the 1-s pointing
+file, against the window duration. Squares: livetime cube with the 30-s spacecraft file; circles: direct
+integration with the 30-s file; diamonds: cube with the 1-s file. The shaded region marks windows shorter than one
+30-s row.}
+\label{fig:exposure}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Installation and Example Analyses} \label{sec:examples}
+
+\subsection{Installation} \label{sec:install}
+
+The \fla\ needs a conda environment with the Fermitools and 3ML; our runs used Fermitools 2.2.0 and 3ML 2.5.0. The
+launcher \sw{bin/agenticlat} activates that environment, which the Fermitools require, and runs the package without
+installing it. The repository contains the skill for Claude Code and Codex, the package, 37 unit tests that run
+without the Fermitools, the request schema, the contract for host agents and the example requests.
+\todo{Repository URL and release tag once public.}
+
+\subsection{GRB 260226A} \label{sec:ex260226}
+
+GRB~260226A is one of the brightest LAT bursts, with about 700 photons above 100\,MeV in the first 1100\,s. We ran
+the agent with the trigger time, the position of the LAT refined analysis \citep{2026GCN.43850....1D}, the
+per-trigger FT1 and FT2 files and the 1-s pointing file. It fitted five parent windows, found 687 photons with
+$P>0.9$ and made 24 bins of at least 10 such photons each (Figure~\ref{fig:260226lc}). Every bin was a detection,
+and every spectral comparison preferred the power law. The time-integrated spectrum preferred a cutoff, with index
+$-2.56$ and a cutoff at 387\,MeV, as expected when the spectrum softens with time.
+
+The first photon with $P>0.9$ arrived 15.8\,s after the GBM trigger, with 133\,MeV. The LAT emission had
+$T_{05}=23.1$\,s and $T_{95}\geq619$\,s; the last window, ending at 1113\,s, was still a detection. The
+highest-energy photon with $P>0.9$ had 1.10\,GeV at 433\,s (Figure~\ref{fig:260226photons}). The agent localized the
+burst at RA $41.854^\circ$, Dec $7.690^\circ$ with a statistical radius of $0.131^\circ$ (90\%), $0.085^\circ$ from
+the refined LAT position.
+
+The flux after the peak follows a broken power law with $\alpha_1=6.8\pm0.5$, a break at $34.8\pm1.3$\,s and
+$\alpha_2=1.54\pm0.06$, with $T_0$ at the GBM trigger (Figure~\ref{fig:260226decay}). The broken power law improves
+the Akaike criterion by 244. The early index is fragile. It depends on $T_0$: Figure~\ref{fig:260226decay} shows it falling from 9.2 to 1.7 as $T_0$ moves from 11\,s
+before the trigger to 20\,s after it, past the first LAT photon at 15.8\,s. It also depends on the binning: the
+Bayesian-block windows of the analysis done by hand, which resolve the peak more finely, give
+$\alpha_1=9.7\pm0.8$, a break at 31\,s and $\alpha_2=1.60\pm0.06$ with the same defaults. With the 30-s spacecraft
+file the same windows gave $\alpha_1=7.6\pm0.7$, because the exposure bias of Section~\ref{sec:exposure} lowers the
+fluxes at the peak. The late index is robust: $\alpha_2$ stays between 1.5 and 1.8 across the binnings and between 1.25 and 1.67
+across the $T_0$ scan.
+
+Banerjee et al.\ (2026, arXiv:2607.26129)\todo{cite the ADS entry once the ADS token works} found
+for this burst an afterglow component that peaks at 15--60\,MeV and whose bolometric flux steepens from $t^{-1.5}$
+to $t^{-2.8}$ after 65\,s. That behaviour appears only when the MeV data are included; above 100\,MeV the LAT light
+curve flattens instead, as our fit shows. What the LAT band does show is a photon index between $-3$ and $-4$ for
+about 100\,s (Figure~\ref{fig:260226lc}). The agent can search all LAT bursts for this soft signature
+(Section~\ref{sec:conclusions}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_260226A_auto_lightcurve.pdf}
+\caption{Light curve of GRB~260226A from an automatic run: photon flux (0.1--100\,GeV) and photon index in 24 bins
+of at least 10 photons with $P>0.9$. $T_0$ is MET 793795080.000.}
+\label{fig:260226lc}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_260226A_auto_photons.pdf}
+\caption{Photon energy against time for GRB~260226A, coloured by the probability $P$ of coming from the burst.
+The star marks the highest-energy photon with $P>0.9$.}
+\label{fig:260226photons}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_260226A_auto_decay.pdf}
+\caption{Decay of the GRB~260226A flux after its peak, with $T_0$ at the GBM trigger. Left: power-law and broken
+power-law fits, each averaged over the windows, and the residuals of the preferred model. Right: the decay indices
+as $T_0$ is shifted; the dash-dotted line marks the first LAT photon.}
+\label{fig:260226decay}
+\end{figure*}
+
+\subsection{GRB 261029A from its trigger time and position} \label{sec:ex261029}
+
+GRB~261029A is much fainter. We gave the agent only the trigger time, the optical position and the data, over a
+span of 0--30\,ks. Six of its ten parent windows held photons; five converged and gave photon probabilities, and a
+late, nearly empty one did not. From 79 photons it made 10 bins of at least three each, between 6 and 67\,s
+(Figure~\ref{fig:261029lc}); nine were detections. The onset was at 6.2\,s, the highest-energy photon with $P>0.9$
+had 2.55\,GeV at 43.7\,s, and the flux after the peak decays as a power law with $\alpha=4.0\pm1.0$ from five points.
+The position from photons above 200\,MeV lies $0.86^\circ$ from the optical counterpart, 1.3 times the statistical
+radius; a systematic error is not yet included.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_261029A_auto_lightcurve.pdf}
+\caption{Light curve of GRB~261029A from an automatic run with only the trigger time, the position and the data
+as input. The grey arrow is a 95\% upper limit; the open circle marks an index fixed at $-2$.}
+\label{fig:261029lc}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Validation} \label{sec:validation}
+
+Table~\ref{tab:validation} summarises the tests. Against the analysis done by hand of GRB~260226A, with the same
+windows and the settings of that analysis, the agent reproduced the TS of all nine windows to 0.4\% (3\% in the last)
+and the fluxes to 2\%. With its own defaults, direct exposure and the 1-s pointing file, the fluxes in the three windows shorter than
+8\,s are 15--38\% higher and those in the two windows of 6--24\,s 5\% lower. These are the inverse of the 30-s bias
+of Figure~\ref{fig:exposure}. The windows longer than 36\,s agree within 1\%, except the last at 5\%; the TS agrees
+within 4\% and the photon indices within 0.05. Against Table~S1
+of Banerjee et al., in their 14 bins and energy band, the median flux ratio is 1.06 and every photon index agrees
+within $0.4\sigma$ (Figure~\ref{fig:banerjee}); the TS is 11\% lower in the median, as expected from a fitted
+rather than fixed isotropic background. Against the independent analysis of GRB~261029A the median flux ratio is
+1.002 and the TS agrees to better than 0.1\%.
+
+Two checks test the agent from inside. In every window the sum of the photon probabilities equals the predicted
+number of source photons, as it must at the likelihood maximum; in the four final runs the two agree to 0.03\% overall and 0.6\% in the worst window. And 37 unit tests check the request contract, the binning rules, the recovery of injected
+power-law and broken power-law decays, the timing quantiles, the spectral-model exchange and the angular distances.
+
+\begin{table}[t]
+\centering
+\caption{Validation of the \fla.}
+\label{tab:validation}
+\footnotesize
+\begin{tabular}{ll}
+\hline\hline
+Test & Result \\
+\hline
+\cell[3.1cm]{GRB 260226A vs.\ analysis by hand (same settings)} & \cell[4.7cm]{TS within 0.4\% (last window 3\%), flux within 2\%, index identical} \\[5mm]
+\cell[3.1cm]{GRB 260226A vs.\ analysis by hand (agent defaults)} & \cell[4.7cm]{windows $<$8\,s: flux +15 to +38\% (exposure); $>$36\,s: within 1\% (last 5\%); TS within 4\%} \\[5mm]
+\cell[3.1cm]{GRB 260226A vs.\ Banerjee et al.\ Table S1} & \cell[4.7cm]{median flux ratio 1.06; index within $0.4\sigma$; median TS ratio 0.89} \\[5mm]
+\cell[3.1cm]{GRB 261029A vs.\ independent analysis} & \cell[4.7cm]{median flux ratio 1.002; TS within 0.1\%} \\[3mm]
+\cell[3.1cm]{Exposure, 1-s referee} & \cell[4.7cm]{30-s file: up to 27\% low in short windows; 1-s file: methods within 1\%} \\[5mm]
+\cell[3.1cm]{Background treatment} & \cell[4.7cm]{Galactic fixed vs.\ free: TS 0.2\%, flux 0.3\%; isotropic fixed: TS +5 to +70\%, flux unchanged} \\[5mm]
+\cell[3.1cm]{$\sum P$ vs.\ $\sum N_\mathrm{pred}$} & \cell[4.7cm]{0.03\% overall, 0.6\% worst window} \\[3mm]
+\cell[3.1cm]{Unit tests} & \cell[4.7cm]{37 pass} \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_banerjee_comparison.pdf}
+\caption{GRB~260226A in the 14 bins of Banerjee et al.\ Table~S1: energy flux (0.1--1\,GeV) and photon index from
+the agent (filled) and from the paper (open squares). Grey circles mark indices fixed at $-2$ for windows with a
+handful of photons.}
+\label{fig:banerjee}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Conclusions} \label{sec:conclusions}
+
+The \fla\ runs the LAT analysis of one transient from its trigger time, position and data, and it explains each of
+its numbers through a recorded setting. Its defaults follow the published conventions, which most papers leave
+unstated. It reproduces an independent analysis to 0.2\% and a published table to a median of 6\%. Building it
+exposed one effect that matters for every bright burst: the exposure of windows shorter than one row of the 30-s
+spacecraft file is wrong by up to 27\%, whichever method computes it.
+
+The agent has limits. It analyses LAT data alone, so it cannot reconstruct an afterglow that peaks in the MeV gap,
+as in GRB~260226A; a joint GBM and LLE analysis, such as our GBM agent provides, is needed for that. Its
+localization radii are statistical only. The early decay index depends on the reference time and the binning, and
+the agent reports both. The LAT data server has been unavailable since 2026 November~15, so new data must come from
+other archives.
+
+On the PROOF ladder for AI-assisted research code \citep{2026arXiv261123334B}, the \fla\ stands at the first
+level, self-consistent: its code is under version control and its runs refuse inconsistent inputs. It already
+records every product with a checksum, verifies the checksums afterwards and ships the exact software environment;
+the public release will add the second and third levels, published and reproducible. The fifth level, regenerating
+the results with a different AI agent, is a natural test for a harness: the same requests can be run by Codex
+instead of Claude Code.
+
+The next step is to run the agent on every LAT GRB, compare its results with the LAT GRB catalogs burst by burst,
+and search for long, soft LAT emission like that of GRB~260226A. Because each run is independent, the sample runs as
+an array of jobs on a cluster. \todo{Replace by the catalog comparison once run.}
+
+\begin{acknowledgments}
+\todo{Acknowledgements.}
+\end{acknowledgments}
+
+\section*{Software and data availability}
+The \fla\ will be released on GitHub. \todo{URL.} It uses the Fermitools \citep{2019ascl.soft05011F}, 3ML
+\citep{2015arXiv150708343V} and Astropy \citep{2022ApJ...935..167A}. The LAT data are public.
+
+\section*{Use of AI}
+Claude Code (Anthropic) wrote most of the code and ran the analyses described here, and drafted this text. Codex
+(OpenAI) wrote the unit tests and the documentation and diagnosed the exposure difference with the independent
+GRB~261029A analysis. An automated extraction with quote checking read the LAT literature. The author made every
+methodological decision and checked the results. \todo{Adapt to the journal's policy.}
+
+% ---------------------------------------------------------------------------
+\appendix
+
+\section{Likelihood, exposure and upper limits} \label{app:likelihood}
+
+For a source with spectrum $S(E)$, the expected number of photons in a window is
+$N_\mathrm{pred}=\int S(E)\,\epsilon(E)\,dE$, where the exposure $\epsilon(E)$ is the effective area integrated over
+the livetime in the window at the source's inclination. The response stored by the agent, $N_\mathrm{pred}$
+divided by the photon flux, is this exposure weighted by the fitted spectrum. For a window with TS below 10 the agent
+fixes the index at $-2$ and computes a Bayesian 95\% upper limit with the Fermitools; for a window with no photons,
+it integrates the likelihood upper limit directly. Photon probabilities come from \sw{gtsrcprob} with the best-fit
+model of the window.
+
+\section{Extraction of the published analysis conventions} \label{app:extraction}
+
+The extraction read the text of 95 papers that use LAT data of GRBs. For each paper it recorded the measurements
+made and, for each measurement, the software, event class, region, zenith cut, energy range, time binning,
+background treatment, detection threshold, upper-limit convention and reference time, each with a verbatim quote or
+the mark ``not stated''. A script checked every quote against the paper's text. Of the 71 papers with their own LAT
+analysis, the most common measurements were the highest-energy photon (41 papers), joint GBM and LAT fits (32), the
+spectral model (31), the light curve (28) and the decay index (25). The settings most often left unstated were the
+detection threshold (49 papers), the upper-limit convention (44), the background treatment (38) and the zenith cut
+(36). We checked the quotes on which the defaults rest in the text of both catalogs.
+
+\section{Behind the scenes: execution and records} \label{app:behind}
+
+The agent reads one skill file. The skill names the inputs, the outputs, eleven phases with their commands and a
+VERIFY command after each, a quality checklist and the common pitfalls. Each likelihood fit runs in its own process
+and its own folder, several at a time, so that the Fermitools' parameter files and working directories never mix.
+For each run the output folder holds the data check, the selection, one result file and one work folder per
+window, the light curve, the comparison with the reference, the photon table, the decay fit, the timing, the
+position, the figures and \sw{summary.json}. The summary is the answer to a host agent; it lists the products with
+their checksums, the headline numbers and the warnings, and the exit code tells the host whether the run succeeded,
+failed or was refused.
+
+\section{Lessons inherited from earlier LAT analyses} \label{app:lessons}
+
+Table~\ref{tab:lessons} lists defects found in our earlier LAT analyses and in building the agent, with the check the
+agent now runs against each. Most raised no error.
+
+\begin{table*}[t]
+\centering
+\caption{Defects and the checks the \fla\ runs against them. The last five were found while building the agent.}
+\label{tab:lessons}
+\footnotesize
+\begin{tabular}{llll}
+\hline\hline
+Defect & How it showed & Why it survived & Check in the agent \\
+\hline
+\cell{\sw{gtsrcprob} writes no probability column} & \cell{The task ran cleanly; the column was missing} &
+\cell{The task reports success} & \cell{Assert the column exists and is finite} \\[4mm]
+\cell{Every window given the livetime of the whole observation} & \cell{TS 29 where the parents gave 208--1636} &
+\cell{The fits converged} & \cell{One livetime cube or exposure per window} \\[4mm]
+\cell{Event class and response mismatched} & \cell{Every fit returned TS near zero} &
+\cell{Each tool accepted its own input} & \cell{Derive the response from the class in one place} \\[4mm]
+\cell{Livetime cube without the photons' zenith cut} & \cell{Exposure and photons used different limits} &
+\cell{Found by a referee from the text} & \cell{Good time intervals from the zenith cut of the region} \\[4mm]
+\cell{Null model under-converged} & \cell{A TS of 16 fell to 0 when refitted} &
+\cell{A high TS looks like a result} & \cell{Assert optimiser convergence} \\[4mm]
+\cell{Analysis region pokes out of the file's region} & \cell{The exposure step aborted in every window} &
+\cell{The data check only warned} & \cell{Refuse a request whose region is not inside the file's} \\[4mm]
+\cell{Working folder leaked between steps} & \cell{A later step looked for its input in a fit's folder} &
+\cell{Fits had run in separate processes before} & \cell{Absolute paths; the folder is restored after a fit} \\[4mm]
+\cell{One probability model over a long span} & \cell{5 photons with $P>0.9$ over 30\,ks} &
+\cell{The model converged} & \cell{Probabilities from parent windows} \\[4mm]
+\cell{A curved spectrum with a parameter at its limit} & \cell{A 103-MeV ``cutoff'' in 15 photons} &
+\cell{The likelihood improved} & \cell{Never prefer a model with a parameter at a limit} \\[4mm]
+\cell{30-s spacecraft rows for short windows} & \cell{Flux 27\% low in a 1.3-s window} &
+\cell{Both exposure methods share it} & \cell{Use 1-s pointing; flag short windows} \\
+\hline
+\end{tabular}
+\end{table*}
+
+\section{Validation tests} \label{app:tests}
+
+The unit tests run in one second without the Fermitools. They check that requests take the documented defaults and
+refuse missing or invalid entries; that every bin holds at least $N$ photons, that no photon is lost or counted twice
+and that photons with equal arrival times are never split; that the decay fits recover injected power-law and broken
+power-law light curves within $3\sigma$; that the timing quantiles of a uniform photon list fall at 5\% and 95\%;
+that exchanging the burst's spectrum in a model file leaves the other sources untouched; and that angular distances
+are symmetric. The end-to-end run of GRB~260226A in an empty folder gave the same numbers as the step-by-step run.
+
+\bibliographystyle{aasjournalv7}
+\bibliography{agenticlat_v2}
+
+\end{document}

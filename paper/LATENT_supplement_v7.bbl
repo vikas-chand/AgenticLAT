@@ -1,0 +1,41 @@
+\begin{thebibliography}{}
+\expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+\providecommand{\url}[1]{\href{#1}{#1}}
+\providecommand{\dodoi}[1]{doi:~\href{http://doi.org/#1}{\nolinkurl{#1}}}
+\providecommand{\doeprint}[1]{\href{http://ascl.net/#1}{\nolinkurl{http://ascl.net/#1}}}
+\providecommand{\doarXiv}[1]{\href{https://arxiv.org/abs/#1}{\nolinkurl{https://arxiv.org/abs/#1}}}
+
+% type= article
+\bibitem[{M. {Ackermann} {et~al.}(2013){Ackermann}, {Ajello}, {Asano},
+  {Axelsson}, {Baldini}, {Ballet}, {Barbiellini}, {Bastieri},
+  {et~al.}}]{2013ApJS..209...11A}
+{Ackermann}, M., {Ajello}, M., {Asano}, K., {et~al.} 2013, \bibinfo{title}{{The
+  First Fermi-LAT Gamma-Ray Burst Catalog},} \apjs, 209, 11,
+  \dodoi{10.1088/0067-0049/209/1/11}
+
+% type= article
+\bibitem[{M. {Ajello} {et~al.}(2019){Ajello}, {Arimoto}, {Axelsson}, {Baldini},
+  {Barbiellini}, {Bastieri}, {Bellazzini}, {Bhat}, {Bissaldi}, {Blandford},
+  {Bonino}, {Bonnell}, {Bottacini}, {Bregeon}, {Bruel}, {Buehler}, {Cameron},
+  {Caputo}, {Caraveo}, {Cavazzuti}, {Chen}, {Cheung}, {Chiaro}, {Ciprini},
+  {Costantin}, {Crnogorcevic}, {Cutini}, {Dainotti}, {D'Ammando}, {de la Torre
+  Luque}, {de Palma}, {Desai}, {Desiante}, {Di Lalla}, {Di Venere}, {Fana
+  Dirirsa}, {Fegan}, {Franckowiak}, {Fukazawa}, {Funk}, {Fusco}, {Gargano},
+  {Gasparrini}, {Giglietto}, {Giordano}, {Giroletti}, {Green}, {Grenier},
+  {Grove}, {Guiriec}, {Hays}, {Hewitt}, {Horan}, {J{\'o}hannesson}, {Kocevski},
+  {Kuss}, {Latronico}, {Li}, {Longo}, {Loparco}, {Lovellette}, {Lubrano},
+  {Maldera}, {Manfreda}, {Mart{\'\i}-Devesa}, {Mazziotta}, {Mereu}, {Meyer},
+  {Michelson}, {Mirabal}, {Mitthumsiri}, {Mizuno}, {Monzani}, {Moretti},
+  {Morselli}, {Moskalenko}, {Negro}, {Nuss}, {Ohno}, {Omodei}, {Orienti},
+  {Orlando}, {Palatiello}, {Paliya}, {Paneque}, {Persic}, {Pesce-Rollins},
+  {Petrosian}, {Piron}, {Poolakkil}, {Poon}, {Porter}, {Principe}, {Racusin},
+  {Rain{\`o}}, {Rando}, {Razzano}, {Razzaque}, {Reimer}, {Reimer}, {Reposeur},
+  {Ryde}, {Serini}, {Sgr{\`o}}, {Siskind}, {Sonbas}, {Spandre}, {Spinelli},
+  {Suson}, {Tajima}, {Takahashi}, {Tak}, {Thayer}, {Torres}, {Troja},
+  {Valverde}, {Veres}, {Vianello}, {von Kienlin}, {Wood}, {Yassine}, {Zhu}, \&
+  {Zimmer}}]{2019ApJ...878...52A}
+{Ajello}, M., {Arimoto}, M., {Axelsson}, M., {et~al.} 2019, \bibinfo{title}{{A
+  Decade of Gamma-Ray Bursts Observed by Fermi-LAT: The Second GRB Catalog},}
+  \apj, 878, 52, \dodoi{10.3847/1538-4357/ab1d4e}
+
+\end{thebibliography}

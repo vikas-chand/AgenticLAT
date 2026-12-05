@@ -1,0 +1,322 @@
+\begin{thebibliography}{}
+\expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+\providecommand{\url}[1]{\href{#1}{#1}}
+\providecommand{\dodoi}[1]{doi:~\href{http://doi.org/#1}{\nolinkurl{#1}}}
+\providecommand{\doeprint}[1]{\href{http://ascl.net/#1}{\nolinkurl{http://ascl.net/#1}}}
+\providecommand{\doarXiv}[1]{\href{https://arxiv.org/abs/#1}{\nolinkurl{https://arxiv.org/abs/#1}}}
+
+% type= article
+\bibitem[{S. {Abdollahi} {et~al.}(2020){Abdollahi}, {Acero}, {Ackermann},
+  {Ajello}, {Atwood}, {Axelsson}, {Baldini}, {Ballet}, {Barbiellini},
+  {Bastieri}, {Becerra Gonzalez}, {Bellazzini}, {Berretta}, {Bissaldi},
+  {Blandford}, {Bloom}, {Bonino}, {Bottacini}, {Brandt}, {Bregeon}, {Bruel},
+  {Buehler}, {Burnett}, {Buson}, {Cameron}, {Caputo}, {Caraveo}, {Casandjian},
+  {Castro}, {Cavazzuti}, {Charles}, {Chaty}, {Chen}, {Cheung}, {Chiaro},
+  {Ciprini}, {Cohen-Tanugi}, {Cominsky}, {Coronado-Bl{\'a}zquez}, {Costantin},
+  {Cuoco}, {Cutini}, {D'Ammando}, {DeKlotz}, {de la Torre Luque}, {de Palma},
+  {Desai}, {Digel}, {Di Lalla}, {Di Mauro}, {Di Venere}, {Dom{\'\i}nguez},
+  {Dumora}, {Fana Dirirsa}, {Fegan}, {Ferrara}, {Franckowiak}, {Fukazawa},
+  {Funk}, {Fusco}, {Gargano}, {Gasparrini}, {Giglietto}, {Giommi}, {Giordano},
+  {Giroletti}, {Glanzman}, {Green}, {Grenier}, {Griffin}, {Grondin}, {Grove},
+  {Guiriec}, {Harding}, {Hayashi}, {Hays}, {Hewitt}, {Horan},
+  {J{\'o}hannesson}, {Johnson}, {Kamae}, {Kerr}, {Kocevski}, {Kovac'evic'},
+  {Kuss}, {Landriu}, {Larsson}, {Latronico}, {Lemoine-Goumard}, {Li},
+  {Liodakis}, {Longo}, {Loparco}, {Lott}, {Lovellette}, {Lubrano}, {Madejski},
+  {Maldera}, {Malyshev}, {Manfreda}, {Marchesini}, {Marcotulli},
+  {Mart{\'\i}-Devesa}, {Martin}, {Massaro}, {Mazziotta}, {McEnery}, {Mereu},
+  {Meyer}, {Michelson}, {Mirabal}, {Mizuno}, {Monzani}, {Morselli},
+  {Moskalenko}, {Negro}, {Nuss}, {Ojha}, {Omodei}, {Orienti}, {Orlando},
+  {Ormes}, {Palatiello}, {Paliya}, {Paneque}, {Pei}, {Pe{\~n}a-Herazo},
+  {Perkins}, {Persic}, {Pesce-Rollins}, {Petrosian}, {Petrov}, {Piron}, {Poon},
+  {Porter}, {Principe}, {Rain{\`o}}, {Rando}, {Razzano}, {Razzaque}, {Reimer},
+  {Reimer}, {Remy}, {Reposeur}, {Romani}, {Saz Parkinson}, {Schinzel},
+  {Serini}, {Sgr{\`o}}, {Siskind}, {Smith}, {Spandre}, {Spinelli}, {Strong},
+  {Suson}, {Tajima}, {Takahashi}, {Tak}, {Thayer}, {Thompson}, {Tibaldo},
+  {Torres}, {Torresi}, {Valverde}, {Van Klaveren}, {van Zyl}, {Wood},
+  {Yassine}, \& {Zaharijas}}]{2020ApJS..247...33A}
+{Abdollahi}, S., {Acero}, F., {Ackermann}, M., {et~al.} 2020,
+  \bibinfo{title}{{Fermi Large Area Telescope Fourth Source Catalog},} \apjs,
+  247, 33, \dodoi{10.3847/1538-4365/ab6bcb}
+
+% type= article
+\bibitem[{S. {Abdollahi} {et~al.}(2022){Abdollahi}, {Acero}, {Baldini},
+  {Ballet}, {Bastieri}, {Bellazzini}, {Berenji}, {Berretta}, {Bissaldi},
+  {Blandford}, {Bloom}, {Bonino}, {Brill}, {Britto}, {Bruel}, {Burnett},
+  {Buson}, {Cameron}, {Caputo}, {Caraveo}, {Castro}, {Chaty}, {Cheung},
+  {Chiaro}, {Cibrario}, {Ciprini}, {Coronado-Bl{\'a}zquez}, {Crnogorcevic},
+  {Cutini}, {D'Ammando}, {De Gaetano}, {Digel}, {Di Lalla}, {Dirirsa}, {Di
+  Venere}, {Dom{\'\i}nguez}, {Fallah Ramazani}, {Fegan}, {Ferrara}, {Fiori},
+  {Fleischhack}, {Franckowiak}, {Fukazawa}, {Funk}, {Fusco}, {Galanti},
+  {Gammaldi}, {Gargano}, {Garrappa}, {Gasparrini}, {Giacchino}, {Giglietto},
+  {Giordano}, {Giroletti}, {Glanzman}, {Green}, {Grenier}, {Grondin},
+  {Guillemot}, {Guiriec}, {Gustafsson}, {Harding}, {Hays}, {Hewitt}, {Horan},
+  {Hou}, {J{\'o}hannesson}, {Karwin}, {Kayanoki}, {Kerr}, {Kuss}, {Landriu},
+  {Larsson}, {Latronico}, {Lemoine-Goumard}, {Li}, {Liodakis}, {Longo},
+  {Loparco}, {Lott}, {Lubrano}, {Maldera}, {Malyshev}, {Manfreda},
+  {Mart{\'\i}-Devesa}, {Mazziotta}, {Mereu}, {Meyer}, {Michelson}, {Mirabal},
+  {Mitthumsiri}, {Mizuno}, {Moiseev}, {Monzani}, {Morselli}, {Moskalenko},
+  {Negro}, {Nuss}, {Omodei}, {Orienti}, {Orlando}, {Paneque}, {Pei}, {Perkins},
+  {Persic}, {Pesce-Rollins}, {Petrosian}, {Pillera}, {Poon}, {Porter},
+  {Principe}, {Rain{\`o}}, {Rando}, {Rani}, {Razzano}, {Razzaque}, {Reimer},
+  {Reimer}, {Reposeur}, {S{\'a}nchez-Conde}, {Saz Parkinson}, {Scotton},
+  {Serini}, {Sgr{\`o}}, {Siskind}, {Smith}, {Spandre}, {Spinelli}, {Sueoka},
+  {Suson}, {Tajima}, {Tak}, {Thayer}, {Thompson}, {Torres}, {Troja},
+  {Valverde}, {Wood}, \& {Zaharijas}}]{2022ApJS..260...53A}
+{Abdollahi}, S., {Acero}, F., {Baldini}, L., {et~al.} 2022,
+  \bibinfo{title}{{Incremental Fermi Large Area Telescope Fourth Source
+  Catalog},} \apjs, 260, 53, \dodoi{10.3847/1538-4365/ac6751}
+
+% type= article
+\bibitem[{A. {Acharyya} \& M. {Santander}(2023){Acharyya} \&
+  {Santander}}]{2023arXiv230906164A}
+{Acharyya}, A., \& {Santander}, M. 2023, \bibinfo{title}{{Identifying
+  multiwavelength counterparts to astrophysical neutrino events},} arXiv
+  e-prints, arXiv:2309.06164, \dodoi{10.48550/arXiv.2309.06164}
+
+% type= article
+\bibitem[{M. {Ajello} {et~al.}(2019){Ajello}, {Arimoto}, {Axelsson}, {Baldini},
+  {Barbiellini}, {Bastieri}, {Bellazzini}, {Bhat}, {Bissaldi}, {Blandford},
+  {Bonino}, {Bonnell}, {Bottacini}, {Bregeon}, {Bruel}, {Buehler}, {Cameron},
+  {Caputo}, {Caraveo}, {Cavazzuti}, {Chen}, {Cheung}, {Chiaro}, {Ciprini},
+  {Costantin}, {Crnogorcevic}, {Cutini}, {Dainotti}, {D'Ammando}, {de la Torre
+  Luque}, {de Palma}, {Desai}, {Desiante}, {Di Lalla}, {Di Venere}, {Fana
+  Dirirsa}, {Fegan}, {Franckowiak}, {Fukazawa}, {Funk}, {Fusco}, {Gargano},
+  {Gasparrini}, {Giglietto}, {Giordano}, {Giroletti}, {Green}, {Grenier},
+  {Grove}, {Guiriec}, {Hays}, {Hewitt}, {Horan}, {J{\'o}hannesson}, {Kocevski},
+  {Kuss}, {Latronico}, {Li}, {Longo}, {Loparco}, {Lovellette}, {Lubrano},
+  {Maldera}, {Manfreda}, {Mart{\'\i}-Devesa}, {Mazziotta}, {Mereu}, {Meyer},
+  {Michelson}, {Mirabal}, {Mitthumsiri}, {Mizuno}, {Monzani}, {Moretti},
+  {Morselli}, {Moskalenko}, {Negro}, {Nuss}, {Ohno}, {Omodei}, {Orienti},
+  {Orlando}, {Palatiello}, {Paliya}, {Paneque}, {Persic}, {Pesce-Rollins},
+  {Petrosian}, {Piron}, {Poolakkil}, {Poon}, {Porter}, {Principe}, {Racusin},
+  {Rain{\`o}}, {Rando}, {Razzano}, {Razzaque}, {Reimer}, {Reimer}, {Reposeur},
+  {Ryde}, {Serini}, {Sgr{\`o}}, {Siskind}, {Sonbas}, {Spandre}, {Spinelli},
+  {Suson}, {Tajima}, {Takahashi}, {Tak}, {Thayer}, {Torres}, {Troja},
+  {Valverde}, {Veres}, {Vianello}, {von Kienlin}, {Wood}, {Yassine}, {Zhu}, \&
+  {Zimmer}}]{2019ApJ...878...52A}
+{Ajello}, M., {Arimoto}, M., {Axelsson}, M., {et~al.} 2019, \bibinfo{title}{{A
+  Decade of Gamma-Ray Bursts Observed by Fermi-LAT: The Second GRB Catalog},}
+  \apj, 878, 52, \dodoi{10.3847/1538-4357/ab1d4e}
+
+% type= article
+\bibitem[{ {Astropy Collaboration} {et~al.}(2022){Astropy Collaboration},
+  {Price-Whelan}, {Lim}, {Earl}, {Starkman}, {Bradley}, {Shupe}, {Patil},
+  {Corrales}, {Brasseur}, {N{\"o}the}, {Donath}, {Tollerud}, {Morris},
+  {Ginsburg}, {Vaher}, {Weaver}, {Tocknell}, {Jamieson}, {van Kerkwijk},
+  {Robitaille}, {Merry}, {Bachetti}, {G{\"u}nther}, {Aldcroft},
+  {Alvarado-Montes}, {Archibald}, {B{\'o}di}, {Bapat}, {Barentsen},
+  {Baz{\'a}n}, {Biswas}, {Boquien}, {Burke}, {Cara}, {Cara}, {Conroy},
+  {Conseil}, {Craig}, {Cross}, {Cruz}, {D'Eugenio}, {Dencheva}, {Devillepoix},
+  {Dietrich}, {Eigenbrot}, {Erben}, {Ferreira}, {Foreman-Mackey}, {Fox},
+  {Freij}, {Garg}, {Geda}, {Glattly}, {Gondhalekar}, {Gordon}, {Grant},
+  {Greenfield}, {Groener}, {Guest}, {Gurovich}, {Handberg}, {Hart},
+  {Hatfield-Dodds}, {Homeier}, {Hosseinzadeh}, {Jenness}, {Jones}, {Joseph},
+  {Kalmbach}, {Karamehmetoglu}, {Ka{\l}uszy{\'n}ski}, {Kelley}, {Kern},
+  {Kerzendorf}, {Koch}, {Kulumani}, {Lee}, {Ly}, {Ma}, {MacBride}, {Maljaars},
+  {Muna}, {Murphy}, {Norman}, {O'Steen}, {Oman}, {Pacifici}, {Pascual},
+  {Pascual-Granado}, {Patil}, {Perren}, {Pickering}, {Rastogi}, {Roulston},
+  {Ryan}, {Rykoff}, {Sabater}, {Sakurikar}, {Salgado}, {Sanghi}, {Saunders},
+  {Savchenko}, {Schwardt}, {Seifert-Eckert}, {Shih}, {Jain}, {Shukla}, {Sick},
+  {Simpson}, {Singanamalla}, {Singer}, {Singhal}, {Sinha}, {Sip{\H{o}}cz},
+  {Spitler}, {Stansby}, {Streicher}, {{\v{S}}umak}, {Swinbank}, {Taranu},
+  {Tewary}, {Tremblay}, {de Val-Borro}, {Van Kooten}, {Vasovi{\'c}}, {Verma},
+  {de Miranda Cardoso}, {Williams}, {Wilson}, {Winkel}, {Wood-Vasey}, {Xue},
+  {Yoachim}, {Zhang}, {Zonca}, \& {Astropy Project
+  Contributors}}]{2022ApJ...935..167A}
+{Astropy Collaboration}, {Price-Whelan}, A.~M., {Lim}, P.~L., {et~al.} 2022,
+  \bibinfo{title}{{The Astropy Project: Sustaining and Growing a
+  Community-oriented Open-source Project and the Latest Major Release (v5.0) of
+  the Core Package},} \apj, 935, 167, \dodoi{10.3847/1538-4357/ac7c74}
+
+% type= article
+\bibitem[{W. {Atwood} {et~al.}(2013){Atwood}, {Albert}, {Baldini}, {Tinivella},
+  {Bregeon}, {Pesce-Rollins}, {Sgr{\`o}}, {Bruel}, {Charles}, {Drlica-Wagner},
+  {Franckowiak}, {Jogler}, {Rochester}, {Usher}, {Wood}, {Cohen-Tanugi}, \&
+  {Zimmer}}]{2013arXiv1303.3514A}
+{Atwood}, W., {Albert}, A., {Baldini}, L., {et~al.} 2013, \bibinfo{title}{{Pass
+  8: Toward the Full Realization of the Fermi-LAT Scientific Potential},} arXiv
+  e-prints, arXiv:1303.3514, \dodoi{10.48550/arXiv.1303.3514}
+
+% type= article
+\bibitem[{W.~B. {Atwood} {et~al.}(2009){Atwood}, {Abdo}, {Ackermann},
+  {Althouse}, {Anderson}, {Axelsson}, {Baldini}, {Ballet}, {Band},
+  {Barbiellini}, {Bartelt}, {Bastieri}, {Baughman}, {Bechtol},
+  {B{\'e}d{\'e}r{\`e}de}, {Bellardi}, {Bellazzini}, {Berenji}, {Bignami},
+  {Bisello}, {Bissaldi}, {Blandford}, {Bloom}, {Bogart}, {Bonamente},
+  {Bonnell}, {Borgland}, {Bouvier}, {Bregeon}, {Brez}, {Brigida}, {Bruel},
+  {Burnett}, {Busetto}, {Caliandro}, {Cameron}, {Caraveo}, {Carius}, {Carlson},
+  {Casandjian}, {Cavazzuti}, {Ceccanti}, {Cecchi}, {Charles}, {Chekhtman},
+  {Cheung}, {Chiang}, {Chipaux}, {Cillis}, {Ciprini}, {Claus}, {Cohen-Tanugi},
+  {Condamoor}, {Conrad}, {Corbet}, {Corucci}, {Costamante}, {Cutini}, {Davis},
+  {Decotigny}, {DeKlotz}, {Dermer}, {de Angelis}, {Digel}, {do Couto e Silva},
+  {Drell}, {Dubois}, {Dumora}, {Edmonds}, {Fabiani}, {Farnier}, {Favuzzi},
+  {Flath}, {Fleury}, {Focke}, {Funk}, {Fusco}, {Gargano}, {Gasparrini},
+  {Gehrels}, {Gentit}, {Germani}, {Giebels}, {Giglietto}, {Giommi}, {Giordano},
+  {Glanzman}, {Godfrey}, {Grenier}, {Grondin}, {Grove}, {Guillemot}, {Guiriec},
+  {Haller}, {Harding}, {Hart}, {Hays}, {Healey}, {Hirayama}, {Hjalmarsdotter},
+  {Horn}, {Hughes}, {J{\'o}hannesson}, {Johansson}, {Johnson}, {Johnson},
+  {Johnson}, {Johnson}, {Kamae}, {Katagiri}, {Kataoka}, {Kavelaars}, {Kawai},
+  {Kelly}, {Kerr}, {Klamra}, {Kn{\"o}dlseder}, {Kocian}, {Komin}, {Kuehn},
+  {Kuss}, {Landriu}, {Latronico}, {Lee}, {Lee}, {Lemoine-Goumard}, {Lionetto},
+  {Longo}, {Loparco}, {Lott}, {Lovellette}, {Lubrano}, {Madejski}, {Makeev},
+  {Marangelli}, {Massai}, {Mazziotta}, {McEnery}, {Menon}, {Meurer},
+  {Michelson}, {Minuti}, {Mirizzi}, {Mitthumsiri}, {Mizuno}, {Moiseev},
+  {Monte}, {Monzani}, {Moretti}, {Morselli}, {Moskalenko}, {Murgia},
+  {Nakamori}, {Nishino}, {Nolan}, {Norris}, {Nuss}, {Ohno}, {Ohsugi}, {Omodei},
+  {Orlando}, {Ormes}, {Paccagnella}, {Paneque}, {Panetta}, {Parent}, {Pearce},
+  {Pepe}, {Perazzo}, {Pesce-Rollins}, {Picozza}, {Pieri}, {Pinchera}, {Piron},
+  {Porter}, {Poupard}, {Rain{\`o}}, {Rando}, {Rapposelli}, {Razzano}, {Reimer},
+  {Reimer}, {Reposeur}, {Reyes}, {Ritz}, {Rochester}, {Rodriguez}, {Romani},
+  {Roth}, {Russell}, {Ryde}, {Sabatini}, {Sadrozinski}, {Sanchez}, {Sander},
+  {Sapozhnikov}, {Parkinson}, {Scargle}, {Schalk}, \&
+  {Scolieri}}]{2009ApJ...697.1071A}
+{Atwood}, W.~B., {Abdo}, A.~A., {Ackermann}, M., {et~al.} 2009,
+  \bibinfo{title}{{The Large Area Telescope on the Fermi Gamma-Ray Space
+  Telescope Mission},} \apj, 697, 1071, \dodoi{10.1088/0004-637X/697/2/1071}
+
+% type= article
+\bibitem[{J. {Ballet} {et~al.}(2023){Ballet}, {Bruel}, {Burnett}, {Lott}, \&
+  {The Fermi-LAT collaboration}}]{2023arXiv230712546B}
+{Ballet}, J., {Bruel}, P., {Burnett}, T.~H., {Lott}, B., \& {The Fermi-LAT
+  collaboration}. 2023, \bibinfo{title}{{Fermi Large Area Telescope Fourth
+  Source Catalog Data Release 4 (4FGL-DR4)},} arXiv e-prints, arXiv:2307.12546,
+  \dodoi{10.48550/arXiv.2307.12546}
+
+% type= article
+\bibitem[{R. {Barnes}(2026){Barnes}}]{2026arXiv261123334B}
+{Barnes}, R. 2026, \bibinfo{title}{{Integrating AI Coding Agents Into
+  Scientific Research},} arXiv e-prints, arXiv:2611.23334,
+  \dodoi{10.48550/arXiv.2611.23334}
+
+% type= article
+\bibitem[{P. {Bruel} {et~al.}(2018){Bruel}, {Burnett}, {Digel}, {Johannesson},
+  {Omodei}, \& {Wood}}]{2018arXiv181011394B}
+{Bruel}, P., {Burnett}, T.~H., {Digel}, S.~W., {et~al.} 2018,
+  \bibinfo{title}{{Fermi-LAT improved Pass\raisebox{-0.5ex}\textasciitilde8
+  event selection},} arXiv e-prints, arXiv:1810.11394,
+  \dodoi{10.48550/arXiv.1810.11394}
+
+% type= article
+\bibitem[{V. {Chand} {et~al.}(2026){Chand}, {Negro}, {Omodei}, {Di Lalla},
+  {Burns}, {Razzaque}, {Trigg}, \& {Principe}}]{2026ApJ..1011..148C}
+{Chand}, V., {Negro}, M., {Omodei}, N., {et~al.} 2026, \bibinfo{title}{{A
+  Search for GeV Emission from Magnetar Giant Flare Candidates with
+  Fermi-LAT},} \apj, 1011, 148, \dodoi{10.3847/1538-4357/ae969d}
+
+% type= article
+\bibitem[{R. {de Menezes}(2022){de Menezes}}]{2022A&C....4000609D}
+{de Menezes}, R. 2022, \bibinfo{title}{{easyFermi: A graphical interface for
+  performing Fermi-LAT data analyses},} Astronomy and Computing, 40, 100609,
+  \dodoi{10.1016/j.ascom.2022.100609}
+
+% type= article
+\bibitem[{A. {Desai}(2026){Desai}}]{2026arXiv260517318D}
+{Desai}, A. 2026, \bibinfo{title}{{RooAgent: An LLM Agent for Root-Based High
+  Energy Physics Analysis},} arXiv e-prints, arXiv:2605.17318,
+  \dodoi{10.48550/arXiv.2605.17318}
+
+% type= article
+\bibitem[{ {Fermi-LAT Collaboration} {et~al.}(2021){Fermi-LAT Collaboration},
+  {Ajello}, {Atwood}, {Axelsson}, {Baldini}, {Barbiellini}, {Baring},
+  {Bastieri}, {Bellazzini}, {Berretta}, {Bissaldi}, {Blandford}, {Bonino},
+  {Bregeon}, {Bruel}, {Buehler}, {Burns}, {Buson}, {Cameron}, {Caraveo},
+  {Cavazzuti}, {Chen}, {Cheung}, {Chiaro}, {Ciprini}, {Costantin},
+  {Crnogorcevic}, {Cutini}, {D'Ammando}, {de la Torre Luque}, {de Palma},
+  {Digel}, {Di Lalla}, {Di Venere}, {Dirirsa}, {Fukazawa}, {Funk}, {Fusco},
+  {Gargano}, {Giglietto}, {Gill}, {Giordano}, {Giroletti}, {Granot}, {Green},
+  {Grenier}, {Griffin}, {Guiriec}, {Hays}, {Horan}, {J{\'o}hannesson}, {Kerr},
+  {Kova{\v{c}}evi{\'c}}, {Kuss}, {Larsson}, {Latronico}, {Li}, {Longo},
+  {Loparco}, {Lovellette}, {Lubrano}, {Maldera}, {Manfreda},
+  {Mart{\'\i}-Devesa}, {Mazziotta}, {McEnery}, {Mereu}, {Michelson}, {Mizuno},
+  {Monzani}, {Morselli}, {Moskalenko}, {Negro}, {Omodei}, {Orienti}, {Orlando},
+  {Paliya}, {Paneque}, {Pei}, {Pesce-Rollins}, {Piron}, {Poon}, {Porter},
+  {Principe}, {Racusin}, {Rain{\`o}}, {Rando}, {Rani}, {Razzaque}, {Reimer},
+  {Reimer}, {Parkinson}, {Scargle}, {Scotton}, {Serini}, {Sgr{\`o}}, {Siskind},
+  {Spandre}, {Spinelli}, {Tajima}, {Takahashi}, {Tak}, {Torres}, {Tosti},
+  {Troja}, {Wadiasingh}, {Wood}, {Yassine}, {Yusafzai}, \&
+  {Zaharijas}}]{2021NatAs...5..385F}
+{Fermi-LAT Collaboration}, {Ajello}, M., {Atwood}, W.~B., {et~al.} 2021,
+  \bibinfo{title}{{High-energy emission from a magnetar giant flare in the
+  Sculptor galaxy},} Nature Astronomy, 5, 385,
+  \dodoi{10.1038/s41550-020-01287-8}
+
+% type= misc
+\bibitem[{ {Fermi Science Support Development Team}(2019){Fermi Science Support
+  Development Team}}]{2019ascl.soft05011F}
+{Fermi Science Support Development Team}. 2019, {Fermitools: Fermi Science
+  Tools},, Astrophysics Source Code Library, record ascl:1905.011
+  \doeprint{1905.011}
+
+% type= article
+\bibitem[{E. {Gendreau-Distler} {et~al.}(2025){Gendreau-Distler}, {Ho}, {Kim},
+  {Tomas Le Pottier}, {Wang}, \& {Yang}}]{2025arXiv251207785G}
+{Gendreau-Distler}, E., {Ho}, J., {Kim}, D., {et~al.} 2025,
+  \bibinfo{title}{{Automating High Energy Physics Data Analysis with
+  LLM-Powered Agents},} arXiv e-prints, arXiv:2512.07785,
+  \dodoi{10.48550/arXiv.2512.07785}
+
+% type= article
+\bibitem[{J.~R. {Mattox} {et~al.}(1996){Mattox}, {Bertsch}, {Chiang}, {Dingus},
+  {Digel}, {Esposito}, {Fierro}, {Hartman}, {Hunter}, {Kanbach}, {Kniffen},
+  {Lin}, {Macomb}, {Mayer-Hasselwander}, {Michelson}, {von Montigny},
+  {Mukherjee}, {Nolan}, {Ramanamurthy}, {Schneid}, {Sreekumar}, {Thompson}, \&
+  {Willis}}]{1996ApJ...461..396M}
+{Mattox}, J.~R., {Bertsch}, D.~L., {Chiang}, J., {et~al.} 1996,
+  \bibinfo{title}{{The Likelihood Analysis of EGRET Data},} \apj, 461, 396,
+  \dodoi{10.1086/177068}
+
+% type= article
+\bibitem[{T. {Menzo} {et~al.}(2025){Menzo}, {Roman}, {Gleyzer}, {Matchev},
+  {Fleming}, {H{\"o}che}, {Mrenna}, \& {Shyamsundar}}]{2025arXiv251215867M}
+{Menzo}, T., {Roman}, A., {Gleyzer}, S., {et~al.} 2025,
+  \bibinfo{title}{{HEPTAPOD: Orchestrating High Energy Physics Workflows
+  Towards Autonomous Agency},} arXiv e-prints, arXiv:2512.15867,
+  \dodoi{10.48550/arXiv.2512.15867}
+
+% type= inproceedings
+\bibitem[{D.~A. {Sanchez} \& C. {Deil}(2013){Sanchez} \&
+  {Deil}}]{2013ICRC...33.2784S}
+{Sanchez}, D.~A., \& {Deil}, C. 2013, \bibinfo{title}{{Enrico : A Python
+  Package to Simplify Fermi-LAT Analysis},} in International Cosmic Ray
+  Conference, Vol.~33, International Cosmic Ray Conference, 2784,
+  \dodoi{10.48550/arXiv.1307.4534}
+
+% type= article
+\bibitem[{J.~D. {Scargle} {et~al.}(2013){Scargle}, {Norris}, {Jackson}, \&
+  {Chiang}}]{2013ApJ...764..167S}
+{Scargle}, J.~D., {Norris}, J.~P., {Jackson}, B., \& {Chiang}, J. 2013,
+  \bibinfo{title}{{Studies in Astronomical Time Series Analysis. VI. Bayesian
+  Block Representations},} \apj, 764, 167, \dodoi{10.1088/0004-637X/764/2/167}
+
+% type= article
+\bibitem[{G. {Vianello} {et~al.}(2015){Vianello}, {Lauer}, {Younk}, {Tibaldo},
+  {Burgess}, {Ayala}, {Harding}, {Hui}, {Omodei}, \&
+  {Zhou}}]{2015arXiv150708343V}
+{Vianello}, G., {Lauer}, R.~J., {Younk}, P., {et~al.} 2015,
+  \bibinfo{title}{{The Multi-Mission Maximum Likelihood framework (3ML)},}
+  arXiv e-prints, arXiv:1507.08343, \dodoi{10.48550/arXiv.1507.08343}
+
+% type= inproceedings
+\bibitem[{M. {Wood} {et~al.}(2017){Wood}, {Caputo}, {Charles}, {Di Mauro},
+  {Magill}, {Perkins}, \& {Fermi-LAT Collaboration}}]{2017ICRC...35..824W}
+{Wood}, M., {Caputo}, R., {Charles}, E., {et~al.} 2017,
+  \bibinfo{title}{{Fermipy: An open-source Python package for analysis of
+  Fermi-LAT Data},} in International Cosmic Ray Conference, Vol. 301, 35th
+  International Cosmic Ray Conference (ICRC2017), 824,
+  \dodoi{10.22323/1.301.0824}
+
+% type= article
+\bibitem[{B. {Zhou} {et~al.}(2026){Zhou}, {Chang}, \&
+  {Murase}}]{2026arXiv261133324Z}
+{Zhou}, B., {Chang}, P.-W., \& {Murase}, K. 2026, \bibinfo{title}{{NuSrcAgent:
+  An AI Agent for High-Energy Neutrino Source Searches},} arXiv e-prints.
+\newblock \doarXiv{2611.33324}
+
+% type= article
+\bibitem[{F. {Zhou}(2026){Zhou}}]{2026arXiv261105251Z}
+{Zhou}, F. 2026, \bibinfo{title}{{A semi-autonomous multi-agent pipeline for
+  high-energy astrophysics research with enforced provenance and verifiable
+  self-extension},} arXiv e-prints, arXiv:2611.05251,
+  \dodoi{10.48550/arXiv.2611.05251}
+
+\end{thebibliography}
