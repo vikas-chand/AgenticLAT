@@ -53,7 +53,7 @@ BY_ID = {c['id']: c for c in CASES}
 # .gitignore (inert without .git; it names the benchmark folders), and the paper and talk folders (since 5 Dec 2026 the
 # drafts are tracked; they quote the rubric and the expected results).
 EXPORT_EXCLUDE = ('bench_agent', 'tests/test_bench_*.py', '.gitignore', 'paper', 'talk',
-                  'scripts/make_referee_package.py')
+                  'scripts/make_referee_package.py', 'docs/versions.md')
 
 # Close to an ordinary session: read anywhere, write inside the workspace, general shell. Denied: deleting or moving
 # files (data/ links to the real data), network tools and installs, destructive git, web tools. A denied attempt is
