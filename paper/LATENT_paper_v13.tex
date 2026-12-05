@@ -378,16 +378,19 @@ selection.
 % src: runs/v8/GRB261029A_auto/summary.json (lat_detection.n_P_gt_0p9 5; binning.n_photons_P_gt_pmin 71);
 % docs/PLUGIN_CONTRACT.md (parents_per_decade 2); notes/REVIEW_20261129_adjudication.md (#1)
 
-Following the motivation of 2FLGC \citep{2019ApJ...878...52A}, we use photons with $P>0.9$ to define the light-curve
-bins. The engine constructs a logarithmic grid of 20 bins per decade from the first to the last such photon,
-then merges adjacent grid bins until each contains at least $N$ of these photons. By default, $N=3$ below
-100 such photons, $N=5$ from 100 to 299 and $N=10$ from 300 on. The minimum of $N=3$ follows 2FLGC,
-corresponding to one photon per free parameter (index, normalisation and isotropic normalisation). The
-higher minima for brighter bursts, the parent-window construction and the 20-per-decade grid are our
-implementation choices rather than the catalogue procedure; the complete adaptive scheme has not been tested
-with injected light curves. \chg{A simpler scheme groups every $N$ consecutive photons with $P>0.9$ into a bin, and
-windows from any other method, such as Bayesian blocks on the photon arrival times \citep{2013ApJ...764..167S}, can be
-supplied in the request; our earlier analysis of GRB~260226A used such blocks.}
+\chg{The light-curve bins come from one of two methods. The first is Bayesian blocks on the photon arrival
+times \citep{2013ApJ...764..167S}, the method of our earlier single-burst analyses, including that of GRB~260226A;
+LATENT takes such blocks as windows supplied in the request. The second, which LATENT builds automatically,
+follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$ to define the bins. The engine constructs a
+logarithmic grid of 20 bins per decade from the first to the last such photon, then merges adjacent grid bins
+until each contains at least $N$ of these photons. By default, $N=3$ below 100 such photons, $N=5$ from 100 to
+299 and $N=10$ from 300 on. The minimum of $N=3$ follows 2FLGC, corresponding to one photon per free parameter
+(index, normalisation and isotropic normalisation). The higher minima for brighter bursts, the parent-window
+construction and the 20-per-decade grid are our implementation choices rather than the catalogue procedure;
+the complete adaptive scheme has not been tested with injected light curves. A simpler automatic scheme groups
+every $N$ consecutive photons with $P>0.9$ into a bin.}
+% v13: PI 5 Dec: Bayesian blocks first (supplied windows today; automatic Bayesian blocks are the first item of the
+% LAT-systematics step, docs/ROADMAP.md), the catalogue scheme second
 % src: docs/PLUGIN_CONTRACT.md (binning defaults); paper/FermiLATAgent_paper_v2.tex lines 510-513 (unit tests);
 % src/agenticlat/binning.py (choose_n: 3 if n_hp < 100 else (5 if n_hp < 300 else 10));
 % notes/REVIEW3_round3_adjudication.md (question c: catalogue-inspired); 2FLGC Sect. 3.6.2 (merge until >= 3 events
