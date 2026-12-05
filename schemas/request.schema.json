@@ -371,7 +371,7 @@
             "p_min_photons"
           ],
           "default": "event_file",
-          "description": "bblocks: event_file (default) = all events of the request's event file(s) before the event-class cut, cut only as the PI's s01h_lat_bb_parents.py (good time of the run's gtmktime, E >= 100 MeV, the span); analysis_class = every analysis-class event in the span after gtselect and gtmktime (all_events is its old name); p_min_photons = photons with P > p_min (the light-curve scripts of that analysis, which used p0 = 0.01)."
+          "description": "bblocks: event_file (default) = all events of the request's event file(s), all event classes, cut as the PI's s01h_lat_bb_parents.py (good time of the run's gtmktime, E >= 100 MeV, the span) and to the analysis ROI (roi_deg around the request position); analysis_class = every analysis-class event in the span after gtselect and gtmktime (all_events is its old name); p_min_photons = photons with P > p_min (the light-curve scripts of that analysis, which used p0 = 0.01)."
         },
         "parents_per_decade": {
           "type": "number",

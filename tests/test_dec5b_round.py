@@ -30,10 +30,14 @@ def _fits():
     return fits
 
 
-def write_ft1(path, times, energies, T0, gti, dss=None):
+def write_ft1(path, times, energies, T0, gti, dss=None, ra=None, dec=None):
+    """Events at (ra, dec) per event; by default all at (10, 20), the position of support.minimal_request."""
     fits = _fits()
+    n = len(times)
     cols = [fits.Column(name='TIME', format='D', array=np.asarray(times, float) + T0),
-            fits.Column(name='ENERGY', format='E', array=np.asarray(energies, float))]
+            fits.Column(name='ENERGY', format='E', array=np.asarray(energies, float)),
+            fits.Column(name='RA', format='E', array=np.full(n, 10.0) if ra is None else np.asarray(ra, float)),
+            fits.Column(name='DEC', format='E', array=np.full(n, 20.0) if dec is None else np.asarray(dec, float))]
     ev = fits.BinTableHDU.from_columns(cols, name='EVENTS')
     for k, (typ, val) in enumerate((dss or [('BIT_MASK(EVENT_CLASS,65544,P8R3)', '1:1'),
                                             ('POS(RA,DEC)', 'circle(10,20,12)')]), 1):
@@ -316,13 +320,31 @@ class BlocksInputTests(FileCase):
         t, e, t_all, e_all = self._events()
         f = self.base / 'ft1.fits'
         write_ft1(f, t_all, e_all, self.T0, [(-10, 440.)])
-        tt, rec = binning.event_file_times([str(f)], self.T0, [(-10., 440.)], (0., 500.))
+        tt, rec = binning.event_file_times([str(f)], self.T0, [(-10., 440.)], (0., 500.), 10., 20., 12.)
         self.assertEqual(len(tt), len(t))
         np.testing.assert_allclose(tt, np.sort(t), atol=1e-6)
         fr = rec['files'][0]
         self.assertEqual((fr['n_events_in_file'], fr['n_below_emin'], fr['n_outside_good_time']), (len(t_all), 5, 2))
         self.assertIn('BIT_MASK(EVENT_CLASS,65544,P8R3)', fr['file_selection'])
         self.assertTrue(any('100 MeV' in c for c in rec['cuts']))
+        self.assertEqual(fr['n_outside_roi'], 0)
+
+    def test_event_file_cut_to_the_analysis_roi(self):
+        """PI, 5 Dec 2026: an event file wider than the analysis ROI (data-server files: 15 deg) is cut to roi_deg
+        around the request position; every event class is kept."""
+        t = np.linspace(1., 99., 50)
+        sep = np.r_[np.linspace(0., 11.9, 30), np.linspace(12.2, 15., 20)]          # 30 inside 12 deg, 20 outside
+        f = self.base / 'wide.fits'
+        write_ft1(f, t, np.full(50, 500.), self.T0, [(0., 200.)], ra=np.full(50, 10.), dec=20. + sep,
+                  dss=[('BIT_MASK(EVENT_CLASS,65544,P8R3)', '1:1'), ('POS(RA,DEC)', 'circle(10,20,15)')])
+        tt, rec = binning.event_file_times([str(f)], self.T0, [(0., 200.)], (0., 100.), 10., 20., 12.)
+        np.testing.assert_allclose(tt, t[:30], atol=1e-6)
+        fr = rec['files'][0]
+        self.assertEqual((fr['n_outside_roi'], fr['n_after_cuts']), (20, 30))
+        self.assertAlmostEqual(fr['max_separation_deg'], 15.0, places=3)
+        self.assertTrue(any('12 deg of RA 10, Dec 20' in c and 'all event classes' in c for c in rec['cuts']))
+        tt2, _ = binning.event_file_times([str(f)], self.T0, [(0., 200.)], (0., 100.), 10., 20., 15.5)
+        self.assertEqual(len(tt2), 50)                                       # roi_deg follows analysis.roi_deg
 
     def test_request_inputs(self):
         req = minimal_request()
@@ -379,8 +401,10 @@ class BlocksInputTests(FileCase):
         req = json.loads((ROOT / 'examples' / 'GRB260226A' / 'request.json').read_text())
         w = req['analysis']['windows']
         ref = [x['t0'] for x in w] + [w[-1]['t1']]
-        tt, rec = binning.event_file_times([str(ft1)], 793795080.0, [[0.0, 1375.6000000238419]], (0.0, 2500.0))
-        self.assertEqual(len(tt), 741)
+        an = req['analysis']
+        tt, rec = binning.event_file_times([str(ft1)], 793795080.0, [[0.0, 1375.6000000238419]], (0.0, 2500.0),
+                                           req['event']['ra_deg'], req['event']['dec_deg'], an['roi_deg'])
+        self.assertEqual((len(tt), rec['files'][0]['n_outside_roi']), (741, 0))      # a 12 deg file: nothing cut
         self.assertEqual(binning.bayesian_block_edges(tt, 1e-3).tolist(), ref)
 
 

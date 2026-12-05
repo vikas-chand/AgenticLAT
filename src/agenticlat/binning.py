@@ -14,12 +14,14 @@
      fitness='events', p0=p0) on photon arrival times, the call of the PI's GRB 260226A scripts. The bins are the
      blocks, with no merging and no N. The input is binning.bb_input:
      'event_file' (default; PI decision, 5 Dec 2026): ALL events of the request's event file(s) (data.ft1), before the
-       engine's event-class, ROI, zenith and energy selection, as s01h_lat_bb_parents.py: it read the trigger FT1
-       after gtmktime (gll_ft1_tr_bn260226443_v00_mkt.fit: every event of the trigger file, the file's own class mask
-       and ROI) and applied only E >= 100 MeV. The same cuts here, and only those: the good-time intervals of the
-       run's gtmktime (prepare), E >= BB_EMIN_MEV (100 MeV, s01h E_MIN_MeV), and the span. On GRB 260226A these 741
-       events give the nine block edges of examples/GRB260226A/request.json exactly; the 721 analysis-class events
-       moved one edge (632.06 -> 628.37 s).
+       engine's event-class, zenith and energy selection, as s01h_lat_bb_parents.py: it read the trigger FT1 after
+       gtmktime (gll_ft1_tr_bn260226443_v00_mkt.fit: every event of the trigger file, the file's own class mask and
+       its 12 deg ROI) and applied only E >= 100 MeV. The same cuts here: the good-time intervals of the run's gtmktime
+       (prepare), E >= BB_EMIN_MEV (100 MeV, s01h E_MIN_MeV), the span, and the analysis ROI (analysis.roi_deg around
+       the request position; PI decision, 5 Dec 2026: data-server files are 15 deg wide, the trigger file s01h read was
+       12 deg = the analysis ROI). All event classes are kept. On GRB 260226A these 741 events give the nine block
+       edges of examples/GRB260226A/request.json exactly; the 721 analysis-class events moved one edge
+       (632.06 -> 628.37 s).
      'analysis_class' (previous default, called 'all_events' before): every analysis-class event in the span after
        gtselect and gtmktime (prepare/selected_gti.fits), source and background together.
      'p_min_photons': the photons with P > p_min, as in that analysis's light-curve scripts (s01d_lat_analysis_5phot.py,
@@ -49,30 +51,38 @@ BB_FITNESS = 'events'      # astropy.stats.bayesian_blocks fitness for photon ar
 BB_EMIN_MEV = 100.0        # s01h_lat_bb_parents.py E_MIN_MeV, its only cut on the events it reads
 
 
-def event_file_times(ft1_paths, T0, gtis, span, emin=BB_EMIN_MEV):
-    """Arrival times (s from T0, sorted) for bb_input 'event_file': every event of the request's event file(s), cut only
-    as s01h_lat_bb_parents.py cuts: inside the run's good-time intervals (its input was the gtmktime output), E >= emin,
-    and inside the span (start, stop]. Returns (times, record of the files and cuts)."""
+def event_file_times(ft1_paths, T0, gtis, span, ra, dec, roi_deg, emin=BB_EMIN_MEV):
+    """Arrival times (s from T0, sorted) for bb_input 'event_file': every event of the request's event file(s), all event
+    classes, cut as s01h_lat_bb_parents.py cuts: inside the run's good-time intervals (its input was the gtmktime
+    output), E >= emin, inside the span (start, stop], and within roi_deg of (ra, dec) (the analysis ROI; the trigger
+    file s01h read had the analysis ROI already). Returns (times, record of the files and cuts)."""
     from astropy.io import fits
+    from .util import angsep_deg
     parts, files = [], []
     for f in ft1_paths:
         with fits.open(f) as h:
             ev = h['EVENTS']
             t = np.asarray(ev.data['TIME'], float) - T0
             e = np.asarray(ev.data['ENERGY'], float)
+            sep = np.asarray(angsep_deg(np.asarray(ev.data['RA'], float), np.asarray(ev.data['DEC'], float),
+                                        float(ra), float(dec)), float)
             dss = {str(ev.header[k]): str(ev.header.get('DSVAL' + k[5:])) for k in ev.header if k.startswith('DSTYP')}
         good = np.zeros(len(t), bool)
         for a, b in gtis:
             good |= (t >= a) & (t <= b)
-        keep = good & (e >= emin) & (t > span[0]) & (t <= span[1])
+        in_roi = sep <= float(roi_deg)
+        keep = good & (e >= emin) & (t > span[0]) & (t <= span[1]) & in_roi
         parts.append(t[keep])
         files.append(dict(path=str(f), sha256=sha256(f), n_events_in_file=int(len(t)), n_after_cuts=int(keep.sum()),
                           n_outside_good_time=int((~good).sum()), n_below_emin=int((e < emin).sum()),
+                          n_outside_roi=int((~in_roi).sum()), max_separation_deg=float(sep.max()) if len(sep) else None,
                           file_selection=dss))
     t_all = np.sort(np.concatenate(parts)) if parts else np.array([])
-    return t_all, dict(files=files, cuts=[f'inside the good-time intervals of the run gtmktime (prepare)',
+    return t_all, dict(files=files, cuts=['inside the good-time intervals of the run gtmktime (prepare)',
                                           f'E >= {emin:g} MeV (s01h_lat_bb_parents.py E_MIN_MeV)',
-                                          f'span ({span[0]:g}, {span[1]:g}] s'])
+                                          f'span ({span[0]:g}, {span[1]:g}] s',
+                                          f'within the analysis ROI: {float(roi_deg):g} deg of RA {float(ra):g}, '
+                                          f'Dec {float(dec):g} (analysis.roi_deg; all event classes kept)'])
 
 
 def bayesian_block_edges(t, p0):
@@ -209,9 +219,10 @@ def run(req, out, jobs=4):
         import astropy
         files = None
         if b['bb_input'] == 'event_file':
-            t_bb, files = event_file_times(req['data']['ft1'], T0, gtis, span)
-            definition = ("all events of the request's event file(s) before the event-class, ROI, zenith and energy "
-                          'selection, cut as s01h_lat_bb_parents.py: ' + '; '.join(files['cuts']))
+            t_bb, files = event_file_times(req['data']['ft1'], T0, gtis, span, req['event']['ra_deg'],
+                                           req['event']['dec_deg'], an['roi_deg'])
+            definition = ("all events of the request's event file(s), all event classes, cut as "
+                          's01h_lat_bb_parents.py and to the analysis ROI: ' + '; '.join(files['cuts']))
         elif b['bb_input'] == 'analysis_class':
             t_bb = np.sort(tt[(tt > span[0]) & (tt <= span[1])])
             definition = 'every analysis-class event in the span (prepare/selected_gti.fits, after gtselect and gtmktime)'

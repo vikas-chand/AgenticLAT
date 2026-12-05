@@ -29,7 +29,7 @@ analysis:
   windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
   binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
   # scheme bblocks: astropy bayesian_blocks(fitness='events', p0: 1e-3) on bb_input: event_file (default) = all events
-  #   of data.ft1 before the event-class cut, cut only as the PI's s01h (good time, E >= 100 MeV, span);
+  #   of data.ft1, all event classes, cut as the PI's s01h (good time, E >= 100 MeV, span) and to roi_deg;
   #   analysis_class = the selected analysis-class events; p_min_photons = photons with P > p_min
 evolution: {t0_met: ..., t0_source: "...", flux_kind: photon}  # optional decay T0 (else event T0); photon | energy
 reference: {table: reference.ecsv, label: "..."}       # optional; columns name,t0,t1,TS,index,index_err,flux,flux_err

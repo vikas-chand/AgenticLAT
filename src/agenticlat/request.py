@@ -44,8 +44,8 @@ DEFAULTS = dict(
 
 
 # 2nd LAT GRB catalogue (2019ApJ...878...52A): log bins merged until >= Ndof (3) photons with P > 0.9.
-# bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on all events of the request's event file (before the
-# event-class cut), as the PI's GRB 260226A s01h_lat_bb_parents.py (p0 = 1e-3), which made the Bayesian-block windows
+# bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on all events of the request's event file (all event
+# classes, within the analysis ROI), as the PI's GRB 260226A s01h_lat_bb_parents.py (p0 = 1e-3), which made the Bayesian-block windows
 # of examples/GRB260226A/request.json (PI decision, 5 Dec 2026). 'analysis_class' (formerly 'all_events') keeps the
 # analysis-class events after gtselect and gtmktime; 'p_min_photons' the photons with P > p_min.
 BINNING = dict(span=None, scheme='log_merge', min_photons='auto', p_min=0.9, per_decade=20, p0=1e-3,
