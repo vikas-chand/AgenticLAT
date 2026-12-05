@@ -603,6 +603,18 @@ checks.
 % fits/INT_spectra.json identical apart from times, paths and hashes; checked 5 Dec); git diff 1be86e0 ef404e1 (no
 % change to likelihood.py or prepare.py; one line in evolution.py)
 
+\chg{\citet{2026arXiv261123334B} grades AI-assisted numerical work on the PROOF ladder (provenance,
+reproducibility, openness, oversight and falsifiability), from self-consistent (Level 1) to independently attested
+(Level 6). LATENT meets Level 1: its code is under version control, its inputs are declared in the request and
+bound by SHA-256 checksums, its unit tests pass and a LAT expert approves the skill files. It largely meets
+Level 3 (reproducible): repeated runs give identical results, \sw{verify} re-hashes every product and the referee
+package carries the run folders and the environment. Level 2 awaits the public release of the code, and Levels
+4--6 (a public trace from the first commit, regeneration by a different agent and independent attestation)
+remain future work.}
+% src: Barnes 2026, arXiv:2611.23334 (local PDF ~/Downloads/Barnes_2026_arXiv2611.23334.pdf), Sect. 3 'The PROOF
+% Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
+% Reproducible, 4 Traceable, 5 Regenerated, 6 Attested; LATENT mapping: PI decision 5 Dec 2026
+
 \subsection{Provenance} \label{sec:provenance}
 
 The engine checks the consistency of a request with its input data before performing the analysis, returning
