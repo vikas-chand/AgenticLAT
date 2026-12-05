@@ -50,13 +50,12 @@
 \email{[to be added]}
 
 \begin{abstract}
-This supplement (Supplement S1) holds material that supports the main paper: the full literature audit
-(Sect.~S1), the photons and timing of GRB~260226A (Sect.~S2), the full table of experiments and code versions
-(Sect.~S3), one session of the coding agent (Sect.~S4), the agent-pilot rubric as run and its scoring (Sect.~S5), the
-defects found while building (Sect.~S6), the spacecraft-cadence test (Sect.~S7), the numerical checks of the fits
-(Sect.~S8), the settings of the test cases (Sect.~S9), GRB~190114C in limb mode (Sect.~S10), the fitted indices in
-the curvature simulations (Sect.~S11), the comparisons with other analyses (Sect.~S12) and the decay of the showcase
-and pilot bursts (Sect.~S13). Section, table and figure numbers without an ``S'' refer to the main paper.
+This supplement (Supplement S1) holds material that supports the main paper: the photons and timing of GRB~260226A (Sect.~S1), the full table of experiments and code versions
+(Sect.~S2), one session of the coding agent (Sect.~S3), the agent-pilot rubric as run and its scoring (Sect.~S4), the
+defects found while building (Sect.~S5), the spacecraft-cadence test (Sect.~S6), the numerical checks of the fits
+(Sect.~S7), the settings of the test cases (Sect.~S8), GRB~190114C in limb mode (Sect.~S9), the fitted indices in
+the curvature simulations (Sect.~S10), the comparisons with other analyses (Sect.~S11) and the decay of the showcase
+and pilot bursts (Sect.~S12). Section, table and figure numbers without an ``S'' refer to the main paper.
 \end{abstract}
 
 % ---------------------------------------------------------------------------
@@ -67,83 +66,6 @@ two LAT GRB catalogs \citep{2013ApJS..209...11A, 2019ApJ...878...52A}. Each sect
 that points to it.
 
 % Moved verbatim from Appendix C of draft v5 (main paper Appendix C now holds a summary); Table S1 set full width.
-\section{The literature extraction and its audit} \label{sup:extraction}
-
-Language models read 95 papers that use LAT data of GRBs; 71 of them analyse LAT data themselves. For each analysis
-the extraction recorded the settings with a verbatim quote, or the mark ``not stated'', and a script checked every
-quote against the stored text. A quote that exists can still be misread, and a quote check cannot support an absence
-count, so we audited the extraction in two ways. The audit is model-based and text-only: the stored texts lack
-figures and reference lists and drop most code listings, so a limit shown only as an arrow in a figure, or a setting
-in a code listing, can be missed.
-% src: notes/REVIEW3_chatgpt_writing_adjudication.md (95-paper corpus, 71-paper sample; item 1);
-% notes/lit_audit/RESULTS.md (Method; Limits of this audit)
-
-For completeness, a fresh model reader judged every paper marked ``not stated'' against the stored text, one setting
-at a time (Table~\ref{tab:audit}). One ``not stated'' mark was overturned, and not for a science analysis: a zenith cut
-in the code listing of a software paper's example. The marks, however,
-mix papers that did not state a setting with papers that had nothing to state: 37 of the 44 papers marked for the
-upper-limit convention report no LAT upper limit of their own. The categories separate a setting that is not explicit
-in the stored text (``Related'' and ``Silent'') from one deferred to another paper (``Defers''); a ``Silent'' mark does
-not show that the full paper, with its figures and code, lacks the setting.
-% src: notes/lit_audit/RESULTS.md (Results table; verdict categories; "No 'not stated' mark is overturned for a science
-% analysis. The one STATED (arXiv1707.09551, Fermipy) is zmax : 90 in the code listing of a blazar example"; "drop code
-% listings"; "22 records, read by me" = the development session)
-
-For the detection threshold, the extraction recorded a value for 22 papers, and the AI development session read all
-22. Thirteen state an
-explicit rule of one of three kinds. Ten give a rule for when the burst counts as detected (one of them for a
-supernova), two a rule for when a light-curve window counts as a detection, and two a rule for when a window switches
-to an upper limit; 1FLGC gives both a detection rule (TS 20) and a window rule (TS $\geq16$). The other nine record a
-value that is not such a rule, such as a sample cut or a reference value. Of the 49 papers marked ``not stated'', 11
-have no detection step, 25 give a related statement such as a TS or a photon-probability cut without a rule, 4 defer
-to another paper and 9 are silent. So 13 of the 71 papers state a rule, 47 do not, and 11 have no detection step.
-% src: notes/lit_audit/RESULTS.md ("The stated side of the detection threshold (22 records, read by me)": detection
-% rules 2009ApJ...707..580A, 2012ApJ...756...64Z, 2013ApJS..209...11A (TS 20), 2017ApJ...835...82R, 2018ApJ...861...85A,
-% 2018ApJ...863..138A, 2019ApJ...878...52A, 2020PhRvL.124w1101M (supernova search), 2021MNRAS.504.5301R,
-% 2023ApJ...956..101S; window rules 2013ApJ...763...71A (TS = 18 per adaptive bin), 2013ApJS..209...11A (TS >= 16
-% per bin); upper-limit switches 2016ApJ...833..139A, 2024NatCo..15.4280X; 9 not a rule; Results table row)
-
-For the other settings, the denominators are the papers to which the setting applies. Whether the background
-normalisations were free or fixed is not stated in 33 of 66 (10 of them defer to another paper). The zenith cut is not
-stated in 31 of 67 (5 defer, and 5 mention the Earth limb without a cut). Of the 34 papers that report LAT upper limits,
-7 give no confidence level, method or index.
-% src: notes/lit_audit/RESULTS.md (Results table: background 38 - 5 N/A = 33 of 66, defers 10; zenith 36 - 1 stated -
-% 4 N/A = 31 of 67, defers 5, related 5; upper limits 71 - 37 = 34, 44 - 37 = 7)
-
-For interpretation, a fifth model reader judged 24 recorded settings drawn at random, six per setting, in context. It
-found 23 supported and one with the wrong scope.
-% src: notes/lit_audit/RESULTS.md (interpretation sample)
-
-\begin{table*}[!htbp]
-\centering
-\caption{Audit of the ``not stated'' marks among 71 papers.}
-\label{tab:audit}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lcccccc}
-\hline\hline
-Setting & Marked & Stated & N/A & Defers & Related & Silent \\
-\hline
-Detection threshold & 49 & 0 & 11 & 4 & 25 & 9 \\
-Upper-limit convention & 44 & 0 & 37 & 0 & 1 & 6 \\
-Background normalisations & 38 & 0 & 5 & 10 & 15 & 8 \\
-Zenith cut & 36 & 1 & 4 & 5 & 5 & 21 \\
-\hline
-\end{tabular}
-\tablecomments{Marked: marked ``not stated'' by the extraction. Stated: overturned on reading (the one case is a
-setting in a software listing). N/A: the setting does not apply. Defers: the paper refers to another paper. Related: a
-related statement without the setting, such as a TS value without a rule. Silent: nothing in the stored text.}
-\end{table*}
-% src: notes/lit_audit/RESULTS.md (Results table)
-
-The audit has limits. Each setting had one reader, and all readers were models of one family. The AI development
-session checked the quotes, eight upper-limit verdicts and the 22 recorded thresholds; no person has read the sample
-yet. The
-``stated'' records of the upper-limit, background and zenith fields were audited only through the interpretation
-sample.
-% src: notes/lit_audit/RESULTS.md (Limits of this audit)
-
-% ---------------------------------------------------------------------------
 \section{Photons, timing and position of GRB 260226A} \label{sup:photons}
 
 Figure~\ref{fig:260226photons} shows the photons of the automatic GRB~260226A run of Section~6.2 of the main paper.
@@ -201,7 +123,7 @@ the launcher)} & \cell[4.2cm]{complete and verified, except the GRB~261029A run 
 \cell[4.6cm]{Matched rerun of the GRB~260226A analysis by hand; background variants of the bins of \citet{2026arXiv260726129B}} &
 \cell[3.2cm]{code of 26 Nov (committed as 9bbda5b)} & \cell[3.6cm]{none} &
 \cell[4.6cm]{products pass \sw{verify}; runs predate the run-status record} \\[6mm]
-\cell[4.6cm]{Exposure experiment (Sect.~S7)} & \cell[3.2cm]{code of 26 Nov (committed as 0741c24)} &
+\cell[4.6cm]{Exposure experiment (Sect.~S6)} & \cell[3.2cm]{code of 26 Nov (committed as 0741c24)} &
 \cell[3.6cm]{none} & \cell[4.6cm]{four configurations, one burst} \\[4mm]
 \cell[4.6cm]{Curvature simulations, rounds 1--2} & \cell[3.2cm]{engine unchanged since 586c1d4} & \cell[3.6cm]{none} &
 \cell[4.6cm]{development runs only (background from three events)} \\[4mm]
@@ -212,8 +134,6 @@ the launcher)} & \cell[4.2cm]{complete and verified, except the GRB~261029A run 
 \cell[4.6cm]{Agent pilot p3 (main paper, Section~7.6)} & \cell[3.2cm]{f311066, 3 Dec} &
 \cell[3.6cm]{Claude Code 2.1.332 with claude-opus-5-5; Codex CLI with gpt-6-astra, reasoning high} &
 \cell[4.6cm]{one session per case; developer and blind scoring} \\[6mm]
-\cell[4.6cm]{Literature audit (Sect.~S1)} & \cell[3.2cm]{4 Dec} & \cell[3.6cm]{model readers} &
-\cell[4.6cm]{no human reading yet} \\[1mm]
 \cell[4.6cm]{Stop hook for Claude Code; for Codex} & \cell[3.2cm]{059eb27 and d544201, 4 Dec; 23e4c6a, 5 Dec} &
 \cell[3.6cm]{---} & \cell[4.6cm]{not tested in any pass} \\[4mm]
 \cell[4.6cm]{Extensions} & \cell[3.2cm]{7c664fd, 5 Dec} & \cell[3.6cm]{---} & \cell[4.6cm]{not tested in any pass} \\[1mm]
@@ -226,7 +146,7 @@ the launcher)} & \cell[4.2cm]{complete and verified, except the GRB~261029A run 
 \cell[4.6cm]{one report made (GRB~260226A, v7 run); later the 28 reports of \sw{docs/reports/}} \\[4mm]
 \cell[4.6cm]{Read-only checks: profile convergence (GRB~260226A), AICc, localization consistency, decay in the bins of \citet{2026arXiv260726129B}} &
 \cell[3.2cm]{scripts e764b50, ecc5fd2, b4109dc, 5 Dec} & \cell[3.6cm]{---} & \cell[4.6cm]{main paper, Sections~5.3,
-6.1 and 9 and Appendix~A; Sect.~S8; 25 of 28 radii consistent} \\
+6.1 and 9 and Appendix~A; Sect.~S7; 25 of 28 radii consistent} \\
 \hline
 \end{tabular}
 \tablecomments{The Codex CLI version is not recorded in the pilot files. The pilot sessions ran headless. Claude Code
