@@ -9,6 +9,7 @@ Contents
              exposure maps) are left out. Every copied folder is checked with `verify` (paths are rebased on the copy).
   sims/      the curvature-simulation records (JSON) that exist
   sessions/  the agent-pilot records (bench_agent/results/p3), if --sessions
+  literature_audit/  the literature-extraction candidates and audit verdicts behind the paper's audit counts
   MANIFEST.json  SHA-256 of every file; README.txt
 
   python scripts/make_referee_package.py --commit v1.0.0 --runs runs/v8 runs/pilot_v8 --sessions \
@@ -97,8 +98,9 @@ def main(argv=None):
     size = sum(p.stat().st_size for fs in plan.values() for p in fs)
     sims = sorted(p for p in REPO.glob(SIMS + '/*.json'))
     sess = sorted(p for p in (REPO / 'bench_agent/results/p3').rglob('*') if p.is_file()) if a.sessions else []
+    lit = sorted(p for p in (REPO / 'notes/lit_audit').glob('*') if p.is_file())
     print(f'code: commit {commit}; runs: {len(runs)} folders, {sum(map(len, plan.values()))} files, {size / 1e6:.1f} MB; '
-          f'sims: {len(sims)} records; sessions: {len(sess)} files')
+          f'sims: {len(sims)} records; sessions: {len(sess)} files; literature audit: {len(lit)} files')
     if a.dry_run:
         return 0
     out = Path(a.out)
@@ -123,6 +125,10 @@ def main(argv=None):
             bad.append(r)
     for p in sims:
         q = out / 'sims' / p.relative_to(REPO / 'runs')
+        q.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, q)
+    for p in lit:
+        q = out / 'literature_audit' / p.name
         q.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, q)
     redacted = {}
@@ -151,7 +157,8 @@ def main(argv=None):
         'code/: the frozen code. runs/: one folder per run behind the paper\'s numbers; check any with\n'
         '  bin/agenticlat verify --out runs/<folder>   (product hashes; paths are rebased on the folder)\n'
         'Large intermediates (event copies, livetime cubes, exposure maps) are omitted; rerun a request to remake them.\n'
-        'sims/: curvature-simulation records. sessions/: agent-pilot records. MANIFEST.json: SHA-256 of every file.\n'
+        'sims/: curvature-simulation records. sessions/: agent-pilot records. literature_audit/: extraction candidates\n'
+        'and audit verdicts behind the literature-audit counts. MANIFEST.json: SHA-256 of every file.\n'
         + (f'In {len(redacted)} session files the folder name of an unpublished event (listed by the agent) is replaced '
            'by GRB_UNPUBLISHED; MANIFEST.json lists them. Nothing else in the records is changed.\n' if redacted else ''))
     print(f'package: {out} ({len(files)} files)' + (f'; verify problems in {bad}' if bad else ''))
