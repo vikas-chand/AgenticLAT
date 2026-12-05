@@ -257,7 +257,7 @@ when given} \\[3mm]
 \sw{P8R3\_TRANSIENT020E\_V3} (event class 8), event type 3 (front and back)} \\[3mm]
 \cell[1.55cm]{Good time} & \cell[6.3cm]{\sw{(DATA\_QUAL>0)\&\&(LAT\_CONFIG==1)\&\&}\\
 \sw{(IN\_SAA!=T)\&\&(LIVETIME>0)}; whole ROI above the zenith limit} \\[6mm]
-\cell[1.55cm]{Source model} & \cell[6.3cm]{Burst: power law, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at
+\cell[1.55cm]{Source model} & \cell[6.3cm]{Burst: \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at
 1 and isotropic \sw{iso\_P8R3\_TRANSIENT020E\_V3\_v1} free in $[0.1, 10]$, no prior (as gtburst); 4FGL-DR4 sources
 within $5^\circ$ of the ROI edge, frozen} \\[9mm]
 \cell[1.55cm]{Fit} & \cell[6.3cm]{Unbinned likelihood; Minuit, then NewMinuit, then DRMNFB and NewMinuit; converged
@@ -301,8 +301,8 @@ applies the zenith selection to individual photons and imposes the same cut when
 cube.
 % src: docs/PLUGIN_CONTRACT.md (analysis defaults; gti_filter; roicut); skills/fermi-lat-agent/SKILL.md (limb mode)
 
-The source model includes a point source with a power-law spectrum, $dN/dE \propto E^{\Gamma}$, the Galactic
-diffuse and isotropic templates, and sources from the Fourth LAT Source Catalog \citep{2020ApJS..247...33A,
+The source model includes a point source with the Fermitools power-law spectrum \sw{PowerLaw2}, $dN/dE \propto E^{\Gamma}$, parametrised by the photon flux in the analysis band and the photon index $\Gamma$; the Galactic
+diffuse and isotropic templates; and sources from the Fourth LAT Source Catalog \citep{2020ApJS..247...33A,
 2022ApJS..260...53A, 2023arXiv230712546B} within $5^\circ$ of the ROI edge.\label{sec:background} Catalogue source parameters are fixed. LATENT omits extended sources with spatial
 templates and warns when one lies in the field.
 % src: docs/PLUGIN_CONTRACT.md (catalog_radius_deg = roi_deg + 5); notes/REVIEW_20261129_adjudication.md (#24)
@@ -398,14 +398,14 @@ every $N$ consecutive photons with $P>0.9$ into a bin.}
 % normalization of the isotropic diffuse component ... at least Ndof events")
 
 \paragraph{Spectral models.} \sublabel{sec:spectral}
-For windows with $\mathrm{TS}\geq25$ and at least 15 predicted burst photons, LATENT also fits a power law
-with an exponential cutoff (PLEC) and a broken power law (BPL). A valid fit converges with finite errors and
-no parameter at a limit of its range. If both the alternative and power-law fits are valid, we prefer the
+For windows with $\mathrm{TS}\geq25$ and at least 15 predicted burst photons, LATENT also fits the Fermitools functions
+\sw{PLSuperExpCutoff} (with \sw{Index2}${}=1$, an exponential cutoff) and \sw{BrokenPowerLaw2}. A valid fit converges with finite errors and
+no parameter at a limit of its range. If both the alternative and the \sw{PowerLaw2} fits are valid, we prefer the
 alternative when it improves the Akaike information criterion (AIC) by more than 2. This is a model
 preference, not a curvature detection. We report $\mathrm{TS}_\mathrm{curv}$, twice the gain in $\ln L$, but
-the nominal significance relies on Wilks' theorem, which need not hold at the power-law boundary and has not
-been calibrated here. In window A24 of GRB~260226A the cutoff gave $\mathrm{TS}_\mathrm{curv}=7.4$, but its
-low-energy index reached the limit of $+1$, so LATENT retained the power law. A cutoff softens the spectrum
+the nominal significance relies on Wilks' theorem, which need not hold at the boundary where the alternative reduces to \sw{PowerLaw2} and has not
+been calibrated here. In window A24 of GRB~260226A \sw{PLSuperExpCutoff} gave $\mathrm{TS}_\mathrm{curv}=7.4$, but its
+low-energy index reached the limit of $+1$, so LATENT retained \sw{PowerLaw2}. A cutoff softens the spectrum
 with energy; evolution of the power-law index within a window alone curves the summed intrinsic spectrum in
 the opposite direction (Appendix~\ref{app:likelihood}).
 % src: runs/v8/GRB260226A_auto/fits/INT_spectra.json (rule, preference_note); docs/PLUGIN_CONTRACT.md (spectral_models);
@@ -413,7 +413,7 @@ the opposite direction (Appendix~\ref{app:likelihood}).
 
 \paragraph{Flux decay.} \sublabel{sec:decay}
 We model the decay of the photon flux with a power law (PL) of index $\alpha$ and a sharply broken power law
-(BPL), with the index changing from $\alpha_1$ to $\alpha_2$ at $t_b$. LATENT uses all windows from the
+(BPL), with the index changing from $\alpha_1$ to $\alpha_2$ at the break time $T_\mathrm{b}$. LATENT uses all windows from the
 highest detected flux onward, including upper limits; both the peak and the binning are determined from
 the data. For the primary fit, it minimises the sum of the window profile likelihoods, evaluating each at
 the corresponding window average of the temporal model (Appendix~\ref{app:likelihood}, Equations~\ref{eq:profile}
@@ -792,7 +792,7 @@ bins, band, event class, detection threshold and decay origin.}
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lccccccc}
 \hline\hline
-Configuration & Windows & $\alpha_1$ & $t_b$ (s) & $\alpha_2$ & $\alpha_2$, $T_0$ scan & $\alpha_2$ ($\chi^2$) &
+Configuration & Windows & $\alpha_1$ & $T_\mathrm{b}$ (s) & $\alpha_2$ & $\alpha_2$, $T_0$ scan & $\alpha_2$ ($\chi^2$) &
 $\Delta\mathrm{AIC}$ \\
 \hline
 \cell[5.2cm]{24 automatic bins; 0.1--100\,GeV, TRANSIENT020E, TS $\geq10$; $T_0$ GBM trigger} & 22 &
@@ -828,9 +828,9 @@ developed the screen on this burst, the result is not an independent test.
 % trials n_exceed 0 of 10000; false_flag_rate_at_null 0.1681); notes/REVIEW3_round3_adjudication.md (question 3:
 % p = 1e-4 plus-one, 95% UL 3e-4)
 
-All 17 bins refitted with curved models prefer the power law. The integrated spectrum instead prefers a PLEC
+All 17 bins refitted with curved models prefer \sw{PowerLaw2}. The integrated spectrum instead prefers \sw{PLSuperExpCutoff}
 with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$, nominally $2.0\sigma$), index $-2.6\pm0.9$
-and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. The BPL gives
+and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. \sw{BrokenPowerLaw2} gives
 $-3.09$ below and $-3.79$ above 339\,MeV, with $\Delta\mathrm{AIC}=0.4$. In the Bayesian-block windows of
 our earlier analysis \citep{2013ApJ...764..167S}, two of eight refitted windows prefer cutoffs at $329\pm212$\,MeV
 ($\Delta\mathrm{AIC}=2.2$) and $211\pm115$\,MeV ($\Delta\mathrm{AIC}=4.7$), nominally $2.1\sigma$ and
@@ -1276,7 +1276,7 @@ actual pointing, one with a steady index and the other with the measured index e
 simulation rounds used an inadequate background prescription: the three events with $P<0.5$ supplied the
 background pool but account for only 2.2 of the 14.1 expected background counts, so each simulated set
 reused these events about 14 times. We therefore report no calibrated $p$-value. The integrated-window
-cutoff preference remains nominal, with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$), below
+preference for \sw{PLSuperExpCutoff} remains nominal, with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$), below
 the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. We plan to repeat the simulations using a
 background drawn from all events with weights $1-P$.
 % src: notes/CURVATURE_SIMS_plan.md; runs/curvsim_GRB260226A_INT/bkgcheck.json (pool_size 3, pool_weight 2.155,
@@ -1478,9 +1478,9 @@ $8.7\times10^{-4}$\,ph\,cm$^{-2}$\,s$^{-1}$.
 
 \paragraph{Flux-decay models.} The PL is $F(t)=F_\mathrm{ref}(t/t_\mathrm{ref})^{-\alpha}$, with $t_\mathrm{ref}$ the
 geometric mean of the start of the first and the end of the last fitted window. The sharply broken power law is
-$F(t)=F_b(t/t_b)^{-\alpha_1}$ before and $F_b(t/t_b)^{-\alpha_2}$ after the break time $t_b$, continuous at $t_b$ by
+$F(t)=F_b(t/T_\mathrm{b})^{-\alpha_1}$ before and $F_b(t/T_\mathrm{b})^{-\alpha_2}$ after the break time $T_\mathrm{b}$, continuous at $T_\mathrm{b}$ by
 construction. The free parameters are $F_\mathrm{ref}$ and $\alpha$ for the PL and $F_b$, $\alpha_1$, $\alpha_2$ and
-$t_b$ for the BPL ($k=2$ and 4). The break is sharp by construction; a smooth break, not tested, could move $t_b$ and
+$T_\mathrm{b}$ for the BPL ($k=2$ and 4). The break is sharp by construction; a smooth break, not tested, could move $T_\mathrm{b}$ and
 the asymptotic indices.
 
 \paragraph{Profile objective.} The main decay result (Section~\ref{sec:decay}) minimises the profile statistic
