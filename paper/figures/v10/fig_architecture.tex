@@ -1,0 +1,178 @@
+% LATENT paper, Figure 1 (v10): division of responsibility, the three layers and the three kinds of safeguard.
+% Redesign of the v9 TikZ figure in the style of the NPP proposal schematic
+% (~/Desktop/Projects/JobsApplication/NPP_Proposal_2026/drafts/figures/fig_harness_flow.tex): pale rose boxes with thin
+% darker borders, bold coloured titles with Font Awesome icons, solid arrows for a request or task and dashed arrows for
+% a result returned (legend), light grey grouping frames with the title on the frame line, an outputs column with
+% icons, Latin Modern (the Computer Modern of the paper).
+% Content: v9 Figure 1 and Sects. 3.1-3.5 of the v9 text (the three layers; roles; provenance; written instructions and
+% the Stop hook; extensions). Nothing that the text does not describe.
+% Native width 180 mm = \textwidth of aastex701 (7.10 in): include with \includegraphics[width=\textwidth]{...}; type
+% sizes below are then the printed sizes (smallest text 6.8 pt).
+% Build: pdflatex fig_architecture.tex
+\documentclass[tikz,border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{fontawesome5}
+\usetikzlibrary{arrows.meta,calc}
+
+\definecolor{cA}{HTML}{0F766E}  % teal
+\definecolor{cB}{HTML}{B45309}  % amber
+\definecolor{cC}{HTML}{4338CA}  % indigo
+\definecolor{cD}{HTML}{9D174D}  % rose
+\definecolor{cG}{HTML}{334155}  % slate
+\colorlet{ink}{black!85}
+\colorlet{mute}{black!60}
+
+\newcommand\ft{\fontsize{8.2}{9}\selectfont\bfseries}      % box titles
+\newcommand\fT{\fontsize{8.6}{9.4}\selectfont\bfseries}    % panel and frame titles
+\newcommand\fh{\fontsize{7.2}{8.2}\selectfont\bfseries}    % sub-headings
+\newcommand\fl{\fontsize{7}{8.2}\selectfont}               % labels
+\newcommand\fs{\fontsize{6.8}{8.2}\selectfont\itshape}     % tags
+\newcommand\fic{\fontsize{11}{11}\selectfont}              % icons
+\newcommand\fsic{\fontsize{9.5}{9.5}\selectfont}           % small icons
+\newcommand\sw[1]{{\ttfamily\fontsize{6.8}{8.2}\selectfont #1}}
+\newcommand\vc[1]{$\vcenter{\hbox{#1}}$}
+\newcommand\bul{{\color{cD!70}\textbullet}\ }
+\newcommand\gbul{{\color{cG!60}\textbullet}\ }
+\newcommand\ind{\phantom{\textbullet\ }}
+% icon + title, vertically centred: \head{colour}{icon}{title}
+\newcommand\head[3]{\vc{\fic\color{#1}#2}\hspace{1.3mm}\vc{\ft\color{#1!88!black}#3}}
+
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm,
+  >={Stealth[length=1.5mm,width=1.15mm]},
+  req/.style={->,line width=0.7pt,draw=cG!85},
+  res/.style={->,line width=0.7pt,draw=cG!60,dash pattern=on 2pt off 1.4pt},
+  agent/.style={rounded corners=2pt,draw=cD!55,fill=cD!5,line width=0.6pt},
+  band/.style={rounded corners=2pt,draw=cG!30,fill=cG!4,line width=0.5pt},
+  panel/.style={rounded corners=2pt,draw=cG!55,fill=white,line width=0.7pt},
+  lab/.style={inner sep=0pt,font=\fl,text=ink},
+  alab/.style={inner sep=0.5pt,font=\fl,text=ink,align=left},
+]
+% ---------------- geometry (mm) ----------------
+\def\yT{-2.6}\def\yB{-84.4}                 % outer top and bottom
+\def\lL{0.4}\def\lR{30.6}\def\lc{15.5}      % left panel: user and researcher
+\def\mL{35.0}\def\mR{149.4}                 % middle column: coding agent, LATENT frame, extensions
+\def\aB{-18.0}                              % coding agent box bottom
+\def\frL{40.2}\def\frT{-22.6}\def\frB{-66.6} % LATENT frame
+\def\bT{-26.6}\def\bB{-64.2}                % layer boxes
+\def\bw{33.47}\def\bg{2.0}\def\bO{42.6}     % layer box width, gap, first left edge
+\def\xT{-70.2}                              % extensions band top (bottom = \yB)
+\def\oL{155.0}\def\oR{179.6}                % products panel
+\pgfmathsetmacro\sL{\bO}\pgfmathsetmacro\sR{\bO+\bw}
+\pgfmathsetmacro\cL{\bO+\bw+\bg}\pgfmathsetmacro\cR{\bO+2*\bw+\bg}
+\pgfmathsetmacro\eL{\bO+2*\bw+2*\bg}\pgfmathsetmacro\eR{\bO+3*\bw+2*\bg}
+\useasboundingbox (0,0.2) rectangle (180.3,\yB-0.4);
+
+% ================= coding agent (top row) =================
+\draw[agent] (\mL,\yT) rectangle (\mR,\aB);
+\node[inner sep=0pt,anchor=north west] at (\mL+2.6,\yT-2.2) {\head{cD}{\faRobot}{Coding agent}};
+\node[lab,anchor=north west,text=mute] at (\mL+2.6,\yT-8.6) {Claude Code, Codex, \ldots};
+\node[lab,anchor=north west,align=left] at (\mL+37.0,\yT-1.9)
+  {\bul writes the request\\ \bul runs one command\\ \bul asks before a method\\ \ind default changes};
+\node[lab,anchor=north west,align=left] at (\mL+74.0,\yT-1.9)
+  {\bul reports numbers from\\ \ind \sw{summary.json}, each\\ \ind with its file\\ \bul may write an extension};
+
+% ================= LATENT frame with the three layers =================
+\draw[cG!75,line width=0.8pt,rounded corners=3pt] (\frL,\frT) rectangle (\mR,\frB);
+\node[fill=white,inner xsep=1.2mm,inner ysep=0.6mm,font=\fT,text=cG] at (71.0,\frT) {LATENT};
+
+% ---- skill files (written instructions)
+\draw[agent] (\sL,\bT) rectangle (\sR,\bB);
+\node[inner sep=0pt,anchor=north west] at (\sL+2.0,\bT-1.8) {\head{cD}{\faBookOpen}{Skill files}};
+\node[lab,anchor=north west,align=left] at (\sL+2.0,\bT-7.6)
+  {{\color{mute}\sw{AGENTS.md} and the skill}\\ {\fs\color{mute}written instructions,}\\
+   {\fs\color{mute}not enforced}\\[0.5mm]
+   \bul a VERIFY check\\ \ind after each phase\\ \bul distilled from 1FLGC,\\ \ind 2FLGC and analyses\\
+   \ind we reproduce\\ \bul report only numbers\\ \ind in the run's files};
+
+% ---- checks: engine (executable) and Stop hook (conditional)
+\draw[agent] (\cL,\bT) rectangle (\cR,\bB);
+\node[inner sep=0pt,anchor=north west] at (\cL+2.0,\bT-1.8) {\head{cD}{\faIcon{shield-alt}}{Checks}};
+\node[lab,anchor=north west,align=left] at (\cL+2.0,\bT-7.6)
+  {{\fh\color{cD!88!black}Engine} \ {\fs\color{mute}executable}\\
+   \bul refusals (exit 2)\\ \bul SHA-256 identities\\ \bul \sw{verify} re-hashes\\ \ind every product\\
+   \bul unit tests\\[0.9mm]
+   {\fh\color{cD!88!black}Stop hook} \ {\fs\color{mute}conditional}\\
+   \bul sends a session back\\ \ind once to run \sw{verify}};
+
+% ---- the Python engine
+\draw[agent] (\eL,\bT) rectangle (\eR,\bB);
+\node[inner sep=0pt,anchor=north west] at (\eL+2.0,\bT-1.8) {\head{cD}{\faCogs}{Python engine}};
+\node[lab,anchor=north west,align=left] at (\eL+2.0,\bT-7.6)
+  {{\color{mute}\sw{bin/agenticlat} on the}\\ {\color{mute}Fermitools}\\[0.5mm]
+   \bul data check, fits,\\ \ind automatic bins,\\ \ind spectral models,\\ \ind photon probabilities,\\
+   \ind decay, timing, soft\\ \ind screen, localization\\ \bul no approval steps};
+
+% ================= extensions band =================
+\draw[band] (\mL,\xT) rectangle (\mR,\yB);
+\node[inner sep=0pt,anchor=west] at (\mL+3.6,{(\xT+\yB)/2})
+  {\vc{\fic\color{cG}\faPuzzlePiece}\hspace{1.4mm}\vc{\ft\color{cG}Extensions}};
+\node[lab,anchor=west,align=left] at (\mL+30.6,{(\xT+\yB)/2})
+  {\gbul own folder and hash manifest\\ \gbul \sw{bin/agenticlat ext}: only on\\ \ind a complete run that verifies};
+\node[lab,anchor=west,align=left] at (\mL+72.0,{(\xT+\yB)/2})
+  {\gbul labelled as unreviewed,\\ \ind not in \sw{summary.json}\\
+   \gbul joins the engine only through\\ \ind a reviewed pull request};
+
+% ================= left panel: user, legend, researcher =================
+\draw[panel] (\lL,\yT) rectangle (\lR,\yB);
+\def\uy{-10.1}
+\node[font=\fT,text=cG,anchor=south,inner sep=0pt] at (\lc,\uy+4.2) {User};
+\fill[cG] (\lc,\uy) circle (3.3);
+\node[text=white,font=\fic] at (\lc,\uy) {\faUser};
+\draw[-{Stealth[length=1.1mm,width=1mm]},cG!60,line width=0.6pt] (\lc,\uy-3.5) -- (\lc,-16.6);
+\draw[band,draw=cG!45] (1.3,-16.6) rectangle (29.7,-36.0);
+\node[lab,align=center] at (\lc,-26.3)
+  {asks in plain\\ language or writes\\ a request in JSON\\[0.6mm] reads the answer\\[0.6mm] decides on method\\ changes};
+\draw[req] (\lc-6,-40.6) -- (\lc+6,-40.6);
+\node[lab,anchor=north] at (\lc,-42.0) {request / task};
+\draw[res] (\lc+6,-48.4) -- (\lc-6,-48.4);
+\node[lab,anchor=north] at (\lc,-49.8) {result returned};
+\draw[band,draw=cG!45] (1.3,-58.2) rectangle (29.7,\yB+0.9);
+\node[inner sep=0pt,anchor=north] at (\lc,-59.8)
+  {\vc{\fsic\color{cG}\faUserGraduate}\hspace{1.2mm}\vc{\ft\color{cG}Researcher}};
+\node[lab,align=center,anchor=north] at (\lc,-65.6)
+  {sets the method\\ defaults\\[0.6mm] interprets the results\\[0.6mm] reviews pull requests};
+
+% ================= products panel =================
+\draw[panel] (\oL,\yT) rectangle (\oR,\yB);
+\node[anchor=west,inner sep=0pt] at (\oL+1.6,\yT-4.8)
+  {\vc{\fic\color{cG}\faFolderOpen}\hspace{1.2mm}\vc{\fT\color{cG}Products}};
+\foreach \col/\ic/\txt/\yy in {
+  cA/\faFileCode/{\sw{summary.json}\\products,\\checksums}/-18.6,
+  cB/\faTable/{tables: light\\curve and\\photons}/-33.6,
+  cC/\faChartLine/{figures of\\the report}/-47.8,
+  cG/\faPuzzlePiece/{extension\\results, own\\folder}/-77.3}{
+  \node[inner sep=0pt,font=\fic,text=\col] at (\oL+3.3,\yy) {\ic};
+  \node[anchor=west,inner sep=0pt,align=left,font=\fl,text=ink] at (\oL+6.3,\yy) {\txt};
+}
+\foreach \yy in {-26.6,-40.7,-62.4}{
+  \draw[black!18,line width=0.4pt,dash pattern=on 0.8pt off 0.8pt] (\oL+1.4,\yy) -- (\oR-1.4,\yy);}
+
+% ================= arrows =================
+% user <-> coding agent
+\draw[req] (\lc+3.8,\uy+1.2) -- (\mL,\uy+1.2);
+\draw[res] (\mL,\uy-1.2) -- (\lc+3.8,\uy-1.2);
+% coding agent reads the skill files
+\draw[req] (52.0,\aB) -- (52.0,\bT);
+\node[alab,anchor=west] at (53.0,-24.7) {reads};
+% Stop hook sends the session back once
+\draw[req] (88.0,\bT) -- (88.0,\aB);
+\node[alab,anchor=west] at (89.0,-24.7) {sends back once};
+% coding agent <-> engine
+\draw[req] (116.6,\aB) -- (116.6,\bT);
+\node[alab,anchor=east] at (115.6,-24.7) {\sw{run}};
+\draw[res] (119.6,\bT) -- (119.6,\aB);
+\node[alab,anchor=west] at (120.6,-24.7) {exit code, summary};
+% engine -> products
+\draw[res] (\eR,-45.4) -- (\oL,-45.4);
+% coding agent writes an extension (left channel); extensions run only on a verified run
+\draw[req] (37.6,\aB) -- (37.6,\xT);
+\node[alab,rotate=90,anchor=south] at (36.7,-44.1) {writes};
+\draw[req] ({(\cL+\cR)/2},\bB) -- ({(\cL+\cR)/2},\xT);
+\node[alab,anchor=west] at ({(\cL+\cR)/2+1.0},-68.4) {\sw{verify} first};
+% extension results -> products; pull request -> researcher
+\draw[res] (\mR,-77.3) -- (\oL,-77.3);
+\draw[req] (\mL,-77.3) -- (29.7,-77.3);
+\end{tikzpicture}
+\end{document}
