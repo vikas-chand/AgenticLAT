@@ -202,3 +202,14 @@ metadata. No reference produces a zero match count and null statistics.
 After a successful process, inspect `status`, window counts, warnings, relevant
 optional sections, and product hashes. Detailed numerical products remain in
 the ECSV/JSON report files; stdout is a progress log, not the machine contract.
+
+
+## Extensions (unreviewed; `extensions/README.md`)
+`bin/agenticlat ext <name> --out <run> [-- args]` runs `extensions/<name>/run.py` on a run that verifies and is
+complete (else exit 2). Outputs go to `<run>/extensions/<name>/`: `result.json` (`label`, `extension`, `result` = the
+dict main() returned), any files the extension wrote, and `manifest.json` written by the framework: `label`,
+`extension`, `status` (`done`/`failed`), `error`, `made_utc`, `args`, `extension_status` (`unreviewed` until merged),
+`code_sha256` (every file of the extension folder), `inputs_sha256` (files of the run it read through `run.path`),
+`outputs_sha256`, `run_summary_sha256`. A result folder is never overwritten (exit 2). If a core product changes while
+it runs, the extension fails. `verify` lists each extension as BOUND, DRIFTED, CODE_CHANGED or FAILED; extensions do
+not change the core run's verify exit code and are never part of `summary.json`.

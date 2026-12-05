@@ -1,0 +1,7 @@
+{
+  "name": "CHANGE_ME",
+  "description": "One sentence: what this extension computes.",
+  "author": "who wrote it (or 'agent session <date>')",
+  "status": "unreviewed",
+  "inputs": ["report/photons.ecsv"]
+}

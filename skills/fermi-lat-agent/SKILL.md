@@ -130,6 +130,14 @@ request; `bin/agenticlat batch runs/bench/requests/*.json --out-root runs/bench`
 catalog and writes NARRATIVE.md per run. On a cluster: hpc/ scripts, one burst per array task — only through the
 channel the user names, never on a login node.
 
+## Requests outside the engine: extensions
+If the user asks for an analysis the engine does not do, say so, then offer an extension (do not edit
+`src/agenticlat`, a check or a default to make it fit). Copy `extensions/_template` to `extensions/<name>/`, write
+`run.py` (`main(run, out, args)`: read inputs only through `run.path` / `run.json`, write only into `out`), a README
+and a test; run `bin/agenticlat ext <name> --out <run> [-- args]` on a verified, complete run. The framework writes the
+manifest (hashes of code, inputs, outputs). In the answer, label every number from it "unreviewed extension". The
+path into the engine is a pull request with tests and a validation (`CONTRIBUTING.md`).
+
 ## Quality checklist
 - [ ] check-data status ok; warnings read (short windows, T0 differences)
 - [ ] LAT emission claimed only when `headline.lat_detection.status` is `established` (TS >= 25 and >= 3 photons with

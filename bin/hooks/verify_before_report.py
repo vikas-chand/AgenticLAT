@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 TAIL_BYTES = 30_000_000            # long developer sessions: only the recent part of the transcript is read
-RESULT_PARTS = ('summary.json', 'report', 'fits')
+RESULT_PARTS = ('summary.json', 'report', 'fits', 'extensions')   # extension results are checked by verify too
 NUMBER = re.compile(r'(?<![\w.])[-+]?\d+\.\d+(?:[eE][-+]?\d+)?|\b\d+(?:\.\d+)?[eE][-+]?\d+\b')
 
 

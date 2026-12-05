@@ -1,0 +1,7 @@
+{
+  "name": "high_energy_photons",
+  "description": "Photons above an energy with P(GRB) above a threshold, from the run's photon table.",
+  "author": "example (5 Dec 2026)",
+  "status": "unreviewed",
+  "inputs": ["report/photons.ecsv"]
+}

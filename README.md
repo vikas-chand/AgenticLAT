@@ -133,6 +133,12 @@ later steps finish. An insufficient decay sample is recorded without a decay
 fit. Fixed or bound-limited spectral indices must not be treated as ordinary
 measurements.
 
+## Extensions (unreviewed analyses)
+A request the engine does not support never changes the engine: it can become an extension in `extensions/<name>/`
+(template in `extensions/_template`), run with `bin/agenticlat ext <name> --out <run> [-- args]` on a verified run.
+Its results carry an "unreviewed extension" label and a hash manifest that `verify` checks. Good extensions join the
+engine through a reviewed pull request; see `extensions/README.md` and `CONTRIBUTING.md`.
+
 ## Validation
 
 The offline regression suite uses stdlib `unittest`, without importing

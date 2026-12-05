@@ -74,6 +74,9 @@ def run(out):
             print(f'  {state:8s} {f}')
     print(f"verify: {states['BOUND']} bound, {states['DRIFTED']} drifted, {states['MISSING']} missing "
           f"({s.get('event')}, summary made {s.get('made_utc')})")
+    from .extensions import verify_extensions
+    for name, state, detail in verify_extensions(out):
+        print(f'verify: extension {name}: {state} ({detail}); unreviewed extension results are not validated products')
     if s.get('run_status') != 'complete':
         print(f"verify: run_status is {s.get('run_status')!r}, not 'complete': the products are intact but the run is not")
         return 1

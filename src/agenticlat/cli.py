@@ -129,6 +129,14 @@ def main(argv=None):
     p.add_argument('--out', required=True)
     p = sub.add_parser('status')
     p.add_argument('--out', required=True)
+    p = sub.add_parser('ext', help='run an unreviewed extension (extensions/<name>/run.py) on a verified, finished run')
+    p.add_argument('name')
+    p.add_argument('--out', required=True)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    ext_rest = []
+    if argv and argv[0] == 'ext' and '--' in argv:          # everything after -- belongs to the extension
+        i = argv.index('--')
+        argv, ext_rest = argv[:i], argv[i + 1:]
     args = ap.parse_args(argv)
     if getattr(args, 'out', None):
         args.out = str(Path(args.out).resolve())   # steps may chdir; every later path must be absolute
@@ -238,6 +246,9 @@ def main(argv=None):
     if args.cmd == 'verify':
         from . import verify
         return verify.run(args.out)
+    if args.cmd == 'ext':
+        from . import extensions
+        return extensions.run_extension(args.name, args.out, ext_rest)
     from . import gates
     if args.cmd == 'present':
         return gates.present(args.out, args.step, args.opener, args.products, args.by)

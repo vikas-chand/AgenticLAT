@@ -28,4 +28,8 @@ Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or fai
   and do not present the affected numbers as results. (Claude Code enforces this with a Stop hook in
   `.claude/settings.json`; other hosts follow this rule.)
 - Ask the user before changing a method default (background treatment, exposure, binning, reference time T0).
+- A request the engine does not support: never edit `src/agenticlat` or a check to serve it. Offer an extension
+  instead (`extensions/README.md`): its own folder copied from `extensions/_template`, run with
+  `bin/agenticlat ext <name> --out <run> [-- args]` on a verified run, results labelled "unreviewed extension" in
+  every answer. It becomes part of the engine only through a reviewed pull request (`CONTRIBUTING.md`).
 - Tests: `PYTHONPATH=src python -m unittest discover -s tests` (no Fermitools needed).
