@@ -1,0 +1,182 @@
+{
+ "made_utc": "2026-12-05T21:22:53Z",
+ "window": "INT",
+ "window_s": [
+  0.0,
+  42239.391999959946
+ ],
+ "emin_MeV": 200.0,
+ "n_events": 444,
+ "best_ra_deg": 173.1431183,
+ "best_dec_deg": 27.71217998,
+ "peak_TS": 2107.592339806046,
+ "TS_at_request_position": 2105.8074285146968,
+ "delta_TS_request": 1.7849112913490899,
+ "request_position_deg": [
+  173.14,
+  27.73
+ ],
+ "offset_from_request_deg": 0.018032550048296563,
+ "offset_over_r90": 0.5969236449450576,
+ "stat_radii_deg": {
+  "0.68": 0.02125079397307348,
+  "0.9": 0.030209140148831477,
+  "0.95": 0.034457361463803855
+ },
+ "covariance_tangent_deg2": [
+  [
+   0.00019816686716778414,
+   0.0
+  ],
+  [
+   0.0,
+   0.00019816686716778414
+  ]
+ ],
+ "radii_definition": "gtfindsrc: 68% radius of the tool's circular paraboloid fit to -lnL (1.51/sqrt(2 AA)), scaled by sqrt(chi2_2dof(CL))/1.51",
+ "method": "Fermitools gtfindsrc (position, error radius), pyLikelihood TS at the best and request positions, Fermitools gttsmap contour radius where the parabolic check fails; a capped gttsmap map replaced by the PI's earlier profile_grid.run_map",
+ "radius_source": "gtfindsrc",
+ "radius_reliable": true,
+ "radius_reason": "parabolic check passed",
+ "systematic": "not included (statistical radii only)",
+ "n_evaluations": 31,
+ "n_TS_evaluations_pyLikelihood": 2,
+ "null_fit_optimizer": "Minuit",
+ "optimizers_used": {
+  "Minuit": 2
+ },
+ "gtfindsrc": {
+  "command": [
+   "gtfindsrc",
+   "evfile=/fixture/run/localization/INT/ft1_loc.fit",
+   "scfile=/fixture/inputs/gll_1s_weekly_bn130427324.fits",
+   "outfile=/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/findsrc.txt",
+   "irfs=P8R3_TRANSIENT010E_V3",
+   "evtype=3",
+   "expcube=/fixture/run/fits/INT_20261205T205113Z_e358ab/ft1_ltcube.fit",
+   "expmap=/fixture/run/localization/INT/expmap_loc.fit",
+   "srcmdl=/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/model_findsrc.xml",
+   "target=GRB",
+   "coordsys=CEL",
+   "ra=173.140000",
+   "dec=27.730000",
+   "optimizer=MINUIT",
+   "ftol=1e-10",
+   "reopt=yes",
+   "atol=1e-3",
+   "toltype=ABS",
+   "posacc=1e-2",
+   "chatter=2",
+   "clobber=no"
+  ],
+  "wall_s": 32.102563625,
+  "ra_deg": 173.1431183,
+  "dec_deg": 27.71217998,
+  "r68_tool_deg": 0.02125653485,
+  "radii_deg": {
+   "0.68": 0.02125079397307348,
+   "0.9": 0.030209140148831477,
+   "0.95": 0.034457361463803855
+  },
+  "n_trials": 31,
+  "neglogL": 3575.046196,
+  "start": [
+   173.14,
+   27.73,
+   3577.017225
+  ],
+  "separation_from_start_deg": 0.01803255455,
+  "output": "/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/findsrc.txt",
+  "output_sha256": "94b3c84c00c723f2abd897da9d03d83af92e778833e35d9e2b83290fa899e7b4",
+  "srcmdl": "/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/model_findsrc.xml",
+  "exposure": "livetime cube"
+ },
+ "parabolic_check": {
+  "passed": true,
+  "offset_deg": 0.018032550048296563,
+  "r90_deg": 0.030209140148831477,
+  "delta_TS_request": 1.7849112913490899,
+  "delta_TS_if_parabolic": 1.640904283807458,
+  "factor": 3.0,
+  "rule": "fails when offset > r90 and 4.605 (offset/r90)^2 > 3 max(delta_TS_request, 1)"
+ },
+ "gttsmap": {
+  "plan": {
+   "run": true,
+   "reason": "cross-check (estimated 457 s <= 600 s)",
+   "npix": 21,
+   "half_width_deg": 0.1,
+   "estimated_s": 456.68485672983877
+  },
+  "maps": [
+   {
+    "tool": "gttsmap",
+    "command": [
+     "gttsmap",
+     "statistic=UNBINNED",
+     "evfile=/fixture/run/localization/INT/ft1_loc.fit",
+     "scfile=/fixture/inputs/gll_1s_weekly_bn130427324.fits",
+     "expmap=/fixture/run/localization/INT/expmap_loc.fit",
+     "expcube=/fixture/run/fits/INT_20261205T205113Z_e358ab/ft1_ltcube.fit",
+     "srcmdl=/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/model_no_grb.xml",
+     "irfs=P8R3_TRANSIENT010E_V3",
+     "evtype=3",
+     "optimizer=NEWMINUIT",
+     "ftol=1e-3",
+     "toltype=ABS",
+     "outfile=/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/tsmap_0.fits",
+     "nxpix=21",
+     "nypix=21",
+     "binsz=0.01",
+     "coordsys=CEL",
+     "xref=173.143118",
+     "yref=27.712180",
+     "proj=AIT",
+     "cmap=none",
+     "bexpmap=none",
+     "chatter=2",
+     "clobber=no"
+    ],
+    "exit_code": 0,
+    "wall_s": 458.66853274999994,
+    "npix": 21,
+    "binsz_deg": 0.01,
+    "half_width_deg": 0.1,
+    "file": "/fixture/run/localization/INT/attempt_20261205T211431Z_d66707/tsmap_0.fits",
+    "TS_max": 2107.592529296875,
+    "peak_ra_deg": 173.14311799999996,
+    "peak_dec_deg": 27.712180000000004,
+    "radii_deg": {
+     "0.68": 0.022360926393858196,
+     "0.9": 0.03162303512441225,
+     "0.95": 0.03605574549808216
+    },
+    "radii_equal_area_deg": {
+     "0.68": 0.018712051592547775,
+     "0.9": 0.02763953195770684,
+     "0.95": 0.030901936161855166
+    },
+    "open": {
+     "0.68": false,
+     "0.9": false,
+     "0.95": false
+    },
+    "n_zero_pixels": 0,
+    "sha256": "dace37cf976231382e8f5bb4f6a0d99a954df68afb608f5d0cb789c6c70324c8",
+    "capped": false,
+    "valid": true
+   }
+  ],
+  "used_for_radius": false,
+  "radii_deg": {
+   "0.68": 0.022360926393858196,
+   "0.9": 0.03162303512441225,
+   "0.95": 0.03605574549808216
+  },
+  "valid": true
+ },
+ "profile_grid": null,
+ "priors_not_applied": [],
+ "warnings": [],
+ "attempt_dir": "/fixture/run/localization/INT/attempt_20261205T211431Z_d66707"
+}

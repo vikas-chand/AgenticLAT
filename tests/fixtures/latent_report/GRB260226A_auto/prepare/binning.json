@@ -1,0 +1,292 @@
+{
+ "step": "bin",
+ "utc": "2026-12-05T20:17:43Z",
+ "request_sha256": "89f230b1888bcd57dd2be6a8cd7cb4b1cc494d443c423cf0288484c8f07c3b9b",
+ "effective_sha256": "0f5f6f6960966f1c047d1f623e5a52d027f0f058755f4de440e0098dfec97e38",
+ "params": {
+  "span": [
+   0,
+   2500
+  ],
+  "scheme": "log_merge",
+  "min_photons": "auto",
+  "p_min": 0.9,
+  "per_decade": 20,
+  "p0": 0.001,
+  "bb_input": "event_file"
+ },
+ "n_min_used": 10,
+ "n_photons_P_gt_pmin": 687,
+ "bayesian_blocks": null,
+ "probabilities_from_parents": [
+  {
+   "name": "P04",
+   "TS": 3082.7254934344464,
+   "sha256": "241ead349cc3f09782aa239a78e5bcd4653773df8d859b229d1724cc4d89e934"
+  },
+  {
+   "name": "P05",
+   "TS": 1884.977233123368,
+   "sha256": "0ad189a1b0cb6f62b0d1caa437c18b82cb0a9a35bed17f33a9d2948b98844433"
+  },
+  {
+   "name": "P06",
+   "TS": 336.4213520629264,
+   "sha256": "bef60cd7436021a3a898112b6f9958e85c2206697275c95da070125cfbc8a3e8"
+  },
+  {
+   "name": "P07",
+   "TS": 165.14782973824435,
+   "sha256": "2b66b6f94a704cb2f13ea67cb7140ab1d035af4d2a7333f5771721746af7b077"
+  },
+  {
+   "name": "P08",
+   "TS": 15.748509634871013,
+   "sha256": "d5c42cc0003edc74c084b2dbc567e8417b07ee7fa7faa734ca74eacee6ed84ef"
+  }
+ ],
+ "failed_parents": [],
+ "status": "complete",
+ "windows": [
+  {
+   "bin": 2,
+   "name": "A01",
+   "tstart_s": 16.801121639251708,
+   "tstop_s": 21.075148375700437,
+   "n_events": 13,
+   "n_P_gt_pmin_INT": 13,
+   "good_time_s": 4.274026736448729,
+   "status": "ready"
+  },
+  {
+   "bin": 3,
+   "name": "A02",
+   "tstart_s": 21.075148375700437,
+   "tstop_s": 23.604066160617148,
+   "n_events": 12,
+   "n_P_gt_pmin_INT": 12,
+   "good_time_s": 2.528917784916711,
+   "status": "ready"
+  },
+  {
+   "bin": 4,
+   "name": "A03",
+   "tstart_s": 23.604066160617148,
+   "tstop_s": 26.43644207777848,
+   "n_events": 164,
+   "n_P_gt_pmin_INT": 164,
+   "good_time_s": 2.8323759171613325,
+   "status": "ready"
+  },
+  {
+   "bin": 5,
+   "name": "A04",
+   "tstart_s": 26.43644207777848,
+   "tstop_s": 29.60868966287729,
+   "n_events": 82,
+   "n_P_gt_pmin_INT": 82,
+   "good_time_s": 3.172247585098809,
+   "status": "ready"
+  },
+  {
+   "bin": 6,
+   "name": "A05",
+   "tstart_s": 29.60868966287729,
+   "tstop_s": 33.16159190307524,
+   "n_events": 57,
+   "n_P_gt_pmin_INT": 56,
+   "good_time_s": 3.5529022401979518,
+   "status": "ready"
+  },
+  {
+   "bin": 7,
+   "name": "A06",
+   "tstart_s": 33.16159190307524,
+   "tstop_s": 37.14082555044214,
+   "n_events": 44,
+   "n_P_gt_pmin_INT": 43,
+   "good_time_s": 3.9792336473668968,
+   "status": "ready"
+  },
+  {
+   "bin": 8,
+   "name": "A07",
+   "tstart_s": 37.14082555044214,
+   "tstop_s": 41.597548350519745,
+   "n_events": 29,
+   "n_P_gt_pmin_INT": 28,
+   "good_time_s": 4.456722800077607,
+   "status": "ready"
+  },
+  {
+   "bin": 9,
+   "name": "A08",
+   "tstart_s": 41.597548350519745,
+   "tstop_s": 46.589056735526135,
+   "n_events": 34,
+   "n_P_gt_pmin_INT": 34,
+   "good_time_s": 4.991508385006391,
+   "status": "ready"
+  },
+  {
+   "bin": 10,
+   "name": "A09",
+   "tstart_s": 46.589056735526135,
+   "tstop_s": 52.179522437623504,
+   "n_events": 24,
+   "n_P_gt_pmin_INT": 24,
+   "good_time_s": 5.590465702097369,
+   "status": "ready"
+  },
+  {
+   "bin": 11,
+   "name": "A10",
+   "tstart_s": 52.179522437623504,
+   "tstop_s": 58.44081749228201,
+   "n_events": 25,
+   "n_P_gt_pmin_INT": 25,
+   "good_time_s": 6.261295054658504,
+   "status": "ready"
+  },
+  {
+   "bin": 12,
+   "name": "A11",
+   "tstart_s": 58.44081749228201,
+   "tstop_s": 65.453438238132,
+   "n_events": 16,
+   "n_P_gt_pmin_INT": 16,
+   "good_time_s": 7.012620745849986,
+   "status": "ready"
+  },
+  {
+   "bin": 13,
+   "name": "A12",
+   "tstart_s": 65.453438238132,
+   "tstop_s": 73.30754019241344,
+   "n_events": 15,
+   "n_P_gt_pmin_INT": 15,
+   "good_time_s": 7.854101954281447,
+   "status": "ready"
+  },
+  {
+   "bin": 14,
+   "name": "A13",
+   "tstart_s": 73.30754019241344,
+   "tstop_s": 82.10409710656758,
+   "n_events": 19,
+   "n_P_gt_pmin_INT": 19,
+   "good_time_s": 8.796556914154138,
+   "status": "ready"
+  },
+  {
+   "bin": 15,
+   "name": "A14",
+   "tstart_s": 82.10409710656758,
+   "tstop_s": 91.95619910299904,
+   "n_events": 18,
+   "n_P_gt_pmin_INT": 18,
+   "good_time_s": 9.852101996431458,
+   "status": "ready"
+  },
+  {
+   "bin": 16,
+   "name": "A15",
+   "tstart_s": 91.95619910299904,
+   "tstop_s": 102.99050658208884,
+   "n_events": 10,
+   "n_P_gt_pmin_INT": 10,
+   "good_time_s": 11.034307479089804,
+   "status": "ready"
+  },
+  {
+   "bin": 17,
+   "name": "A16",
+   "tstart_s": 102.99050658208884,
+   "tstop_s": 129.19019658991908,
+   "n_events": 19,
+   "n_P_gt_pmin_INT": 17,
+   "good_time_s": 26.19969000783024,
+   "status": "ready"
+  },
+  {
+   "bin": 18,
+   "name": "A17",
+   "tstart_s": 129.19019658991908,
+   "tstop_s": 162.05480921330422,
+   "n_events": 20,
+   "n_P_gt_pmin_INT": 18,
+   "good_time_s": 32.86461262338514,
+   "status": "ready"
+  },
+  {
+   "bin": 19,
+   "name": "A18",
+   "tstart_s": 162.05480921330422,
+   "tstop_s": 203.27982991249417,
+   "n_events": 19,
+   "n_P_gt_pmin_INT": 17,
+   "good_time_s": 41.22502069918994,
+   "status": "ready"
+  },
+  {
+   "bin": 20,
+   "name": "A19",
+   "tstart_s": 203.27982991249417,
+   "tstop_s": 227.67244475990776,
+   "n_events": 11,
+   "n_P_gt_pmin_INT": 10,
+   "good_time_s": 24.392614847413597,
+   "status": "ready"
+  },
+  {
+   "bin": 21,
+   "name": "A20",
+   "tstart_s": 227.67244475990776,
+   "tstop_s": 285.58989437726706,
+   "n_events": 17,
+   "n_P_gt_pmin_INT": 16,
+   "good_time_s": 57.917449617359296,
+   "status": "ready"
+  },
+  {
+   "bin": 22,
+   "name": "A21",
+   "tstart_s": 285.58989437726706,
+   "tstop_s": 358.24092747117254,
+   "n_events": 15,
+   "n_P_gt_pmin_INT": 12,
+   "good_time_s": 72.65103309390548,
+   "status": "ready"
+  },
+  {
+   "bin": 23,
+   "name": "A22",
+   "tstart_s": 358.24092747117254,
+   "tstop_s": 449.37361104896803,
+   "n_events": 16,
+   "n_P_gt_pmin_INT": 12,
+   "good_time_s": 91.13268357779549,
+   "status": "ready"
+  },
+  {
+   "bin": 24,
+   "name": "A23",
+   "tstart_s": 449.37361104896803,
+   "tstop_s": 563.6894805198905,
+   "n_events": 20,
+   "n_P_gt_pmin_INT": 12,
+   "good_time_s": 114.31586947092245,
+   "status": "ready"
+  },
+  {
+   "bin": 25,
+   "name": "A24",
+   "tstart_s": 563.6894805198905,
+   "tstop_s": 1112.5947966108322,
+   "n_events": 22,
+   "n_P_gt_pmin_INT": 14,
+   "good_time_s": 548.9053160909417,
+   "status": "ready"
+  }
+ ]
+}

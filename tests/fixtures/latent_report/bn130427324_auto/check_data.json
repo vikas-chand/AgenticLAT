@@ -1,0 +1,120 @@
+{
+ "step": "check-data",
+ "status": "ok",
+ "utc": "2026-12-05T20:51:12Z",
+ "event": {
+  "name": "GRB130427A",
+  "trigger_id": "bn130427324",
+  "t0_met": 388741629.42,
+  "t0_source": "FERMILGRB trigger_met",
+  "ra_deg": 173.14,
+  "dec_deg": 27.73,
+  "pos_err_deg": 0.04,
+  "position_source": "FERMILGRB ra/dec"
+ },
+ "request": "/fixture/run/request.json",
+ "request_sha256": "697262ab2cfb0e7c35344d8542582268dadbc9973ef8a27675dcbc3fd3bca839",
+ "files": [
+  {
+   "role": "ft1",
+   "path": "/fixture/inputs/L261205021432DB143E6C88_EV00.fits",
+   "bytes": 4377600,
+   "sha256": "42d467e0172d3f2d457bc8cbdfa90e13298975bdccc60b5808d3f7b8e0a49e03"
+  },
+  {
+   "role": "ft2",
+   "path": "/fixture/inputs/gll_1s_weekly_bn130427324.fits",
+   "bytes": 5768640,
+   "sha256": "a7125d29332c47f7b1c8866cec55414f56f32979a935b65c3fe4eec37226bcae"
+  },
+  {
+   "role": "catalog",
+   "path": "/fixture/inputs/gll_psc_v32.xml",
+   "bytes": 12719321,
+   "sha256": "037cd1d8fe181d44c9f48f10c8e128f1889ecf20b7ccb09f1e688817a340cc5c"
+  },
+  {
+   "role": "galactic_template",
+   "path": "/fixture/inputs/gll_iem_v07.fits",
+   "bytes": 464817600,
+   "sha256": "2cef0173af218c6aa3d644b5a477eae00b0079d7a11d1a911f897e33fcc56285"
+  },
+  {
+   "role": "isotropic_template",
+   "path": "/fixture/inputs/iso_P8R3_TRANSIENT010E_V3_v1.txt",
+   "bytes": 3600,
+   "sha256": "5f993e1433a3010b0d4d45ef3b9e576ec57f65063ce682bd21de4c87070e87b1"
+  }
+ ],
+ "software": [
+  "fermitools-2.2.0-py39h5f0296b_0",
+  "fermitools-data-0.18-0"
+ ],
+ "findings": [
+  {
+   "level": "ok",
+   "check": "environment",
+   "detail": "FERMI_DIR=/fixture/inputs/fermitools"
+  },
+  {
+   "level": "ok",
+   "check": "irf",
+   "detail": "p8_transient010e -> P8R3_TRANSIENT010E_V3, evclass 32"
+  },
+  {
+   "level": "ok",
+   "check": "ft1 events",
+   "detail": "L261205021432DB143E6C88_EV00.fits: 21069 events, covers -100.0 to 42239.4 s"
+  },
+  {
+   "level": "ok",
+   "check": "event class",
+   "detail": "file mask 65544 holds requested evclass 32"
+  },
+  {
+   "level": "ok",
+   "check": "roi",
+   "detail": "file ROI 15.0 deg, centre 0.000 deg from the request position"
+  },
+  {
+   "level": "ok",
+   "check": "energy",
+   "detail": "file holds 100-100000 MeV"
+  },
+  {
+   "level": "ok",
+   "check": "ft1 coverage",
+   "detail": "1 file(s) cover the windows 0-42239.4 s"
+  },
+  {
+   "level": "ok",
+   "check": "ft2 rows",
+   "detail": "35097 rows, cadence 1 s, covers -301.8 to 42442.2 s"
+  },
+  {
+   "level": "warn",
+   "check": "ft2 gaps",
+   "detail": "7 gaps inside the windows, first 4786.7-4800.2 s"
+  },
+  {
+   "level": "ok",
+   "check": "limb",
+   "detail": "source zenith at T0 63.9 deg (ROI cut limit 88 deg)"
+  },
+  {
+   "level": "ok",
+   "check": "catalog",
+   "detail": "gll_psc_v32.xml"
+  },
+  {
+   "level": "ok",
+   "check": "software",
+   "detail": "fermitools-2.2.0-py39h5f0296b_0, fermitools-data-0.18-0"
+  },
+  {
+   "level": "ok",
+   "check": "windows",
+   "detail": "1 windows, 0 to 42239.4 s; raw events per window min 21063, median 21063, max 21063"
+  }
+ ]
+}

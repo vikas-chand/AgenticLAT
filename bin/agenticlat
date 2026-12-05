@@ -24,4 +24,10 @@ export GTBURST_NCPUS=1 PYTHONDONTWRITEBYTECODE=1 MPLBACKEND=Agg
 export AGENTICLAT_HEAVY=1
 unset GTBURST_TEMPLATE_PATH
 export PYTHONPATH="$REPO/src${PYTHONPATH:+:$PYTHONPATH}"
+# assemble-report: the LATENT event report (src/latent_report, outside the engine's code_sha256). It reads a
+# finished, verified run and presents its products; the engine's own `report` step is unchanged.
+if [[ "$1" == "assemble-report" ]]; then
+  shift
+  exec python -B -u -m latent_report "$@"
+fi
 exec python -B -u -m agenticlat "$@"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "LATENT report"
+  short_description: "The event report of one verified LATENT run: every product presented, stamped by a second AI platform"
+  default_prompt: "Use $latent-report to verify the run, build the report record and figures with bin/agenticlat assemble-report, write the prose slots, send the stamp brief to the verifier platform, validate the stamp, release the PDF only with 0 FAIL, and send it to the user."

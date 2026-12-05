@@ -231,12 +231,14 @@ All products live under the chosen output directory:
 | `report/issues.md` | The issue report, also `summary.json` `issues`: each failed or set-aside step or window with the optimisers or tools tried, how it was handled, and a request to the PI where a decision is needed; refusals with the reason and a suggested fix. |
 | `report/figA_lightcurve.*`, `report/figB_photons.*`, `report/figC_decay.*`, `report/fig_agent_vs_reference.*` | PNG/PDF figures when their inputs are available. |
 | `summary.json` | Host response: status, product hashes, headline results, comparison and warnings. |
+| `assembled_report/` | Made afterwards by `bin/agenticlat assemble-report --out DIR`: the event report that presents every product of the run (record with the source of every value, presentation figures, LaTeX, draft PDF), the independent Codex stamp (`stamp/round<N>/stamp.json`, `STAMP.md`), the call records, and, with 0 FAIL, the signed `LATENT_report_<event>.pdf`. See `docs/report.md`. |
 
 Check the process exit code as well as `summary.json`: a report can exist before
 later steps finish. An insufficient decay sample is recorded without a decay
 fit. Fixed or bound-limited spectral indices must not be treated as ordinary
-measurements. `scripts/report_card.py` turns a finished run into a short HTML (and PDF) report with a `verify`
-stamp; see the [terminal examples](docs/quickstart.md#6-a-short-report).
+measurements. `bin/agenticlat assemble-report --out DIR` turns a finished, verified run into the full event report,
+stamped by a second AI platform before release ([docs/report.md](docs/report.md)); `scripts/report_card.py` makes a
+short HTML (and PDF) card with a `verify` stamp; see the [terminal examples](docs/quickstart.md#6-a-short-report).
 
 ## Extensions (unreviewed analyses)
 

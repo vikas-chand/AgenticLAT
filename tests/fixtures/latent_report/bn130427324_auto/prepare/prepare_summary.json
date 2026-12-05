@@ -1,0 +1,137 @@
+{
+ "step": "prepare",
+ "utc": "2026-12-05T20:51:13Z",
+ "request": "/fixture/inputs/bn130427324_auto.json",
+ "request_sha256": "697262ab2cfb0e7c35344d8542582268dadbc9973ef8a27675dcbc3fd3bca839",
+ "effective_sha256": "9fe677a0e853c4f6812875d444572b0b97f37f52146229272c97015df7d8838b",
+ "inputs_sha256": [
+  [
+   "catalog",
+   "037cd1d8fe181d44c9f48f10c8e128f1889ecf20b7ccb09f1e688817a340cc5c"
+  ],
+  [
+   "ft1",
+   "42d467e0172d3f2d457bc8cbdfa90e13298975bdccc60b5808d3f7b8e0a49e03"
+  ],
+  [
+   "ft2",
+   "a7125d29332c47f7b1c8866cec55414f56f32979a935b65c3fe4eec37226bcae"
+  ],
+  [
+   "galactic_template",
+   "2cef0173af218c6aa3d644b5a477eae00b0079d7a11d1a911f897e33fcc56285"
+  ],
+  [
+   "isotropic_template",
+   "5f993e1433a3010b0d4d45ef3b9e576ec57f65063ce682bd21de4c87070e87b1"
+  ]
+ ],
+ "t0_met": 388741629.42,
+ "position_deg": [
+  173.14,
+  27.73
+ ],
+ "irf_key": "p8_transient010e",
+ "irf": "P8R3_TRANSIENT010E_V3",
+ "evclass": 32,
+ "selected": {
+  "path": "/fixture/run/prepare/selected_gti.fits",
+  "sha256": "a08d9b4ba2d6b8da191858c4d411705dcdb6b259d833e10fe5edb14a8ee272c4",
+  "n_events": 799
+ },
+ "ft2_path": "/fixture/inputs/gll_1s_weekly_bn130427324.fits",
+ "gtis_relative_s": [
+  [
+   0.0,
+   454.18000000715256
+  ],
+  [
+   3390.1800000071526,
+   4786.666697382927
+  ],
+  [
+   4800.209645867348,
+   6182.180000007153
+  ],
+  [
+   9118.180000007153,
+   10507.668931782246
+  ],
+  [
+   10521.20855975151,
+   11910.180000007153
+  ],
+  [
+   14845.180000007153,
+   17637.180000007153
+  ],
+  [
+   20573.180000007153,
+   23365.180000007153
+  ],
+  [
+   26477.210365593433,
+   29093.180000007153
+  ],
+  [
+   32508.21053993702,
+   34820.18000000715
+  ],
+  [
+   38497.21035403013,
+   40548.18000000715
+  ]
+ ],
+ "catalog": {
+  "path": "/fixture/run/prepare/catalog_roi.xml",
+  "sha256": "102ebb44a68d3e4cf7bfeddf2ceea7fed7474a399e2b0922d290caf095ce3a00",
+  "n_point_sources": 135,
+  "n_extended_skipped": 22,
+  "extended_templates_not_modelled_in_field": []
+ },
+ "windows": [
+  {
+   "bin": 1,
+   "name": "INT",
+   "tstart_s": 0.0,
+   "tstop_s": 42239.391999959946,
+   "n_events": 799,
+   "good_time_s": 18574.00616401434,
+   "status": "ready"
+  }
+ ],
+ "commands": [
+  [
+   "gtselect",
+   "infile=/fixture/inputs/L261205021432DB143E6C88_EV00.fits",
+   "outfile=/fixture/run/prepare/selected.fits",
+   "ra=173.14",
+   "dec=27.73",
+   "rad=12.0",
+   "tmin=388741629.42",
+   "tmax=388783868.812",
+   "emin=100.0",
+   "emax=100000.0",
+   "zmin=0",
+   "zmax=100.0",
+   "evclass=32",
+   "evtype=3",
+   "convtype=-1",
+   "clobber=no"
+  ],
+  [
+   "gtmktime",
+   "scfile=/fixture/inputs/gll_1s_weekly_bn130427324.fits",
+   "evfile=/fixture/run/prepare/selected.fits",
+   "outfile=/fixture/run/prepare/selected_gti.fits",
+   "filter=(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)",
+   "roicut=yes",
+   "apply_filter=yes",
+   "overwrite=no",
+   "header_obstimes=yes",
+   "tstart=0",
+   "tstop=0",
+   "clobber=no"
+  ]
+ ]
+}

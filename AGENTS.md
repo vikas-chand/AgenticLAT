@@ -14,6 +14,11 @@ check after each phase, the quality checklist and the known pitfalls. Claude Cod
 2. `bin/agenticlat run --request REQ.json --out runs/<EVENT> --jobs <N>`
 3. Read `runs/<EVENT>/summary.json` and report from it, naming the file behind each number.
 4. Read `runs/<EVENT>/report/issues.md` (the same list as `summary.json` `issues`; the run prints its path).
+5. After `bin/agenticlat verify --out runs/<EVENT>` passes, make the event report with
+   `bin/agenticlat assemble-report --out runs/<EVENT>` (skill `skills/latent-report/SKILL.md`; `docs/report.md`):
+   build, write the prose slots, stamp by Codex, validate, release only with 0 FAIL, and send the PDF
+   `runs/<EVENT>/assembled_report/LATENT_report_<event>.pdf` to the user. If the verifier is unavailable (exit 3), say
+   so and send nothing as released.
 
 Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or failure stops it by itself.
 

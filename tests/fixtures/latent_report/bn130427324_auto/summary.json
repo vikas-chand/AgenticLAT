@@ -1,0 +1,378 @@
+{
+ "status": "ok",
+ "made_utc": "2026-12-05T21:22:54Z",
+ "event": "GRB130427A",
+ "T0_MET": 388741629.42,
+ "out_dir": "/fixture/run",
+ "steps_done": [
+  "check-data",
+  "prepare",
+  "fit",
+  "report",
+  "photons",
+  "evolution",
+  "spectra",
+  "timing",
+  "localize"
+ ],
+ "products": [
+  {
+   "path": "/fixture/run/report/lightcurve.ecsv",
+   "sha256": "7b06f3ca206cfd759d0c59cffbb7b1295e858a88fac67fa8ea4e178f7cecc993"
+  },
+  {
+   "path": "/fixture/run/report/figA_lightcurve.png",
+   "sha256": "47dfaf3797116a4c86c99f326bd3b10bc47c1d78c8920e2eada5209dcc09d764"
+  },
+  {
+   "path": "/fixture/run/report/figA_lightcurve.pdf",
+   "sha256": "2463b800f7f2ce698d95b0ce7987f295d656a3f213dcc4d7c2ccec561e3994b1"
+  },
+  {
+   "path": "/fixture/run/report/photons.ecsv",
+   "sha256": "58992591089ad7913a4ccb8bdbfe63d78b1bacc644765371c88ffe2dbaef3dc5"
+  },
+  {
+   "path": "/fixture/run/report/photons_summary.json",
+   "sha256": "3606849129ffee0329b6c4ff3e5547777843b2e100901f5663d445dc575b143d"
+  },
+  {
+   "path": "/fixture/run/report/figB_photons.png",
+   "sha256": "a0faef4962019349fb30ff9a90708d29f479bf36fd39e4d9669517eec975e417"
+  },
+  {
+   "path": "/fixture/run/report/figB_photons.pdf",
+   "sha256": "92c3265703a11db4b88940876ad2e514fa4b30413a534393aa711090e795f5a3"
+  },
+  {
+   "path": "/fixture/run/report/evolution.json",
+   "sha256": "76fe9189b41a9f80f9ceb264a7173fdd109ce6babd6b23cccc7aa579b4257a24"
+  },
+  {
+   "path": "/fixture/run/report/figC_decay.png",
+   "sha256": "54195b37e577907b8e5198e24986b2d97f643ef0acbb23e823ac7f832e383cea"
+  },
+  {
+   "path": "/fixture/run/report/figC_decay.pdf",
+   "sha256": "d99ef017fc86921ab1c2aba5e7904a785cc4f80f23a8a356686a2789febc5223"
+  },
+  {
+   "path": "/fixture/run/report/spectral_models.ecsv",
+   "sha256": "f6954792f4ab3d9e2edbb03b49d82d1fc81d19d131d09115e16872406a779e12"
+  },
+  {
+   "path": "/fixture/run/report/soft_component.json",
+   "sha256": "be65639404ac2380a5c71ec421d022fa34884d1a4d4c168a843910a487954d10"
+  },
+  {
+   "path": "/fixture/run/report/timing.json",
+   "sha256": "a703dd0887c9914bdb2e0fc88887f85bcc24172324246a21fdb0fc05108d5fa0"
+  },
+  {
+   "path": "/fixture/run/report/localization.json",
+   "sha256": "c681c6b0bcb506ce6f4cd5b0ee5ab7fc25ef4327f971c6caafe6437c9f576296"
+  },
+  {
+   "path": "/fixture/run/report/issues.md",
+   "sha256": "788baf6fb817daa1acaeed4f828f62573cc95fbd09a60ac845c5fc25fa0c5b8a"
+  }
+ ],
+ "headline": {
+  "n_windows": 33,
+  "n_expected": 33,
+  "n_detected": 33,
+  "failed": [],
+  "no_exposure": [],
+  "TS_max": 254.37927336436866,
+  "max_photon_MeV": 94116.390625,
+  "lat_detection": {
+   "status": "established",
+   "window": "INT",
+   "span_s": [
+    0.0,
+    42239.391999959946
+   ],
+   "TS": 2619.4425187124725,
+   "TS_bkg_constrained": 3207.1755771172266,
+   "n_P_gt_0p9": 418,
+   "TS_min": 25.0,
+   "n_P_gt_0p9_min": 3,
+   "rule": "TS >= 25 and >= 3 photons with P > 0.9 in one window fixed before the fit (2019ApJ...878...52A Sect. 3.3); light-curve points use the weaker TS >= ts_detect; an operational criterion for a window chosen in advance, not an unconditional 5-sigma claim"
+  },
+  "first_window_detected": "A01",
+  "n_detected_bkg_constrained": 33,
+  "detection_depends_on_background": [],
+  "index_fixed": [],
+  "index_at_bound": [],
+  "ts_note": "TS: isotropic normalisation free within [0.1, 10] (gtburst bounds); detections and upper limits use TS. TS_bkg_constrained: both models refitted with a Gaussian prior (mean 1, sigma 0.15) on the isotropic template normalisation (after the 1st LAT GRB catalog, which puts such a prior on its BKGE background estimate instead). In windows of seconds the isotropic normalisation is not constrained by the data, so TS there depends on this treatment.",
+  "time_integrated": {
+   "status": "ok",
+   "TS": 2619.4425187124725,
+   "index": -1.9516942468822238,
+   "index_err": 0.039831999396725014,
+   "photon_flux": 1.0494702332064547e-05,
+   "photon_flux_err": 4.980336419402359e-07,
+   "energy_flux": 1.3135122742275663e-08,
+   "energy_flux_err": 1.3372107125419438e-09,
+   "n_events": 799,
+   "Npred": 577.304876488011,
+   "span_s": [
+    0.0,
+    42239.391999959946
+   ]
+  },
+  "binning": {
+   "scheme": "log_merge",
+   "n_min": 10,
+   "n_bins": 33,
+   "n_photons_P_gt_pmin": 503
+  },
+  "max_energy_photon": {
+   "t": 243.1296597123146,
+   "energy_MeV": 94116.390625,
+   "P_GRB": 0.9999991059303284,
+   "window": "A24"
+  },
+  "first_photon_above_100MeV": {
+   "t": 0.14440464973449707,
+   "energy_MeV": 189.7660369873047,
+   "P_GRB": 0.9995911717414856,
+   "window": "A01"
+  },
+  "first_photon_above_1GeV": {
+   "t": 10.967716217041016,
+   "energy_MeV": 8664.9599609375,
+   "P_GRB": 0.9999987483024597,
+   "window": "A02"
+  },
+  "spectral_models": {
+   "n_windows": 21,
+   "preferred_counts": {
+    "PL": 21,
+    "PLEC": 0,
+    "BPL": 0
+   },
+   "windows_preferring_curvature": [],
+   "windows_without_valid_baseline": [],
+   "note": "preferred = Delta AIC > 2, a model preference, not a detection of curvature; TS_curv significances are nominal (not calibrated)"
+  },
+  "soft_component": {
+   "flagged": false,
+   "status": "tested",
+   "p_value_trials": null,
+   "false_flag_rate_at_null": 0.0008,
+   "longest_soft_run": {
+    "t_start": 278.0205422981253,
+    "t_stop": 392.2015673482878,
+    "duration_s": 114.18102505016253,
+    "mean_index": -2.236123100594865,
+    "mean_index_err": 0.1335420137312294
+   }
+  },
+  "timing": {
+   "onset_s": 0.14440464973449707,
+   "onset_err_s": 0.006934762001037598,
+   "onset_window": "A01",
+   "T0_source": "event.t0_met",
+   "duration_estimate": "aeff_corrected",
+   "T05": 10.990354716743777,
+   "T95": 10924.103095798788,
+   "T90": 10913.112741082045,
+   "T95_is_lower_limit": true
+  },
+  "localization": {
+   "window": "INT",
+   "best_ra_deg": 173.1431183,
+   "best_dec_deg": 27.71217998,
+   "stat_radii_deg": {
+    "0.68": 0.02125079397307348,
+    "0.9": 0.030209140148831477,
+    "0.95": 0.034457361463803855
+   },
+   "offset_from_request_deg": 0.018032550048296563,
+   "peak_TS": 2107.592339806046,
+   "radius_source": "gtfindsrc",
+   "radius_reliable": true
+  },
+  "decay": {
+   "T0_decay_MET": 388741629.42,
+   "T0_decay_source": "FERMILGRB trigger_met",
+   "method": "profile likelihood, exposure-weighted",
+   "preferred": "BPL",
+   "PL_alpha": 1.0633503331302678,
+   "PL_alpha_err": 0.02313228022839109,
+   "PL_alpha_err_minus": 0.022806473464610955,
+   "PL_alpha_err_plus": 0.023458086992171223,
+   "BPL": {
+    "alpha1": 0.8818997478803188,
+    "alpha1_err": 0.04946630420618742,
+    "alpha1_err_minus": 0.04761488287217297,
+    "alpha1_err_plus": 0.051317725540201864,
+    "alpha2": 1.2707998390991193,
+    "alpha2_err": 0.1525351153222927,
+    "alpha2_err_minus": 0.06537834834779344,
+    "alpha2_err_plus": 0.23969188229679195,
+    "t_break": 364.80432051372406,
+    "t_break_err_minus": 88.92344196601056,
+    "t_break_err_plus": 764.8298301362835
+   },
+   "delta_AIC_PL_minus_BPL": 16.348222411430815,
+   "converged": true,
+   "n_upper_limit_windows": 0,
+   "T0_scan_range": {
+    "index": "alpha2",
+    "min": 1.2621907906318297,
+    "max": 1.3164601920613097,
+    "n_shifts": 15,
+    "shift_range_s": [
+     -5.602013209586165,
+     10.083623777255097
+    ],
+    "statistical_err": 0.1525351153222927
+   },
+   "outside_grid": [],
+   "errors_note": "likelihood-ratio intervals (Delta S = 1): asymptotic, conditional on T0 and the binning; the T0-scan range is a separate systematic, not a Gaussian error",
+   "chi2_fit": {
+    "preferred": "BPL",
+    "PL_alpha": 1.0483336569265984,
+    "BPL": {
+     "alpha1": 0.8792835469588951,
+     "alpha2": 1.2663714147958922,
+     "t_break": 361.45729547966755
+    },
+    "delta_AIC_PL_minus_BPL": 17.097115906967062,
+    "converged": true,
+    "T0_scan_range": {
+     "index": "alpha2",
+     "min": 1.2588963944679306,
+     "max": 1.2746001015955084,
+     "n_shifts": 15,
+     "shift_range_s": [
+      -5.602013209586165,
+      10.083623777255097
+     ],
+     "statistical_err": 0.08206482650872517
+    }
+   }
+  }
+ },
+ "comparison": {
+  "reference": null,
+  "n_matched": 0,
+  "median_TS_ratio": null,
+  "TS_ratio_16_84": null,
+  "n_TS": 0,
+  "median_flux_ratio": null,
+  "flux_ratio_16_84": null,
+  "n_flux": 0,
+  "n_flux_excluded_upper_limit": 0,
+  "max_abs_index_diff_sigma": null,
+  "n_index": 0,
+  "note": "flux medians exclude windows that are upper limits in either analysis; a median ratio is an offset between two analyses that share photons, not an accuracy"
+ },
+ "warnings": [
+  "A01: null fit: IsotropicTemplate.Normalization at a bound",
+  "A02: null fit: IsotropicTemplate.Normalization at a bound",
+  "A03: null fit: IsotropicTemplate.Normalization at a bound",
+  "A04: null fit: IsotropicTemplate.Normalization at a bound",
+  "A05: null fit: IsotropicTemplate.Normalization at a bound",
+  "A06: IsotropicTemplate.Normalization at bound: 9.99998 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A07: IsotropicTemplate.Normalization at bound: 10 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A08: null fit: IsotropicTemplate.Normalization at a bound",
+  "A09: null fit: IsotropicTemplate.Normalization at a bound",
+  "A10: null fit: IsotropicTemplate.Normalization at a bound",
+  "A11: null fit: IsotropicTemplate.Normalization at a bound",
+  "A12: IsotropicTemplate.Normalization at bound: 0.100002 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A13: null fit: IsotropicTemplate.Normalization at a bound",
+  "A14: null fit: IsotropicTemplate.Normalization at a bound",
+  "A15: IsotropicTemplate.Normalization at bound: 0.100002 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A16: null fit: IsotropicTemplate.Normalization at a bound",
+  "A17: IsotropicTemplate.Normalization at bound: 9.99999 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A18: IsotropicTemplate.Normalization at bound: 9.99976 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A19: IsotropicTemplate.Normalization at bound: 9.99994 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A20: null fit: IsotropicTemplate.Normalization at a bound",
+  "A21: null fit: IsotropicTemplate.Normalization at a bound",
+  "A22: null fit: IsotropicTemplate.Normalization at a bound",
+  "A23: IsotropicTemplate.Normalization at bound: 10 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A24: IsotropicTemplate.Normalization at bound: 9.99841 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A25: IsotropicTemplate.Normalization at bound: 0.100002 in [0.1,10]; null fit: IsotropicTemplate.Normalization at a bound",
+  "A26: null fit: IsotropicTemplate.Normalization at a bound",
+  "A27: null fit: IsotropicTemplate.Normalization at a bound",
+  "A28: null fit: IsotropicTemplate.Normalization at a bound",
+  "A29: null fit: IsotropicTemplate.Normalization at a bound"
+ ],
+ "run_status": "complete",
+ "stages": {
+  "check-data": 0,
+  "prepare": 0,
+  "fit-INT": 0,
+  "bin": 0,
+  "fit": 0,
+  "report": 0,
+  "spectra": 0,
+  "photons": 0,
+  "evolution": 0,
+  "timing": 0,
+  "soft": 0,
+  "localize": 0
+ },
+ "request_sha256": "697262ab2cfb0e7c35344d8542582268dadbc9973ef8a27675dcbc3fd3bca839",
+ "effective_sha256": "9fe677a0e853c4f6812875d444572b0b97f37f52146229272c97015df7d8838b",
+ "failed_parents": [],
+ "issues": [
+  {
+   "kind": "null_fit_isotropic_at_bound",
+   "step": "fit",
+   "window": "36 window(s)",
+   "product": null,
+   "attempts": [],
+   "error": "IsotropicTemplate.Normalization at a bound of [0.1, 10] in the null fit (the model without the GRB)",
+   "handled": "informative: TS in these windows is set by the isotropic bounds; TS_bkg_constrained (isotropic prior N(1, 0.15)) is reported beside it",
+   "needs_PI_action": false,
+   "request": null,
+   "windows": [
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "P06",
+    "P07",
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A07",
+    "A08",
+    "A09",
+    "A10",
+    "A11",
+    "A12",
+    "A13",
+    "A14",
+    "A15",
+    "A16",
+    "A17",
+    "A18",
+    "A19",
+    "A20",
+    "A21",
+    "A22",
+    "A23",
+    "A24",
+    "A25",
+    "A26",
+    "A27",
+    "A28",
+    "A29"
+   ]
+  }
+ ],
+ "issues_counts": {
+  "n_issues": 1,
+  "n_needs_PI_action": 0
+ },
+ "issues_file": "/fixture/run/report/issues.md"
+}

@@ -1,0 +1,62 @@
+{
+ "made_utc": "2026-12-05T21:14:15Z",
+ "T0_MET": 388741629.42,
+ "T0_source": "event.t0_met",
+ "p_onset": 0.9,
+ "n_photons": 795,
+ "estimator": "probability-weighted duration, conditional on the analysed windows, the fitted probabilities and the response (related to, not the same as, the 1st-catalog estimator)",
+ "aeff_coverage_of_weight": 1.0,
+ "onset": {
+  "first_photon_s": 0.14440464973449707,
+  "first_photon_err_s": 0.006934762001037598,
+  "first_photon_energy_MeV": 189.7660369873047,
+  "first_photon_P": 0.9995911717414856,
+  "first_photon_window": "A01",
+  "first_above_1GeV_s": 10.967716217041016,
+  "status": "ok",
+  "note": "times from the timing origin T0 = MET 388741629.420 (event.t0_met)",
+  "binning_note": "the onset photon gets its P from the model fitted in its window (first_photon_window), so another binning can move the onset; first_photon_err_s is the catalogue uncertainty (t2 - t1)/2 and does not include that dependence"
+ },
+ "counts": {
+  "status": "ok",
+  "n_photons": 795,
+  "T05": 12.36199617223694,
+  "T05_err": [
+   1.0243239386553977,
+   0.9477967877071602
+  ],
+  "T95": 7224.9131578192155,
+  "T95_err": [
+   1271.160303449571,
+   2575.7111327759267
+  ],
+  "T90": 7212.5511616469785,
+  "T90_err": [
+   1271.1934845982778,
+   2575.2852678836507
+  ],
+  "T95_is_lower_limit": true,
+  "note": "T95 is a lower limit when the last analysed window is still a detection"
+ },
+ "aeff_corrected": {
+  "status": "ok",
+  "n_photons": 795,
+  "T05": 10.990354716743777,
+  "T05_err": [
+   1.087562856243105,
+   0.6901277461732302
+  ],
+  "T95": 10924.103095798788,
+  "T95_err": [
+   617.8563919356438,
+   380.73063382596047
+  ],
+  "T90": 10913.112741082045,
+  "T90_err": [
+   616.8158002056334,
+   380.64834552471257
+  ],
+  "T95_is_lower_limit": true,
+  "note": "T95 is a lower limit when the last analysed window is still a detection"
+ }
+}

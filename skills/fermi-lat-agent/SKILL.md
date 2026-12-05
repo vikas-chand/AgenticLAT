@@ -205,5 +205,8 @@ path into the engine is a pull request with tests and a validation (`CONTRIBUTIN
 - **Exposure:** "cube and direct agree with a 1-s pointing file" is a consistency statement, not an absolute accuracy.
 
 ## Hand-off
-`summary.json` is the response a host agent reads (see the plugin contract). Light curves feed population work
-(loop over events) or afterglow modelling.
+`summary.json` is the response a host agent reads (see the plugin contract). After `bin/agenticlat verify` passes, hand
+the run to the **latent-report** skill (`skills/latent-report/SKILL.md`): `bin/agenticlat assemble-report --out <run>`
+builds the event report that presents every product, sends it to Codex for the independent stamp, and releases the
+PDF only with 0 FAIL; send that PDF to the user. Light curves feed population work (loop over events) or afterglow
+modelling.

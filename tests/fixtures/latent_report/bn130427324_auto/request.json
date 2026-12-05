@@ -1,0 +1,33 @@
+{
+ "event": {
+  "name": "GRB130427A",
+  "trigger_id": "bn130427324",
+  "t0_met": 388741629.42,
+  "t0_source": "FERMILGRB trigger_met",
+  "ra_deg": 173.14,
+  "dec_deg": 27.73,
+  "pos_err_deg": 0.04,
+  "position_source": "FERMILGRB ra/dec"
+ },
+ "data": {
+  "ft1": "/fixture/inputs/L261205021432DB143E6C88_EV00.fits",
+  "ft2": "/fixture/inputs/gll_1s_weekly_bn130427324.fits"
+ },
+ "analysis": {
+  "irf_key": "p8_transient010e",
+  "catalog_xml": "/fixture/inputs/gll_psc_v32.xml",
+  "exposure": "cube",
+  "windows": "auto",
+  "binning": {
+   "span": [
+    0.0,
+    42239.391999959946
+   ]
+  }
+ },
+ "evolution": {
+  "t0_met": 388741629.42,
+  "t0_source": "FERMILGRB trigger_met"
+ },
+ "note": "Benchmark: automatic analysis over the span of the per-trigger FT1 file."
+}

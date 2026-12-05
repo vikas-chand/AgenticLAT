@@ -1,0 +1,101 @@
+{
+ "step": "prepare",
+ "utc": "2026-12-05T20:08:10Z",
+ "request": "/fixture/inputs/request_auto.json",
+ "request_sha256": "89f230b1888bcd57dd2be6a8cd7cb4b1cc494d443c423cf0288484c8f07c3b9b",
+ "effective_sha256": "0f5f6f6960966f1c047d1f623e5a52d027f0f058755f4de440e0098dfec97e38",
+ "inputs_sha256": [
+  [
+   "catalog",
+   "037cd1d8fe181d44c9f48f10c8e128f1889ecf20b7ccb09f1e688817a340cc5c"
+  ],
+  [
+   "ft1",
+   "5451624abee712ece81a7fe2e2d6e38b818d7bc96091a3fa73688ce7e76f6dd5"
+  ],
+  [
+   "ft2",
+   "224d2086c1a48fa18c95e2ea8cb35a4a761fa23a862a579d10100fb8865ec2b1"
+  ],
+  [
+   "galactic_template",
+   "2cef0173af218c6aa3d644b5a477eae00b0079d7a11d1a911f897e33fcc56285"
+  ],
+  [
+   "isotropic_template",
+   "75bce9b48892835816a0df499927237841e707f557a895e5dacf462d39144f7e"
+  ]
+ ],
+ "t0_met": 793795080.0,
+ "position_deg": [
+  41.93,
+  7.73
+ ],
+ "irf_key": "p8_transient020e",
+ "irf": "P8R3_TRANSIENT020E_V3",
+ "evclass": 8,
+ "selected": {
+  "path": "/fixture/run/prepare/selected_gti.fits",
+  "sha256": "6c2be749f2cd08e2f48d435d682df0db38bf87561905eb7e1c599f88b38583c0",
+  "n_events": 721
+ },
+ "ft2_path": "/fixture/inputs/gll_pt_bn260226443_v00.fit",
+ "gtis_relative_s": [
+  [
+   0.0,
+   1375.6000000238419
+  ]
+ ],
+ "catalog": {
+  "path": "/fixture/run/prepare/catalog_roi.xml",
+  "sha256": "305907311c6f84212308b853558c693e030f68ebd2b174f180ccdf6564933b93",
+  "n_point_sources": 114,
+  "n_extended_skipped": 22,
+  "extended_templates_not_modelled_in_field": []
+ },
+ "windows": [
+  {
+   "bin": 1,
+   "name": "INT",
+   "tstart_s": 0.0,
+   "tstop_s": 2500.0,
+   "n_events": 721,
+   "good_time_s": 1375.6000000238419,
+   "status": "ready"
+  }
+ ],
+ "commands": [
+  [
+   "gtselect",
+   "infile=/fixture/inputs/gll_ft1_tr_bn260226443_v00.fit",
+   "outfile=/fixture/run/prepare/selected.fits",
+   "ra=41.93",
+   "dec=7.73",
+   "rad=12",
+   "tmin=793795080.0",
+   "tmax=793797580.0",
+   "emin=100",
+   "emax=100000",
+   "zmin=0",
+   "zmax=100",
+   "evclass=8",
+   "evtype=3",
+   "convtype=-1",
+   "clobber=no"
+  ],
+  [
+   "gtmktime",
+   "scfile=/fixture/inputs/gll_pt_bn260226443_v00.fit",
+   "evfile=/fixture/run/prepare/selected.fits",
+   "outfile=/fixture/run/prepare/selected_gti.fits",
+   "filter=(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)",
+   "roicut=yes",
+   "apply_filter=yes",
+   "overwrite=no",
+   "header_obstimes=yes",
+   "tstart=0",
+   "tstop=0",
+   "clobber=no"
+  ]
+ ]
+}

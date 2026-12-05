@@ -1,0 +1,188 @@
+{
+ "window": "INT",
+ "row": {
+  "bin": 1,
+  "name": "INT",
+  "tstart_s": 0.0,
+  "tstop_s": 2500.0,
+  "n_events": 721,
+  "good_time_s": 1375.6000000238419,
+  "status": "ready"
+ },
+ "identity": {
+  "engine_sha256": "a38e7e011b3776024d5744d0d54f37edb417c10c82c208b7df05921c55339d93",
+  "code_sha256": "2aa4cfe450671a62dea9687cd899317f54e7250e7d487eb05dfedbb3385d97dc",
+  "fermitools": [
+   "fermitools-2.2.0-py39h5f0296b_0",
+   "fermitools-data-0.18-0"
+  ],
+  "request_sha256": "89f230b1888bcd57dd2be6a8cd7cb4b1cc494d443c423cf0288484c8f07c3b9b",
+  "row": {
+   "bin": 1,
+   "name": "INT",
+   "tstart_s": 0.0,
+   "tstop_s": 2500.0,
+   "n_events": 721,
+   "good_time_s": 1375.6000000238419,
+   "status": "ready"
+  },
+  "analysis_sha256": "e9bd7b7cb5635f38059eca5a6bcd001a236e3763183e84cfd7732bf215bc9a0b",
+  "inputs_sha256": "b70d28e7d563b897eea91a67879a79d4b5ad5ff38379becd6de74f88d1ee315d",
+  "selected_sha256": "6c2be749f2cd08e2f48d435d682df0db38bf87561905eb7e1c599f88b38583c0"
+ },
+ "started_utc": "2026-12-05T20:08:10Z",
+ "T0_MET": 793795080.0,
+ "position_deg": [
+  41.93,
+  7.73
+ ],
+ "status": "ok",
+ "optimizer": "Minuit",
+ "optimizer_return_code": 0,
+ "fit_attempts": [
+  {
+   "optimizer": "Minuit",
+   "return_code": 0
+  }
+ ],
+ "covariance_available": true,
+ "negative_log_likelihood": 2585.6513948715096,
+ "photon_flux": 0.00015352363280690982,
+ "photon_flux_err": 5.846209112629233e-06,
+ "energy_flux": 4.4201240139664374e-08,
+ "energy_flux_err": 1.9773812996791627e-09,
+ "index": -3.2502008948102556,
+ "index_err": 0.07937068199703481,
+ "Npred": 706.703343978694,
+ "photon_flux_ul": null,
+ "energy_flux_ul": null,
+ "source_response_best_cm2_s": 4603221.8692188645,
+ "point_source_exposure": "direct FT2 integration (expCube=None)",
+ "parameters": [
+  {
+   "source": "GRB",
+   "name": "Integral",
+   "value": 0.1532090240424222,
+   "scale": 0.001,
+   "error": 0.005846066506696416,
+   "bounds": [
+    0.0,
+    1000.0
+   ]
+  },
+  {
+   "source": "GRB",
+   "name": "Index",
+   "value": -3.2502008948102556,
+   "scale": 1.0,
+   "error": 0.07937068199703481,
+   "bounds": [
+    -6.0,
+    0.01
+   ]
+  },
+  {
+   "source": "IsotropicTemplate",
+   "name": "Normalization",
+   "value": 0.10000005200664469,
+   "scale": 1.0,
+   "error": 0.0002002117473413818,
+   "bounds": [
+    0.1,
+    10.0
+   ]
+  }
+ ],
+ "warnings": [
+  "IsotropicTemplate.Normalization at bound: 0.1 in [0.1,10]",
+  "null fit: IsotropicTemplate.Normalization at a bound"
+ ],
+ "best_xml": "/fixture/run/fits/INT_20261205T200810Z_67efca/model_best.xml",
+ "null_fit": {
+  "attempts": 1,
+  "return_code": 0,
+  "errors": [],
+  "n_free_nuisance": 1,
+  "optimizer": "Minuit",
+  "nuisance": {
+   "IsotropicTemplate.Normalization": 10.0
+  },
+  "nuisance_at_bound": [
+   "IsotropicTemplate.Normalization"
+  ],
+  "status": "ok",
+  "logL_source": -2585.6513948715096,
+  "logL_null": -4335.384740990342,
+  "logL_null_unrefitted": -5857.323436883523
+ },
+ "TS_raw": 3499.4666922376646,
+ "TS": 3499.4666922376646,
+ "TS_background": "isotropic normalisation free within [0.1, 10] (gtburst bounds)",
+ "is_upper_limit": false,
+ "TS_bkg_constrained": 4853.177373937727,
+ "bkg_constrained": {
+  "status": "ok",
+  "prior": "IsotropicTemplate.Normalization ~ Gaussian(mean 1, sigma 0.15)",
+  "TS_raw": 4853.177373937727,
+  "source_fit": {
+   "optimizer": "Minuit",
+   "return_code": 0,
+   "attempts": [
+    {
+     "optimizer": "Minuit",
+     "return_code": 0
+    }
+   ]
+  },
+  "iso_norm_source": 0.9227332251417563,
+  "iso_norm_null": 3.9401748141437913,
+  "null_fit": {
+   "attempts": 1,
+   "return_code": 0,
+   "errors": [],
+   "n_free_nuisance": 1,
+   "optimizer": "Minuit",
+   "nuisance": {
+    "IsotropicTemplate.Normalization": 3.9401748141437913
+   },
+   "nuisance_at_bound": [],
+   "status": "ok",
+   "logL_source": -2588.2810962120734,
+   "logL_null": -5014.869783180937,
+   "logL_null_unrefitted": -5457.416485856383
+  }
+ },
+ "detection_depends_on_background": false,
+ "n_events": 721,
+ "gti_segments_s": [
+  [
+   0.0,
+   1375.6000000238419
+  ]
+ ],
+ "good_time_s": 1375.6000000238419,
+ "source_response_cm2_s": 5145300.353916923,
+ "highest_photon_energy_MeV": 1220.9600830078125,
+ "energy_band_MeV": [
+  100.0,
+  100000.0
+ ],
+ "TS_UL_threshold": 10.0,
+ "n_field_sources": 114,
+ "galactic_template": {
+  "path": "/fixture/inputs/gll_iem_v07.fits",
+  "sha256": "2cef0173af218c6aa3d644b5a477eae00b0079d7a11d1a911f897e33fcc56285"
+ },
+ "isotropic_template": {
+  "path": "/fixture/inputs/iso_P8R3_TRANSIENT020E_V3_v1.txt",
+  "sha256": "75bce9b48892835816a0df499927237841e707f557a895e5dacf462d39144f7e"
+ },
+ "index_convention": "dN/dE proportional to E**index (negative index)",
+ "event_file": "/fixture/run/fits/INT_20261205T200810Z_67efca/ft1_filt.fit",
+ "livetime_cube": "/fixture/run/fits/INT_20261205T200810Z_67efca/ft1_ltcube.fit",
+ "exposure_map": "/fixture/run/fits/INT_20261205T200810Z_67efca/ft1_expomap.fit",
+ "n_photons_P_gt_0p9": 691,
+ "probability_file": "/fixture/run/fits/INT_20261205T200810Z_67efca/probabilities.fits",
+ "workdir": "/fixture/run/fits/INT_20261205T200810Z_67efca",
+ "wall_time_s": 339.16096825
+}

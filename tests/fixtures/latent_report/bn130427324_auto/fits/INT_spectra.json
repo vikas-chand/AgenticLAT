@@ -1,0 +1,162 @@
+{
+ "window": "INT",
+ "made_utc": "2026-12-05T21:12:00Z",
+ "models": {
+  "PL": {
+   "status": "ok",
+   "logL": -6046.944944225545,
+   "optimizer": "Minuit",
+   "optimizer_attempts": [
+    {
+     "optimizer": "Minuit",
+     "return_code": 0
+    }
+   ],
+   "n_free_grb": 2,
+   "parameters": {
+    "Integral": {
+     "value": 1.0491983912508385e-05,
+     "error": 4.980663681615938e-07,
+     "bounds": [
+      0.0,
+      1.0
+     ],
+     "at_bound": false
+    },
+    "Index": {
+     "value": -1.9516937315787493,
+     "error": 0.03983147680973003,
+     "bounds": [
+      -6.0,
+      0.01
+     ],
+     "at_bound": false
+    }
+   },
+   "photon_flux": 1.0495839072175686e-05,
+   "energy_flux_erg": 1.3136563117350178e-08,
+   "any_at_bound": false,
+   "valid": true
+  },
+  "PLEC": {
+   "status": "ok",
+   "logL": -6047.229069911297,
+   "optimizer": "Minuit",
+   "optimizer_attempts": [
+    {
+     "optimizer": "Minuit",
+     "return_code": 0
+    }
+   ],
+   "n_free_grb": 3,
+   "parameters": {
+    "Prefactor": {
+     "value": 1.057741829132641e-08,
+     "error": 4.918505923447959e-10,
+     "bounds": [
+      1e-16,
+      0.01
+     ],
+     "at_bound": false
+    },
+    "Index1": {
+     "value": -1.9489329282889596,
+     "error": 0.039911037049162316,
+     "bounds": [
+      -6.0,
+      1.0
+     ],
+     "at_bound": false
+    },
+    "Cutoff": {
+     "value": 999925.0581517962,
+     "error": 22864.564849280956,
+     "bounds": [
+      30.0,
+      1000000.0
+     ],
+     "at_bound": true
+    }
+   },
+   "photon_flux": 1.0490889429335339e-05,
+   "energy_flux_erg": 1.3024764919331277e-08,
+   "any_at_bound": true,
+   "valid": false,
+   "n_extra_free": 1,
+   "TS_curv": -0.5682513715037203,
+   "delta_AIC_vs_PL": -2.5682513715037203,
+   "TS_curv_nominal_sigma": 0.0
+  },
+  "BPL": {
+   "status": "ok",
+   "logL": -6041.295562451597,
+   "optimizer": "Minuit",
+   "optimizer_attempts": [
+    {
+     "optimizer": "Minuit",
+     "return_code": 0
+    }
+   ],
+   "n_free_grb": 4,
+   "parameters": {
+    "Integral": {
+     "value": 1.0701041774918707e-05,
+     "error": 5.077938647322798e-07,
+     "bounds": [
+      0.0,
+      1000.0
+     ],
+     "at_bound": false
+    },
+    "Index1": {
+     "value": -2.0705532842482826,
+     "error": 0.056663246553869506,
+     "bounds": [
+      -6.0,
+      1.0
+     ],
+     "at_bound": false
+    },
+    "Index2": {
+     "value": -1.5506643551092782,
+     "error": 0.11730674452273313,
+     "bounds": [
+      -8.0,
+      1.0
+     ],
+     "at_bound": false
+    },
+    "BreakValue": {
+     "value": 2477.0769359036317,
+     "error": 859.675781974337,
+     "bounds": [
+      120.0,
+      50000.0
+     ],
+     "at_bound": false
+    }
+   },
+   "photon_flux": 1.0705822372153555e-05,
+   "energy_flux_erg": 1.8757808908171623e-08,
+   "any_at_bound": false,
+   "valid": true,
+   "n_extra_free": 2,
+   "TS_curv": 11.29876354789667,
+   "delta_AIC_vs_PL": 7.2987635478966695,
+   "TS_curv_nominal_sigma": 2.9182790573388653
+  }
+ },
+ "preferred": "BPL",
+ "preferred_reason": "preference: valid alternative with Delta AIC > 2 (not a detection of curvature)",
+ "rule": "a model is valid if its fit converged with finite errors and no parameter at a fit limit; an alternative is preferred if valid and Delta AIC > 2 against a valid PL (penalty = extra free parameters actually fitted); preferred is null when the PL baseline is not valid",
+ "preference_note": "Delta AIC > 2 is a model preference, not a detection of curvature; TS_curv_nominal_sigma assumes Wilks and is not calibrated",
+ "cutoff_MeV": {
+  "value": 999925.0581517962,
+  "error": 22864.564849280956,
+  "bounds": [
+   30.0,
+   1000000.0
+  ],
+  "at_bound": true
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "step": "bin-parents",
+ "utc": "2026-12-05T20:13:51Z",
+ "request_sha256": "89f230b1888bcd57dd2be6a8cd7cb4b1cc494d443c423cf0288484c8f07c3b9b",
+ "parents_per_decade": 2.0,
+ "windows": [
+  {
+   "bin": 901,
+   "name": "P01",
+   "tstart_s": 0.0,
+   "tstop_s": 1.0,
+   "n_events": 0,
+   "good_time_s": 1.0,
+   "status": "empty"
+  },
+  {
+   "bin": 902,
+   "name": "P02",
+   "tstart_s": 1.0,
+   "tstop_s": 3.1622776601683795,
+   "n_events": 0,
+   "good_time_s": 2.1622776601683795,
+   "status": "empty"
+  },
+  {
+   "bin": 903,
+   "name": "P03",
+   "tstart_s": 3.1622776601683795,
+   "tstop_s": 10.0,
+   "n_events": 0,
+   "good_time_s": 6.83772233983162,
+   "status": "empty"
+  },
+  {
+   "bin": 904,
+   "name": "P04",
+   "tstart_s": 10.0,
+   "tstop_s": 31.622776601683793,
+   "n_events": 305,
+   "good_time_s": 21.622776601683793,
+   "status": "ready"
+  },
+  {
+   "bin": 905,
+   "name": "P05",
+   "tstart_s": 31.622776601683793,
+   "tstop_s": 100.0,
+   "n_events": 255,
+   "good_time_s": 68.3772233983162,
+   "status": "ready"
+  },
+  {
+   "bin": 906,
+   "name": "P06",
+   "tstart_s": 100.0,
+   "tstop_s": 316.22776601683796,
+   "n_events": 93,
+   "good_time_s": 216.22776601683796,
+   "status": "ready"
+  },
+  {
+   "bin": 907,
+   "name": "P07",
+   "tstart_s": 316.22776601683796,
+   "tstop_s": 1000.0,
+   "n_events": 63,
+   "good_time_s": 683.7722339831621,
+   "status": "ready"
+  },
+  {
+   "bin": 908,
+   "name": "P08",
+   "tstart_s": 1000.0,
+   "tstop_s": 2500.0,
+   "n_events": 5,
+   "good_time_s": 375.60000002384186,
+   "status": "ready"
+  }
+ ]
+}
