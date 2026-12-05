@@ -137,7 +137,9 @@ day.}
 \chg{These choices concern the exposure, the time bins and the background, and they change the answer. For
 GRB~260226A, the flux in a 1.3-s window is 27\% lower with the standard 30-s spacecraft file than with 1-s pointing
 data, and the early decay index ranges from 9.5 to 1.8 with the assumed reference time $T_0$. In short windows, the
-background treatment changes the test statistic (TS) by factors of 2--4.}
+background treatment changes the test statistic (TS) by factors of up to 2.6.}
+% PI 5 Dec: GRB 260226A's own windows only (isotropic-bound table, notes/REVIEW_20261129_adjudication.md: A03 2304 -> 894,
+% 2.6x; A10 200.0 -> 100.1, 2.0x; A20 52.3 -> 51.0); the former 2--4 included an unpublished burst's windows
 % src: review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (BB2, 1.34 s, 0.7277 cube, 0.7301
 % direct); runs/v8/GRB260226A_auto/report/evolution.json (profile_fit.t0_scan alpha1 9.50 .. 1.76);
 % notes/REVIEW_20261129_adjudication.md (isotropic-bound table; TS 2-4x lower with bounds [0.001, 1000]);
@@ -346,13 +348,14 @@ instead fit or fix both normalisations, or constrain the isotropic one with a pr
 
 We adopt the gtburst bounds of 0.1 to 10 for the isotropic normalisation. In the tested windows shorter than
 about 70\,s, the fit without the burst reached the upper bound, and widening the bounds to 0.001--1000 reduced
-TS by factors of 2--4. LATENT therefore also reports \sw{TS\_bkg\_constrained}, from refits of both models with
+TS by factors of up to 2.6. LATENT therefore also reports \sw{TS\_bkg\_constrained}, from refits of both models with
 a Gaussian prior (mean 1, $\sigma=0.15$) on the isotropic normalisation (Appendix~\ref{app:likelihood}); it was
-1.2--2.1 times TS in the tested windows. This statistic is not used for detections or upper limits, and the
+\tbu{1.2--1.8} times TS in the tested windows. This statistic is not used for detections or upper limits, and the
 report flags windows in which the two disagree about $\mathrm{TS}\geq10$.
 % v13: wording set by the PI (5 Dec, second set): the example window and the control-interval clause dropped
 % src: notes/REVIEW_20261129_adjudication.md (isotropic-bound table; decisions of 30 Nov;
-% TS_bkg_constrained 1.2-2.1x); notes/REVIEW2_referee_adjudication.md (item 6 decision: control interval named as
+% TS_bkg_constrained 1.2-2.1x over both bursts; GRB 260226A alone A03 1.20, A23 1.82, INT 1.39: PI 5 Dec, to be
+% rechecked in runs/v10); notes/REVIEW2_referee_adjudication.md (item 6 decision: control interval named as
 % an alternative not adopted); src/agenticlat/likelihood.py (constrained_ts: addGaussianPrior on the isotropic
 % normalisation, robust_fit and explicit_ts refit both models under it; reported beside TS, not used for detections);
 % docs/PLUGIN_CONTRACT.md
@@ -862,10 +865,14 @@ dispersion, draw the background from all events weighted by $1-P$, and harden th
 the softening of the fitted indices (Appendix~\ref{sup:index}). No simulated set reached the observed
 $\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a tail probability of $p\approx0.01$, the
 smallest resolvable with 100 simulations (95\% upper bound 0.03). \sw{BrokenPowerLaw2} reached its observed value of
-4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index: index evolution
-within the window readily mimics a broken power law, but not a cutoff. The cutoff therefore remains a preference
-rather than a detection, and it lies below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
+4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index, but almost all of
+these harden above the break, the curvature that index evolution produces; only one, under the steady null, softens
+as the observed spectrum does. Neither null therefore reproduces the observed softening, which the cutoff describes.
+The cutoff remains a preference rather than a detection, and it lies below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
 % v13 restructure: paragraph replaced by the PI's wording of 5 Dec on the round-3 simulations (calibrated preference)
+% PI 5 Dec (later): BPL sentence corrected: simulated BPLs reaching TS_curv >= 4.42 that also soften above the break
+% (Index2 < Index1, as observed -3.09 -> -3.79): steady 1 of 14, evolving 0 of 62 (models.BPL.parameters in sim_*.json;
+% BPL_fraction_harder_above_break 0.740 steady, 0.990 evolving; BPL_observed_harder_above_break false)
 % src: runs/curvsim_GRB260226A_INT_r3_steady/calibration.json and runs/curvsim_GRB260226A_INT_r3_evolving/calibration.json
 % (configuration: edisp true, bkg all_weighted, index_shift 0.15, n_sims 100; PLEC TS_curv_observed 4.125: n_exceed 0 of
 % n_valid 100 under each null, p_value 0.0099, tail_upper95 0.0295; BPL TS_curv_observed 4.420: steady n_exceed 14 of
