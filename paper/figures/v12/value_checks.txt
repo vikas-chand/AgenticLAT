@@ -1,0 +1,128 @@
+Value check of the v12 paper Fig. 3 (paper/scripts/fig_260226A_lightcurve_decay.py, run 2026-12-05T15:06Z).
+The script plots from runs/v8/GRB260226A_auto (astropy reader), then re-reads the products with the csv module and json
+and compares the values drawn by matplotlib; it exits 1 on a failure.
+
+  wrote paper/figures/v12/fig_260226A_lightcurve_decay.pdf and .png
+VALUE CHECK fig_260226A_lightcurve_decay: PASS
+   ok   window origin: lightcurve.ecsv T0_MET 793795080.0 = summary.json T0_MET 793795080.0 = evolution.json T0_windows_MET 793795080.0
+   ok   decay origin: evolution.json T0_decay_MET 793795080.95811 is the GBM trigger (GBM trigger time, TRIGTIME in glg_tte_n7...)
+   ok   time-axis shift = T0_decay_MET - T0_MET = 0.958110 s: 1 values, max relative difference 0.0e+00
+   ok   shift rounds to the 0.958 s of the caption (0.9581 s)
+   ok   light-curve windows in lightcurve.ecsv vs summary.json n_windows: 24 plotted, 24 in the products
+   ok   detections in lightcurve.ecsv vs summary.json n_detected: 24 plotted, 24 in the products
+   ok   fitted windows start at the peak-flux detection
+   ok   fitted windows plotted vs evolution.json n_points: 22 plotted, 22 in the products
+   ok   pre-peak windows plotted: 2 plotted, 2 in the products
+   ok   flux points in all (fitted + pre-peak) vs lightcurve.ecsv windows: 24 plotted, 24 in the products
+   ok   fitted x = sqrt(t0 t1), GBM-trigger frame: 22 values, max relative difference 0.0e+00
+   ok   fitted x-bar ends = window edges - shift: 44 values, max relative difference 0.0e+00
+   ok   fitted photon_flux: 22 values, max relative difference 0.0e+00
+   ok   fitted photon_flux_err (both bar halves): 44 values, max relative difference 6.1e-16
+   ok   pre-peak x = sqrt(t0 t1), GBM-trigger frame: 2 values, max relative difference 0.0e+00
+   ok   pre-peak x-bar ends = window edges - shift: 4 values, max relative difference 0.0e+00
+   ok   pre-peak photon_flux: 2 values, max relative difference 0.0e+00
+   ok   pre-peak photon_flux_err (both bar halves): 4 values, max relative difference 1.9e-16
+   ok   index points in all vs lightcurve.ecsv windows: 24 plotted, 24 in the products
+   ok   every index free and away from a limit (lightcurve.ecsv index_free, index_at_bound)
+   ok   fitted index x: 22 values, max relative difference 0.0e+00
+   ok   fitted index: 22 values, max relative difference 0.0e+00
+   ok   fitted index_err (both bar halves): 44 values, max relative difference 1.0e-15
+   ok   pre-peak index x: 2 values, max relative difference 0.0e+00
+   ok   pre-peak index: 2 values, max relative difference 0.0e+00
+   ok   pre-peak index_err (both bar halves): 4 values, max relative difference 2.3e-16
+   ok   curve chi2_pl: t grid (first fitted t0 to last fitted t1): 400 values, max relative difference 0.0e+00
+   ok   curve chi2_pl: model values from evolution.json parameters: 400 values, max relative difference 0.0e+00
+   ok   curve chi2_bpl: t grid (first fitted t0 to last fitted t1): 400 values, max relative difference 0.0e+00
+   ok   curve chi2_bpl: model values from evolution.json parameters: 400 values, max relative difference 0.0e+00
+   ok   curve prof: t grid (first fitted t0 to last fitted t1): 400 values, max relative difference 0.0e+00
+   ok   curve prof: model values from evolution.json parameters: 400 values, max relative difference 0.0e+00
+   ok   profile BPL plotted is the main result (alpha1 7.61, t_b 32.9 s, alpha2 1.633) and is the thickest curve
+   ok   residual points: 22 plotted, 22 in the products
+   ok   residual x = fitted x: 22 values, max relative difference 0.0e+00
+   ok   model behind the residuals = analytic good-time average of the chi^2 BPL to 2.3e-06 (engine: trapezoid on 257 points; limit 1e-4)
+   ok   chi^2 in log flux rebuilt from the plotted residuals (31.8745) = evolution.json BPL chi2: 1 values, max relative difference 2.2e-16
+   ok   soft_component.json flagged
+   ok   flagged bins (soft_component.json n_bins vs its window list): 9 plotted, 9 in the products
+   ok   flagged windows A03-A11 are consecutive bins of lightcurve.ecsv
+   ok   band a edges = soft_component.json t_start, t_stop - shift: 2 values, max relative difference 0.0e+00
+   ok   band a edges = t0 of the first and t1 of the last flagged bin (lightcurve.ecsv) - shift: 2 values, max relative difference 0.0e+00
+   ok   band b edges = soft_component.json t_start, t_stop - shift: 2 values, max relative difference 0.0e+00
+   ok   band b edges = t0 of the first and t1 of the last flagged bin (lightcurve.ecsv) - shift: 2 values, max relative difference 0.0e+00
+   ok   band in the window frame 23.60-65.45 s (the text's 23.6-65.5 s); plotted at 22.65-64.50 s since the GBM trigger
+   ok   T0 scan chi2 alpha_PL: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan chi2 alpha_PL: values: 15 values, max relative difference 0.0e+00
+   ok   T0 scan chi2 alpha1: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan chi2 alpha1: values: 15 values, max relative difference 0.0e+00
+   ok   T0 scan chi2 alpha2: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan chi2 alpha2: values: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha_PL: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha_PL: values: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha1: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha1: values: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha2: shifts: 15 values, max relative difference 0.0e+00
+   ok   T0 scan prof alpha2: values: 15 values, max relative difference 0.0e+00
+   ok   first LAT photon line (evolution.json first_LAT_photon_P_gt_0p9_s): 1 values, max relative difference 0.0e+00
+   ok   first LAT photon = photons_summary first_above_100MeV t - shift: 1 values, max relative difference 0.0e+00
+   ok   every window inside the x range 12-1500 s
+   ok   every flux bar inside the y range
+   ok   every index bar inside the y range
+   ok   every residual inside the y range
+   ok   every T0-scan value inside the y range
+   ok   layout, axes 0: legend free of data (0 data vertices inside)
+   ok   layout, axes 0: text "(a)" free of data (0 data vertices inside)
+   ok   layout, axes 0: legend and text "(a)" do not overlap
+   ok   layout, axes 0: legend inside its axes
+   ok   layout, axes 0: text "(a)" inside its axes
+   ok   layout, axes 0: axis and tick labels inside the figure
+   ok   layout, axes 1: text "flagged by the
+soft scre" free of data (0 data vertices inside)
+   ok   layout, axes 1: text "(b)" free of data (0 data vertices inside)
+   ok   layout, axes 1: text "flagged by the
+soft scre" and text "(b)" do not overlap
+   ok   layout, axes 1: text "flagged by the
+soft scre" inside its axes
+   ok   layout, axes 1: text "(b)" inside its axes
+   ok   layout, axes 1: axis and tick labels inside the figure
+   ok   layout, axes 2: text "residuals of the $\chi^2" free of data (0 data vertices inside)
+   ok   layout, axes 2: text "(c)" free of data (0 data vertices inside)
+   ok   layout, axes 2: text "residuals of the $\chi^2" and text "(c)" do not overlap
+   ok   layout, axes 2: text "residuals of the $\chi^2" inside its axes
+   ok   layout, axes 2: text "(c)" inside its axes
+   ok   layout, axes 2: axis and tick labels inside the figure
+   ok   layout, axes 3: legend free of data (0 data vertices inside)
+   ok   layout, axes 3: text "$\alpha$ (PL)" free of data (0 data vertices inside)
+   ok   layout, axes 3: text "$\alpha_1$" free of data (0 data vertices inside)
+   ok   layout, axes 3: text "$\alpha_2$" free of data (0 data vertices inside)
+   ok   layout, axes 3: text "first LAT photon" free of data (0 data vertices inside)
+   ok   layout, axes 3: text "GBM trigger" free of data (0 data vertices inside)
+   ok   layout, axes 3: text "(d)" free of data (0 data vertices inside)
+   ok   layout, axes 3: legend and text "$\alpha$ (PL)" do not overlap
+   ok   layout, axes 3: legend and text "$\alpha_1$" do not overlap
+   ok   layout, axes 3: legend and text "$\alpha_2$" do not overlap
+   ok   layout, axes 3: legend and text "first LAT photon" do not overlap
+   ok   layout, axes 3: legend and text "GBM trigger" do not overlap
+   ok   layout, axes 3: legend and text "(d)" do not overlap
+   ok   layout, axes 3: text "$\alpha$ (PL)" and text "$\alpha_1$" do not overlap
+   ok   layout, axes 3: text "$\alpha$ (PL)" and text "$\alpha_2$" do not overlap
+   ok   layout, axes 3: text "$\alpha$ (PL)" and text "first LAT photon" do not overlap
+   ok   layout, axes 3: text "$\alpha$ (PL)" and text "GBM trigger" do not overlap
+   ok   layout, axes 3: text "$\alpha$ (PL)" and text "(d)" do not overlap
+   ok   layout, axes 3: text "$\alpha_1$" and text "$\alpha_2$" do not overlap
+   ok   layout, axes 3: text "$\alpha_1$" and text "first LAT photon" do not overlap
+   ok   layout, axes 3: text "$\alpha_1$" and text "GBM trigger" do not overlap
+   ok   layout, axes 3: text "$\alpha_1$" and text "(d)" do not overlap
+   ok   layout, axes 3: text "$\alpha_2$" and text "first LAT photon" do not overlap
+   ok   layout, axes 3: text "$\alpha_2$" and text "GBM trigger" do not overlap
+   ok   layout, axes 3: text "$\alpha_2$" and text "(d)" do not overlap
+   ok   layout, axes 3: text "first LAT photon" and text "GBM trigger" do not overlap
+   ok   layout, axes 3: text "first LAT photon" and text "(d)" do not overlap
+   ok   layout, axes 3: text "GBM trigger" and text "(d)" do not overlap
+   ok   layout, axes 3: legend inside its axes
+   ok   layout, axes 3: text "$\alpha$ (PL)" inside its axes
+   ok   layout, axes 3: text "$\alpha_1$" inside its axes
+   ok   layout, axes 3: text "$\alpha_2$" inside its axes
+   ok   layout, axes 3: text "first LAT photon" inside its axes
+   ok   layout, axes 3: text "GBM trigger" inside its axes
+   ok   layout, axes 3: text "(d)" inside its axes
+   ok   layout, axes 3: axis and tick labels inside the figure
+exit 0
