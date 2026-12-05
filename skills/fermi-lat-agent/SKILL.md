@@ -152,11 +152,12 @@ path into the engine is a pull request with tests and a validation (`CONTRIBUTIN
 
 ## Common pitfalls
 - **Partly overlapping ROI cones** abort gtexpmap (`RoiCuts::sortCuts`): use the FT1 ROI centre as the position.
-- **Background normalisations:** both LAT GRB catalogues fix the Galactic normalisation at 1 (2013ApJS..209...11A
-  Sect. 3.2; 2019ApJ...878...52A) — `diffuse: galactic_fixed`. For the isotropic part, 1FLGC Sect. 3.2 fitted the BKGE
-  estimate with a ~15% Gaussian prior (Transient class) and left the public isotropic template free with no prior only
-  in its Diffuse-class validation analyses; BKGE is not public, so the engine fits the template freely and reports
-  `TS_bkg_constrained` (prior N(1, 0.15)) beside it. Fixing the isotropic too raises
+- **Background normalisations follow gtburst** (`diffuse: galactic_fixed`): the Galactic template fixed at 1 (gtburst's
+  default `galactic_model='template (fixed norm.)'`) and the isotropic template free within [0.1, 10] with no prior
+  (gtburst `'isotr template'`; GtBurst/LikelihoodComponent.py). Both LAT GRB catalogues also fix the Galactic
+  normalisation at 1 (2013ApJS..209...11A Sect. 3.2; 2019ApJ...878...52A); 1FLGC fitted its non-public BKGE estimate
+  with a ~15% prior for Transient-class data, so the engine reports `TS_bkg_constrained` (prior N(1, 0.15)) beside the
+  gtburst TS. Other treatments (`free`, `fixed`, `isotropic_prior`) are options to try, not the default. Fixing the isotropic too raises
   TS by tens of percent but barely changes flux or index (tested on four bursts, 26 Nov).
 - **Windows shorter than one 30-s FT2 row** get exposure from a fraction of a row; prefer a 1-s pointing file if available.
 - **T0:** the FT1 TRIGTIME can be a rounded value (GRB 260226A: 793795080.0 vs GBM 793795080.958).
