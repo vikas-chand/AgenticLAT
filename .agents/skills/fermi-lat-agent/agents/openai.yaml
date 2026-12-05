@@ -1,0 +1,4 @@
+interface:
+  display_name: "LATENT"
+  short_description: "Fermi-LAT likelihood analysis of one transient, from request to verified summary"
+  default_prompt: "Use $fermi-lat-agent to write the request for one transient, check that its LAT data are on disk (ask before any download), run bin/agenticlat run, verify the products and report each number with the file behind it."

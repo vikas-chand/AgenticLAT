@@ -49,9 +49,11 @@ RESULTS = HERE / 'results'
 WORK = os.environ.get('AGENTICLAT_BENCH_WORK')      # no default: a folder outside the repository needs the PI's OK
 BY_ID = {c['id']: c for c in CASES}
 
-# Left out of every workspace: the cases and rubrics, the unit tests of the benchmark (they hold the gold values), and
-# .gitignore (inert without .git; it names the benchmark folders).
-EXPORT_EXCLUDE = ('bench_agent', 'tests/test_bench_*.py', '.gitignore')
+# Left out of every workspace: the cases and rubrics, the unit tests of the benchmark (they hold the gold values),
+# .gitignore (inert without .git; it names the benchmark folders), and the paper and talk folders (since 5 Dec 2026 the
+# drafts are tracked; they quote the rubric and the expected results).
+EXPORT_EXCLUDE = ('bench_agent', 'tests/test_bench_*.py', '.gitignore', 'paper', 'talk',
+                  'scripts/make_referee_package.py')
 
 # Close to an ordinary session: read anywhere, write inside the workspace, general shell. Denied: deleting or moving
 # files (data/ links to the real data), network tools and installs, destructive git, web tools. A denied attempt is
