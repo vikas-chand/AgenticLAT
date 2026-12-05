@@ -42,6 +42,44 @@ def _find(data_root, bn, pattern):
     return hits[-1] if hits else None          # highest version
 
 
+def stitch_ft2(coarse, fine, out):
+    """One spacecraft file: the 1-s rows of `fine` where it covers, the rows of `coarse` (30-s) outside. The join is
+    put on a coarse-row boundary inside the fine coverage, so the gap there is at most one fine row. Only the columns
+    both files share are kept (the 1-s pointing files lack LAMBDA and SC_VELOCITY; the Fermitools do not need them).
+    Writes `out` and out + '.json' (inputs, sha256, rows used); returns the record."""
+    from astropy.io import fits
+    from astropy.table import Table, vstack
+    from .util import sha256
+    c, f = Table.read(coarse, hdu='SC_DATA'), Table.read(fine, hdu='SC_DATA')
+    common = [n for n in f.colnames if n in c.colnames]
+    c, f = c[common], f[common]
+    f0, f1 = float(f['START'].min()), float(f['STOP'].max())
+    starts = np.asarray(c['START'], float)
+    inside = starts[(starts > f0) & (starts < f1)]
+    hi_cut = float(inside.max()) if len(inside) else f1       # coarse rows from here on
+    lo_cut = float(inside.min()) if len(inside) else f0       # coarse rows end here (before the fine file)
+    before = c[np.asarray(c['STOP'], float) <= lo_cut + 1e-6] if c['START'].min() < f0 else c[:0]
+    after = c[starts >= hi_cut - 1e-6]
+    mid = f[(np.asarray(f['START'], float) >= (lo_cut if len(before) else f0) - 1e-6)
+            & (np.asarray(f['STOP'], float) <= hi_cut + 1e-6)]
+    tab = vstack([before, mid, after])
+    tab.sort('START')
+    with fits.open(fine) as h:
+        prim = h[0].copy()
+        hdr = h['SC_DATA'].header
+    hdu = fits.BinTableHDU(tab, name='SC_DATA')
+    for k in ('TELESCOP', 'INSTRUME', 'OBSERVER', 'MJDREFI', 'MJDREFF', 'TIMEUNIT', 'TIMESYS', 'TIMEREF', 'TIMEZERO'):
+        if k in hdr:
+            hdu.header[k] = hdr[k]
+    hdu.header['TSTART'], hdu.header['TSTOP'] = float(tab['START'].min()), float(tab['STOP'].max())
+    fits.HDUList([prim, hdu]).writeto(out, overwrite=True)
+    rec = dict(coarse=str(coarse), coarse_sha256=sha256(Path(coarse)), fine=str(fine), fine_sha256=sha256(Path(fine)),
+               rows_coarse_before=len(before), rows_fine=len(mid), rows_coarse_after=len(after),
+               join_MET=[lo_cut, hi_cut], columns=common, out_sha256=sha256(Path(out)))
+    Path(str(out) + '.json').write_text(json.dumps(rec, indent=1))
+    return rec
+
+
 def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
     from astropy.io import fits
     cat = load_catalog(catalog_csv)
@@ -62,6 +100,15 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         ft1 = _find(data_root, bn, 'gll_ft1_tr_{bn}_v*.fit*') or (ev if len(ev) > 1 else (ev[0] if ev else None))
         ft2 = _find(data_root, bn, 'gll_ft2_tr_{bn}_v*.fit*') or _find(data_root, bn, 'L*_SC*.fits')
         pt = _find(data_root, bn, 'gll_pt_{bn}_v*.fit*')      # 1-s pointing (FT2 format), e.g. from an LLE package
+        stitched = None
+        if pt and ft2 and Path(ft2).name.startswith('L'):    # data-server 30-s file + 1-s file: stitch them
+            with fits.open(ft2) as hc, fits.open(pt) as hf:
+                c_end, f_end = float(hc['SC_DATA'].data['STOP'].max()), float(hf['SC_DATA'].data['STOP'].max())
+                c_beg, f_beg = float(hc['SC_DATA'].data['START'].min()), float(hf['SC_DATA'].data['START'].min())
+            if c_end > f_end + 1 or c_beg < f_beg - 1:
+                stitched = str(Path(data_root) / bn / f'ft2_stitched_{bn}.fits')
+                if not Path(stitched).exists():
+                    stitch_ft2(ft2, pt, stitched)
         ft2 = ft2 or pt
         if not (ft1 and ft2):
             skipped.append((bn, 'no FT1 or no spacecraft file on disk'))
@@ -71,7 +118,7 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         for f1 in (ft1 if isinstance(ft1, list) else [ft1]):
             with fits.open(f1) as h:
                 span_end = max(span_end, float(h['EVENTS'].header['TSTOP']) - t0)
-        with fits.open(ft2) as h:                          # the span must also lie inside the spacecraft file
+        with fits.open(stitched or ft2) as h:              # the span must also lie inside the spacecraft file
             span_end = min(span_end, float(h['SC_DATA'].data['STOP'].max()) - t0)
         irf_key = (r.get('irfs') or 'P8_TRANSIENT020E').strip().lower()   # the catalog's event class per burst
         zen = _f(r.get('zenith'))
@@ -80,8 +127,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
                      ra_deg=_f(r['ra']), dec_deg=_f(r['dec']), pos_err_deg=_f(r.get('error_radius')),
                      position_source='FERMILGRB ra/dec')
         data = dict(ft1=[str(Path(f).resolve()) for f in ft1] if isinstance(ft1, list) else str(Path(ft1).resolve()),
-                    ft2=str(Path(ft2).resolve()))
-        if pt:
+                    ft2=str(Path(stitched or ft2).resolve()))
+        if pt and not stitched:
             data['ft2_fine'] = str(Path(pt).resolve())
         an_common = dict(irf_key=irf_key, **(dict(catalog_xml=catalog_xml) if catalog_xml else {}))
         if limb:   # burst near the Earth's limb at trigger: photon zenith cut with the same cut in the livetime cube
