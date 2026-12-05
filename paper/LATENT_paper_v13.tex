@@ -169,8 +169,9 @@ published results LATENT reproduces, which failures it catches and how its resul
 \chg{Section~\ref{sec:design} gives an overview of LATENT: its architecture, the analysis it performs and the
 workflow from the request to the report. Section~\ref{sec:reliability} describes the safeguards that make its results
 reliable and the tests of those safeguards. Section~\ref{sec:examples} presents three example analyses and
-Section~\ref{sec:validation} the validation against earlier analyses and the LAT GRB catalog. We summarise the
-results in Section~\ref{sec:population} and discuss the limitations and future work in Section~\ref{sec:limits}.} \chg{Supplement
+Section~\ref{sec:validation} the validation against earlier analyses and the LAT GRB catalog. We discuss the
+results, the limitations and future work in Section~\ref{sec:population} and summarise the paper in
+Section~\ref{sec:summary}.} \chg{Supplement
 S1 holds the cadence and convergence tests, the experiments and their settings, and the records of development.}
 % v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
 
@@ -1282,7 +1283,7 @@ The fits omit energy dispersion, and in the tested simulation configurations the
 % numbers and the future index mapping moved in v11 to Supplement S1, Sect. S11.
 
 % ---------------------------------------------------------------------------
-\section{Results} \label{sec:population}
+\section{Discussion} \label{sec:population}
 % v13: v12 Sect. 8 ("Flux Evolution of the Showcase and Pilot Bursts") renamed by the PI's final structure (6); it opens
 % with a summary of the quantitative findings taken from the v12 Conclusions (Sect. 10, deleted)
 
@@ -1329,7 +1330,7 @@ null rates.
 % false_flag_rate_at_null sum 0.2305)
 
 % ---------------------------------------------------------------------------
-\section{Limitations and Future Work} \label{sec:limits}
+\label{sec:limits}
 % v13: v12 Sect. 9 ("Limitations, Applicability and Future Work") renamed by the PI's final structure (6)
 
 The current implementation is limited to LAT event and spacecraft data on disk and to a point source at a
@@ -1400,6 +1401,18 @@ planned work.
 \begin{acknowledgments}
 [Acknowledgements to be added.]
 \end{acknowledgments}
+
+\section{Summary} \label{sec:summary}
+
+We have presented LATENT, a Fermi-LAT AI agent for transient events that lets command-line coding agents run the
+standard LAT analysis of a burst through a deterministic engine, skill files approved by a LAT expert and executable
+checks. On request it analyses new or archival fixed-position transients and reports results that are bound to their
+inputs. It reproduces the published LAT analysis of GRB~260226A in its bins, flags the burst's sustained soft
+spectrum automatically, analyses GRB~261029A from its trigger time and position in 7.3\,min, and agrees with the
+second LAT GRB catalog for ten bursts (median flux ratio 1.006, indices within $0.53\sigma$). The next steps are the
+LAT systematics, a search of the LAT GRB catalog for further bursts like GRB~260226A, and an independent
+regeneration of the analyses by other agents and researchers.
+% src: as in Sects. 4-5 (runs/v8, runs/pilot_v8/compare/catalog_summary.json); PI decision (24), 5 Dec 2026
 
 \section*{Software and data availability}
 \chg{The LATENT code is public at \todo{repository URL} under the BSD-3-Clause licence; this paper describes the
