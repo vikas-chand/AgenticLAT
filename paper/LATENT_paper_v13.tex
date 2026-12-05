@@ -608,8 +608,7 @@ reproducibility, openness, oversight and falsifiability (PROOF). LATENT provides
 bind every product to its inputs and code, and reproducibility through a deterministic engine whose repeated runs
 give identical results, together with a referee package that carries the run folders and the environment.
 Oversight comes from version control, unit tests, a LAT expert's approval of the skill files and the checks the
-coding agent runs before reporting. Openness is partial because the code will be released publicly after this
-paper, and independent regeneration of the analysis by another agent or other researchers has not yet been
+coding agent runs before reporting. Openness comes from the public release of the code with this paper. Independent regeneration of the analysis by another agent or other researchers has not yet been
 done, although the deterministic engine and the referee package make it possible.}
 % src: Barnes 2026, arXiv:2611.23334 (local PDF ~/Downloads/Barnes_2026_arXiv2611.23334.pdf), Sect. 3 'The PROOF
 % Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
@@ -1400,17 +1399,14 @@ planned work.
 \end{acknowledgments}
 
 \section*{Software and data availability}
-This paper describes a frozen, tagged version of the LATENT code (git tag \todo{tag}); the code keeps being
-developed after it. The code and the material that changes with it are in the LATENT repository (available to
-referees on request; public release planned): installation and usage (\sw{README.md}, \sw{docs/quickstart.md},
-\sw{install.sh}), the extensions guide (\sw{extensions/README.md}), the per-run reports with their \sw{verify} stamps
-(\sw{docs/reports/README.md}), the code versions and hosts (\sw{docs/versions.md}) and the roadmap
-(\sw{docs/ROADMAP.md}). Referees can request the code through the journal editor or the corresponding author. On
-request, referees also receive the conda package list of
-the environment and the run folders behind every number (requests, fits, flux profiles, exposure
-kernels, \sw{summary.json} with SHA-256 hashes and the \sw{verify} output), the simulation records, the session
-transcripts of the agent pilot. The analyses used Fermitools 2.2.0 in a conda environment whose exact package list
-ships with the code. LATENT uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
+\chg{The LATENT code is public at \todo{repository URL} under the \todo{licence} licence; this paper describes the
+tagged version v1.0.0, and the code keeps being developed after it. The repository holds the installation and
+usage instructions (\sw{README.md}, \sw{docs/quickstart.md}, \sw{install.sh}), the extensions guide
+(\sw{extensions/README.md}), the per-run reports with their \sw{verify} stamps (\sw{docs/reports/README.md}), the
+code versions and hosts (\sw{docs/versions.md}), the roadmap (\sw{docs/ROADMAP.md}) and the exact conda package
+list of the environment. On request, referees also receive the run folders behind every number (requests, fits,
+flux profiles, exposure kernels, \sw{summary.json} with SHA-256 hashes and the \sw{verify} output), the simulation
+records and the session transcripts of the agent pilot.} The analyses used Fermitools 2.2.0. LATENT uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
 Astropy \citep{2022ApJ...935..167A} and Matplotlib. The LAT data are public.
 % src: environment/README.md; runs/v8/GRB260226A_auto/check_data.json (software: fermitools-2.2.0); grep of src/,
 % scripts/, bin/, hpc/ on 5 Dec: no import of threeML or astromodels; src/agenticlat imports numpy, scipy, astropy,
