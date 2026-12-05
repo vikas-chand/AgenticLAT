@@ -603,13 +603,16 @@ checks.
 % fits/INT_spectra.json identical apart from times, paths and hashes; checked 5 Dec); git diff 1be86e0 ef404e1 (no
 % change to likelihood.py or prepare.py; one line in evolution.py)
 
-\chg{\citet{2026arXiv261123334B} argues that AI-assisted numerical work earns trust through provenance,
-reproducibility, openness, oversight and falsifiability (PROOF). LATENT provides provenance through checksums that
-bind every product to its inputs and code, and reproducibility through a deterministic engine whose repeated runs
-give identical results, together with a referee package that carries the run folders and the environment.
-Oversight comes from version control, unit tests, a LAT expert's approval of the skill files and the checks the
-coding agent runs before reporting. Openness comes from the public release of the code with this paper. Independent regeneration of the analysis by another agent or other researchers has not yet been
-done, although the deterministic engine and the referee package make it possible.}
+\chg{\citet{2026arXiv261123334B} describes properties that make AI-assisted numerical work trustworthy, among
+them containment, decomposition, verification, observability, reproducibility, falsifiability, enforcement and
+replayability, and grades such work by provenance, reproducibility, openness, oversight and falsifiability
+(PROOF). LATENT shares most of these: runs write only into their own folders, each step requires the previous one,
+\sw{verify} re-hashes every product, the engine gives identical results on repeated runs, planted faults test the
+checks, executable checks enforce the skill files, and the code and agent instructions are public. Because LATENT
+runs a fixed analysis rather than writing new code, it adds four safeguards: the deterministic engine computes
+every reported number, the data check refuses requests inconsistent with the data, the Stop hook makes the coding
+agent verify products before quoting them, and a bounded run sets aside a failed step and reports it to the
+researcher with a request for action.}
 % src: Barnes 2026, arXiv:2611.23334 (local PDF ~/Downloads/Barnes_2026_arXiv2611.23334.pdf), Sect. 3 'The PROOF
 % Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
 % Reproducible, 4 Traceable, 5 Regenerated, 6 Attested; LATENT mapping: PI decision 5 Dec 2026
