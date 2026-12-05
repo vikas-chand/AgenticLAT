@@ -53,16 +53,22 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         if r is None:
             skipped.append((bn, 'not in catalog'))
             continue
-        ft1 = _find(data_root, bn, 'gll_ft1_tr_{bn}_v*.fit*')
-        ft2 = _find(data_root, bn, 'gll_ft2_tr_{bn}_v*.fit*')
+        # per-trigger products, else the LAT data server's files (scripts/fetch_lat_data.py: Extended events + 30-s
+        # spacecraft file of one query)
+        ev = sorted(glob.glob(str(Path(data_root) / bn / 'L*_EV*.fits'))) or \
+            sorted(glob.glob(str(Path(data_root) / bn / 'L*_PH*.fits')))      # a long query comes in several files
+        ft1 = _find(data_root, bn, 'gll_ft1_tr_{bn}_v*.fit*') or (ev if len(ev) > 1 else (ev[0] if ev else None))
+        ft2 = _find(data_root, bn, 'gll_ft2_tr_{bn}_v*.fit*') or _find(data_root, bn, 'L*_SC*.fits')
         pt = _find(data_root, bn, 'gll_pt_{bn}_v*.fit*')      # 1-s pointing (FT2 format), e.g. from an LLE package
         ft2 = ft2 or pt
         if not (ft1 and ft2):
             skipped.append((bn, 'no FT1 or no spacecraft file on disk'))
             continue
         t0 = _f(r['trigger_met'])
-        with fits.open(ft1) as h:
-            span_end = float(h['EVENTS'].header['TSTOP']) - t0
+        span_end = -1e30
+        for f1 in (ft1 if isinstance(ft1, list) else [ft1]):
+            with fits.open(f1) as h:
+                span_end = max(span_end, float(h['EVENTS'].header['TSTOP']) - t0)
         with fits.open(ft2) as h:                          # the span must also lie inside the spacecraft file
             span_end = min(span_end, float(h['SC_DATA'].data['STOP'].max()) - t0)
         irf_key = (r.get('irfs') or 'P8_TRANSIENT020E').strip().lower()   # the catalog's event class per burst
@@ -71,7 +77,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         event = dict(name=r.get('gcn_name') or r['name'], trigger_id=bn, t0_met=t0, t0_source='FERMILGRB trigger_met',
                      ra_deg=_f(r['ra']), dec_deg=_f(r['dec']), pos_err_deg=_f(r.get('error_radius')),
                      position_source='FERMILGRB ra/dec')
-        data = dict(ft1=str(Path(ft1).resolve()), ft2=str(Path(ft2).resolve()))
+        data = dict(ft1=[str(Path(f).resolve()) for f in ft1] if isinstance(ft1, list) else str(Path(ft1).resolve()),
+                    ft2=str(Path(ft2).resolve()))
         if pt:
             data['ft2_fine'] = str(Path(pt).resolve())
         an_common = dict(irf_key=irf_key, **(dict(catalog_xml=catalog_xml) if catalog_xml else {}))
