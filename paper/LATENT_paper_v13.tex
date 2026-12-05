@@ -261,44 +261,47 @@ a result returned. An accepted request runs without approval steps; a change of 
 % v13: v12 Sect. 2 ("Analysis Contract"); its subsections 2.1-2.4 are paragraphs of 2.2 without headings (PI, 5 Dec,
 % second set), each keeping its label; "contract" removed (PI decision (c)); labels sec:contract and tab:contract kept
 
-Table~\ref{tab:contract} summarises the defaults, and Appendix~\ref{app:defaults} gives their basis in the LAT GRB
-catalogs, other published analyses or our own choices.
+\chg{Table~\ref{tab:defaults} in Appendix~\ref{app:defaults} lists the defaults and their basis in the LAT GRB
+catalogs, other published analyses or our own choices.}
 
-\begin{table}[t]
-\centering
-\caption{Defaults of the LATENT analysis.}
-\label{tab:contract}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{ll}
-\hline\hline
-Item & Default \\
-\hline
-\cell[1.55cm]{Data} & \cell[6.3cm]{Calibrated event file (FT1) and spacecraft file (FT2) on disk; a 1-s pointing file
-when given} \\[3mm]
-\cell[1.55cm]{Selection} & \cell[6.3cm]{0.1--100\,GeV; ROI $12^\circ$; zenith $<100^\circ$;
-\sw{P8R3\_TRANSIENT020E\_V3} (event class 8), event type 3 (front and back)} \\[3mm]
-\cell[1.55cm]{Good time} & \cell[6.3cm]{\sw{(DATA\_QUAL>0)\&\&(LAT\_CONFIG==1)\&\&}\\
-\sw{(IN\_SAA!=T)\&\&(LIVETIME>0)}; whole ROI above the zenith limit} \\[6mm]
-\cell[1.55cm]{Source model} & \cell[6.3cm]{Burst: \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at
-1 and isotropic \sw{iso\_P8R3\_TRANSIENT020E\_V3\_v1} free in $[0.1, 10]$, no prior (as gtburst); 4FGL-DR4 sources
-within $5^\circ$ of the ROI edge, frozen} \\[9mm]
-\cell[1.55cm]{Fit} & \cell[6.3cm]{Unbinned likelihood; Minuit, then NewMinuit, then DRMNFB and NewMinuit; converged
-only with return code 0} \\[3mm]
-\cell[1.55cm]{Light-curve point} & \cell[6.3cm]{$\mathrm{TS}\geq10$; otherwise a 95\% upper limit from the likelihood
-profile, index $-2$} \\[3mm]
-\cell[1.55cm]{Second TS} & \cell[6.3cm]{both models refitted with a Gaussian prior (mean 1, $\sigma=0.15$) on the
-isotropic normalisation; a sensitivity statistic, not used for detection} \\[3mm]
-\cell[1.55cm]{Detection claim} & \cell[6.3cm]{$\mathrm{TS}\geq25$ and $\geq3$ photons with $P>0.9$ in one window
-fixed before the fit (adapted from 2FLGC)} \\[3mm]
-\cell[1.55cm]{Exposure} & \cell[6.3cm]{Direct integration of the spacecraft history; 1-s pointing file when given;
-livetime cube on the 1-s rows for long spans} \\[3mm]
-\cell[1.55cm]{Time origins} & \cell[6.3cm]{\chg{GBM trigger time (also the default origin of the decay fit)}} \\[3mm]
-\hline
-\end{tabular}
-\tablecomments{$P$: probability that a photon comes from the burst. The upper-limit
-limit is the profile limit; the Bayesian limit is kept beside it.}
-\end{table}
+% (tab:defaults now also holds Table 1's data, good-time, source-model and fit items.)
+% PI 5 Dec 2026: Table 1 (tab:contract, "Defaults of the LATENT analysis") removed; its items merged into Table
+% tab:defaults in Appendix B, the complete table. Removed table, for the record:
+% \begin{table}[t]
+% \centering
+% \caption{Defaults of the LATENT analysis.}
+% \label{tab:contract}
+% \footnotesize
+% \setlength{\tabcolsep}{3pt}
+% \begin{tabular}{ll}
+% \hline\hline
+% Item & Default \\
+% \hline
+% \cell[1.55cm]{Data} & \cell[6.3cm]{Calibrated event file (FT1) and spacecraft file (FT2) on disk; a 1-s pointing file
+% when given} \\[3mm]
+% \cell[1.55cm]{Selection} & \cell[6.3cm]{0.1--100\,GeV; ROI $12^\circ$; zenith $<100^\circ$;
+% \sw{P8R3\_TRANSIENT020E\_V3} (event class 8), event type 3 (front and back)} \\[3mm]
+% \cell[1.55cm]{Good time} & \cell[6.3cm]{\sw{(DATA\_QUAL>0)\&\&(LAT\_CONFIG==1)\&\&}\\
+% \sw{(IN\_SAA!=T)\&\&(LIVETIME>0)}; whole ROI above the zenith limit} \\[6mm]
+% \cell[1.55cm]{Source model} & \cell[6.3cm]{Burst: \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at
+% 1 and isotropic \sw{iso\_P8R3\_TRANSIENT020E\_V3\_v1} free in $[0.1, 10]$, no prior (as gtburst); 4FGL-DR4 sources
+% within $5^\circ$ of the ROI edge, frozen} \\[9mm]
+% \cell[1.55cm]{Fit} & \cell[6.3cm]{Unbinned likelihood; Minuit, then NewMinuit, then DRMNFB and NewMinuit; converged
+% only with return code 0} \\[3mm]
+% \cell[1.55cm]{Light-curve point} & \cell[6.3cm]{$\mathrm{TS}\geq10$; otherwise a 95\% upper limit from the likelihood
+% profile, index $-2$} \\[3mm]
+% \cell[1.55cm]{Second TS} & \cell[6.3cm]{both models refitted with a Gaussian prior (mean 1, $\sigma=0.15$) on the
+% isotropic normalisation; a sensitivity statistic, not used for detection} \\[3mm]
+% \cell[1.55cm]{Detection claim} & \cell[6.3cm]{$\mathrm{TS}\geq25$ and $\geq3$ photons with $P>0.9$ in one window
+% fixed before the fit (adapted from 2FLGC)} \\[3mm]
+% \cell[1.55cm]{Exposure} & \cell[6.3cm]{Direct integration of the spacecraft history; 1-s pointing file when given;
+% livetime cube on the 1-s rows for long spans} \\[3mm]
+% \cell[1.55cm]{Time origins} & \cell[6.3cm]{\chg{GBM trigger time (also the default origin of the decay fit)}} \\[3mm]
+% \hline
+% \end{tabular}
+% \tablecomments{$P$: probability that a photon comes from the burst. The upper-limit
+% limit is the profile limit; the Bayesian limit is kept beside it.}
+% \end{table}
 % src: docs/PLUGIN_CONTRACT.md (analysis defaults: irf_key, roi_deg, zmax_deg, emin/emax, evtype 3, ts_detect 10,
 % ul_cl 0.95, ul_index -2, diffuse galactic_fixed, exposure direct, gti_filter, roicut, catalog_radius_deg);
 % runs/pilot_v8/requests/bn130427324_auto.json and src/agenticlat/catalog.py at ef404e1 (exposure cube with the weekly
@@ -319,7 +322,7 @@ HEASARC. LATENT reads these files from disk and models one fixed-position point 
 
 By default, LATENT selects photons in the 0.1 to 100\,GeV band within $12^\circ$ of the burst, with zenith
 angles below $100^\circ$, using the Pass~8 \citep{2013arXiv1303.3514A, 2018arXiv181011394B} TRANSIENT020E class and both event types. It
-retains intervals that meet the data-quality criteria in Table~\ref{tab:contract} and for which the entire
+retains intervals that meet the data-quality criteria in Table~\ref{tab:defaults} and for which the entire
 region of interest (ROI) lies above the zenith limit. For bursts near the Earth limb, a separate limb mode
 applies the zenith selection to individual photons and imposes the same cut when constructing the livetime
 cube.
@@ -1444,15 +1447,22 @@ exists, and the settings that we chose for this implementation.}
 \hline\hline
 Setting and default & Precedent in a LAT catalog & Chosen for this implementation \\
 \hline
-\cell[3.6cm]{Event class TRANSIENT020E; ROI $12^\circ$; zenith $<100^\circ$; 0.1--100\,GeV} &
+\cell[3.6cm]{Data: event file (FT1) and spacecraft file (FT2) on disk; a 1-s pointing file when given} &
+\cell[4.3cm]{---} & \cell[4.0cm]{No data are downloaded during a run} \\[7mm]
+\cell[3.6cm]{Event class \sw{P8R3\_TRANSIENT020E\_V3} (class 8), event type 3; ROI $12^\circ$; zenith $<100^\circ$;
+0.1--100\,GeV} &
 \cell[4.3cm]{The catalogue table uses TRANSIENT010E for 135, TRANSIENT020E for 85 and SOURCE for 11 of its 231 bursts} & \cell[4.0cm]{Repository defaults; the catalogue requests take the catalogue's class per burst} \\[9mm]
-\cell[3.6cm]{Galactic normalisation fixed at 1, isotropic free in $[0.1, 10]$ (gtburst)} &
+\cell[3.6cm]{Good time: \sw{(DATA\_QUAL>0)\&\&}\\ \sw{(LAT\_CONFIG==1)\&\&}\\ \sw{(IN\_SAA!=T)\&\&(LIVETIME>0)};\\ whole ROI above the zenith limit} &
+\cell[4.3cm]{---} & \cell[4.0cm]{Standard LAT data-quality cuts, as gtburst} \\[9mm]
+\cell[3.6cm]{Source model: burst \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at 1,
+isotropic \sw{iso\_P8R3\_TRANSIENT020E\_V3\_v1} free in $[0.1, 10]$ (gtburst); 4FGL-DR4 sources within $5^\circ$ of the
+ROI edge, frozen} &
 \cell[4.3cm]{2FLGC time-resolved fits; 2FLGC search: both free; 1FLGC: Galactic at 1, BKGE isotropic
 estimate with a ${\sim}15\%$ prior (Transient class)} & \cell[4.0cm]{Follows gtburst; other treatments available; second TS with a 15\% prior beside
 (Section~\ref{sec:background})} \\[9mm]
 \cell[3.6cm]{Light-curve point: TS $\geq10$, else 95\% upper limit} &
 \cell[4.3cm]{2FLGC time-resolved fits: TS $<10$ gives a 95\% limit from the likelihood profile} &
-\cell[4.0cm]{Index $-2$ for the limit; the Bayesian limit kept as a second value} \\[9mm]
+\cell[4.0cm]{Profile limit with index $-2$; the Bayesian limit kept as a second value} \\[9mm]
 \cell[3.6cm]{LAT detection claim: TS $\geq25$ and $\geq3$ photons with $P>0.9$ in one window fixed in advance} &
 \cell[4.3cm]{2FLGC detection criterion} &
 \cell[4.0cm]{Window fixed before the fit (INT by default)} \\[9mm]
@@ -1460,7 +1470,8 @@ estimate with a ${\sim}15\%$ prior (Transient class)} & \cell[4.0cm]{Follows gtb
 \cell[4.3cm]{2FLGC time-resolved light curves merge logarithmic bins until each holds $\geq3$ photons with $P>0.9$} & \cell[4.0cm]{20 grid bins per decade; $N=3$, 5 or 10 by photon count; probabilities from parent
 windows} \\[9mm]
 \cell[3.6cm]{Onset: first photon with $P>0.9$; uncertainty half the gap to the second} &
-\cell[4.3cm]{2FLGC onset and its uncertainty} & \cell[4.0cm]{Timing origin is the GBM trigger; the window that gave the photon its $P$ is reported} \\[7mm]
+\cell[4.3cm]{2FLGC onset and its uncertainty} & \cell[4.0cm]{Time origin is the GBM trigger, also for the decay fit; the window that gave the photon its $P$ is
+reported} \\[9mm]
 \cell[3.6cm]{Duration: 5\% and 95\% of the cumulative $P$-weighted counts} &
 \cell[4.3cm]{Related to the 1FLGC estimator, not identical; differs from the 2FLGC $T_\mathrm{LAT,1}$} & \cell[4.0cm]{Effective-area correction; $T_{95}$ flagged as a lower limit while the last bin is detected} \\[9mm]
 \cell[3.6cm]{Decay fit} &
@@ -1471,7 +1482,8 @@ windows} \\[9mm]
 \cell[4.0cm]{Direct integration; 1-s pointing file when given; livetime cube on the 1-s rows for long spans
 (Section~\ref{sec:exposure})} \\[7mm]
 \cell[3.6cm]{Optimiser} & \cell[4.3cm]{---} &
-\cell[4.0cm]{Minuit, as gtburst; NewMinuit, then DRMNFB and NewMinuit if it fails} \\[5mm]
+\cell[4.0cm]{Unbinned likelihood; Minuit, as gtburst; NewMinuit, then DRMNFB and NewMinuit if it fails; converged only
+with return code 0} \\[7mm]
 \cell[3.6cm]{Position} & \cell[4.3cm]{---} &
 \cell[4.0cm]{TS maximised with photons above 200\,MeV; statistical radii only} \\[5mm]
 \cell[3.6cm]{Soft-spectrum screen} & \cell[4.3cm]{---} &
@@ -1621,7 +1633,7 @@ the dispersion and the lower edge of the incident spectrum varied separately, is
 % Moved in v11 from Appendix D of the main paper (v10 lines 1950-1952 and Table 10, lines 1821-1858).
 \subsection{Settings of the test cases} \label{sup:settings}
 
-Table~\ref{tab:settings} lists how each paper run differs from the defaults of Table~\ref{tab:contract}.
+Table~\ref{tab:settings} lists how each paper run differs from the defaults of Table~\ref{tab:defaults}.
 
 \begin{table*}[!tbp]
 \centering
