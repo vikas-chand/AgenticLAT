@@ -315,3 +315,32 @@ class V5ProfileFixTests(unittest.TestCase):
         self.assertIn('does not reach', r['reason'])
         r = _profile_record(g, v, 1.0, -2.0, {}, neglog_best=100.0, ts=400.0)   # upper-limit profile: not checked
         self.assertEqual(r['status'], 'ok')
+
+
+class V3ReviewFixTests(unittest.TestCase):
+    """Fixes after the v3 paper review (5 Dec 2026): profile-likelihood upper limits (2FLGC Sect. 3.6), comparison
+    medians without upper-limit windows."""
+
+    def test_profile_upper_limit_gaussian_and_boundary(self):
+        from agenticlat.likelihood import profile_upper_limit
+        g = np.geomspace(1e-7, 1e-4, 41)
+        F0, s = 2e-5, 1e-5
+        y = ((g - F0) / s) ** 2
+        self.assertAlmostEqual(profile_upper_limit(dict(flux=list(g), dloglike2=list(y - y.min()))) / (F0 + 1.6449 * s),
+                               1.0, delta=0.005)
+        y2 = (g / s) ** 2
+        self.assertAlmostEqual(profile_upper_limit(dict(flux=list(g), dloglike2=list(y2 - y2.min()))) / (1.6449 * s),
+                               1.0, delta=0.005)
+        self.assertIsNone(profile_upper_limit(dict(flux=list(g[:5]), dloglike2=list((g[:5] / 1e-3) ** 2))))
+
+    def test_comparison_medians_exclude_upper_limits_and_give_denominators(self):
+        from agenticlat.report import _comparison_block
+        rows = [dict(TS_ratio=1.0, flux_ratio=r, index_free=True, index_diff_sigma=0.1, agent_upper_limit=False,
+                     ref_upper_limit=False) for r in (0.9999664704910427, 1.0060228316222133, 1.0010695193598584,
+                                                      1.0022235610337549, 0.9969153735666932)]
+        rows.append(dict(TS_ratio=1.37, flux_ratio=2.061895827617578, index_free=False, index_diff_sigma=float('nan'),
+                         agent_upper_limit=False, ref_upper_limit=True))    # GRB 261029A LC26
+        c = _comparison_block({'label': 'ref'}, rows)
+        self.assertEqual((c['n_matched'], c['n_TS'], c['n_flux'], c['n_flux_excluded_upper_limit']), (6, 6, 5, 1))
+        self.assertAlmostEqual(c['median_flux_ratio'], 1.00107, places=5)
+        self.assertEqual(c['n_index'], 5)

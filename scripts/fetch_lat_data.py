@@ -55,50 +55,107 @@ def _week(met):
     return int((met - W961_START_MET) // 604800.0) + 961
 
 
-def weekly_1s(bn, t0, t1, root, cache, listing=None):
-    """Cut the 1-s spacecraft rows covering [t0, t1] (MET) from the HEASARC weekly files into
-    root/<bn>/gll_1s_weekly_<bn>.fits; checks the actual file coverage and fetches the neighbouring week if needed."""
+def _range(url, a, b):
+    r = requests.get(url, headers={'Range': f'bytes={a}-{b}'}, timeout=120)
+    r.raise_for_status()
+    if r.status_code != 206:
+        raise RuntimeError(f'{url}: server ignored the byte range')
+    return r.content
+
+
+def _remote_header(url):
+    """(primary header, SC_DATA header, data offset) of a remote FITS file, from range requests."""
     from astropy.io import fits
-    from astropy.table import Table, vstack
-    d, cache = Path(root) / bn, Path(cache)
+    buf, n = b'', 0
+    end = b'END' + b' ' * 77
+    while buf.count(end) < 2:
+        buf += _range(url, n, n + 28799)
+        n += 28800
+    i = buf.find(end)
+    n1 = (i // 2880 + 1) * 2880
+    j = buf.find(end, n1)
+    n2 = (j // 2880 + 1) * 2880
+    return fits.Header.fromstring(buf[:n1].decode('ascii')), fits.Header.fromstring(buf[n1:n2].decode('ascii')), n2
+
+
+def _remote_rows(url, t0, t1):
+    """Rows of a remote weekly 1-s spacecraft file whose time range touches [t0, t1], fetched by byte range: a
+    binary search on the START column (8-byte big-endian, first column) and one request for the rows."""
+    import io
+    import struct
+    from astropy.io import fits
+    from astropy.table import Table
+    h0, h1, off = _remote_header(url)
+    if h1['TTYPE1'] != 'START' or h1['TFORM1'] != 'D':
+        raise RuntimeError(f'{url}: START is not the first column')
+    rb, n = int(h1['NAXIS1']), int(h1['NAXIS2'])
+    if float(h1['TSTOP']) < t0 or float(h1['TSTART']) > t1:
+        return None
+    start = lambda i: struct.unpack('>d', _range(url, off + i * rb, off + i * rb + 7))[0]
+
+    def first_ge(t):                                    # first row with START >= t
+        lo, hi = 0, n
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if start(mid) < t:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo
+    i0 = max(0, first_ge(t0) - 2)
+    i1 = min(n - 1, first_ge(t1) + 1)
+    block = _range(url, off + i0 * rb, off + (i1 + 1) * rb - 1)
+    h = h1.copy()
+    h['NAXIS2'] = i1 - i0 + 1
+    hdr = h.tostring().encode('ascii')
+    pad = (-len(block)) % 2880
+    buf = io.BytesIO(fits.PrimaryHDU().header.tostring().encode('ascii') + hdr + block + b'\0' * pad)
+    with fits.open(buf) as hl:
+        return Table(hl[1].data), h0, h1
+
+
+def weekly_1s(bn, t0, t1, root, cache=None, listing=None):
+    """Cut the 1-s spacecraft rows covering [t0, t1] (MET) from the HEASARC weekly 1-s files into
+    root/<bn>/gll_1s_weekly_<bn>.fits, reading only the needed rows by HTTP byte range (the weekly files are ~81 MB
+    and HEASARC serves ~170 kB/s per connection). Candidate weeks: the weeks of t0 and t1 and their neighbours, kept
+    only if their header shows overlap."""
+    from astropy.io import fits
+    from astropy.table import vstack
+    d = Path(root) / bn
+    d.mkdir(parents=True, exist_ok=True)
     out = d / f'gll_1s_weekly_{bn}.fits'
     if out.exists():
         return json.loads(Path(str(out) + '.json').read_text())
-    cache.mkdir(parents=True, exist_ok=True)
     listing = listing or requests.get(WEEKLY_1S, timeout=120).text
-    weeks, parts, used = sorted({_week(t0) - 1, _week(t0), _week(t1), _week(t1) + 1}), [], []
-    for w in weeks:
+    parts, used, hdrs = [], [], None
+    for w in sorted({_week(t0) - 1, _week(t0), _week(t1), _week(t1) + 1}):
         names = sorted(set(re.findall(rf'href="(lat_1sec_spacecraft_weekly_w{w:03d}_p\d+_v\d+\.fits)"', listing)))
         if not names:
             continue
-        f = cache / names[-1]
-        if not f.exists():
-            get(WEEKLY_1S + names[-1], f)
-        with fits.open(f) as h:
-            s = h['SC_DATA'].data
-            if s['STOP'].max() < t0 or s['START'].min() > t1:
-                continue
-        tab = Table.read(f, hdu='SC_DATA')
-        parts.append(tab[(tab['STOP'] > t0) & (tab['START'] < t1)])
-        used.append(dict(name=f.name, sha256=sha256(f)))
+        got = _remote_rows(WEEKLY_1S + names[-1], t0, t1)
+        if got is None:
+            continue
+        tab, h0, h1 = got
+        hdrs = hdrs or (h0, h1)
+        parts.append(tab)
+        used.append(dict(name=names[-1], rows=len(tab)))
     if not parts:
         raise RuntimeError(f'{bn}: no weekly 1-s file covers {t0:.0f}-{t1:.0f}')
     tab = vstack(parts)
     tab.sort('START')
     keep = [0] + [i for i in range(1, len(tab)) if tab['START'][i] >= tab['STOP'][i - 1] - 1e-6]   # drop overlaps
     tab = tab[keep]
-    with fits.open(cache / used[0]['name']) as h:
-        prim, hdr = h[0].copy(), h['SC_DATA'].header
     hdu = fits.BinTableHDU(tab, name='SC_DATA')
     for k in ('TELESCOP', 'INSTRUME', 'OBSERVER', 'MJDREFI', 'MJDREFF', 'TIMEUNIT', 'TIMESYS', 'TIMEREF', 'TIMEZERO'):
-        if k in hdr:
-            hdu.header[k] = hdr[k]
+        if k in hdrs[1]:
+            hdu.header[k] = hdrs[1][k]
     hdu.header['TSTART'], hdu.header['TSTOP'] = float(tab['START'].min()), float(tab['STOP'].max())
-    fits.HDUList([prim, hdu]).writeto(out)
+    fits.HDUList([fits.PrimaryHDU(), hdu]).writeto(out)
     gaps = [(float(a), float(b)) for a, b in zip(tab['STOP'][:-1], tab['START'][1:]) if b - a > 1.5]
-    rec = dict(bn=bn, source='HEASARC weekly 1-s spacecraft files', weekly_files=used, span_MET=[t0, t1],
-               rows=len(tab), covered_MET=[float(tab['START'].min()), float(tab['STOP'].max())],
-               n_gaps_over_1p5s=len(gaps), sha256=sha256(out))
+    rec = dict(bn=bn, source='HEASARC weekly 1-s spacecraft files, rows read by HTTP byte range', weekly_files=used,
+               url=WEEKLY_1S, span_MET=[t0, t1], rows=len(tab),
+               covered_MET=[float(tab['START'].min()), float(tab['STOP'].max())], n_gaps_over_1p5s=len(gaps),
+               sha256=sha256(out))
     Path(str(out) + '.json').write_text(json.dumps(rec, indent=1))
     print(f"{bn}: 1-s pointing {len(tab)} rows from {', '.join(u['name'] for u in used)}; {len(gaps)} gaps > 1.5 s")
     return rec

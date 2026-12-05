@@ -297,8 +297,24 @@ def _fit(req, row, work, summary):
                     else:
                         g = ULIDX
                         efac = (g + 1) / (g + 2) * (EMAX ** (g + 2) - EMIN ** (g + 2)) / (EMAX ** (g + 1) - EMIN ** (g + 1))
-                    out.update(photon_flux_ul=float(ul), energy_flux_ul=float(ul) * efac * MEV_ERG,
-                               UL_method=method, UL_index=ULIDX, UL_confidence=CL)
+                    # main upper limit: profile likelihood, as the 2nd LAT GRB catalogue (2019ApJ...878...52A
+                    # Sect. 3.6: "in case of a TS-value <10, we calculate the flux upper limit (95%) by profiling the
+                    # likelihood function"); PI decision 5 Dec 2026. The Bayesian value is kept beside it.
+                    fp = out.get('flux_profile') or {}
+                    pl_ul = profile_upper_limit(fp, CL) if fp.get('status') == 'ok' else None
+                    bayes = dict(photon_flux_ul_bayes=float(ul), energy_flux_ul_bayes=float(ul) * efac * MEV_ERG,
+                                 UL_method_bayes=method)
+                    if pl_ul is not None:
+                        out.update(photon_flux_ul=pl_ul, energy_flux_ul=pl_ul * efac * MEV_ERG,
+                                   UL_method='profile likelihood (2FLGC Sect. 3.6): -2 Delta lnL rises by '
+                                             f'{_ul_delta(CL):.3f} above the profile minimum, index fixed at {ULIDX:g}, '
+                                             'background refitted', UL_index=ULIDX, UL_confidence=CL, **bayes)
+                    else:
+                        out.update(photon_flux_ul=float(ul), energy_flux_ul=float(ul) * efac * MEV_ERG,
+                                   UL_method=method + ' (profile-likelihood limit unavailable: '
+                                   + (fp.get('reason') or 'the profile does not reach the level in its grid') + ')',
+                                   UL_index=ULIDX, UL_confidence=CL, **bayes)
+                        warnings.append('upper limit: Bayesian value used; profile-likelihood limit unavailable')
                 except Exception as exc:
                     out.update(status='upper_limit_failed', UL_error=repr(exc))
                 finally:
@@ -450,6 +466,36 @@ def robust_fit(like, ladder=True, covar=True, tol=None):
 
 
 PROFILE_POINTS = 21
+
+
+def _ul_delta(cl):
+    """-2 Delta lnL of a one-sided upper limit at confidence cl (2.706 for 95%)."""
+    from scipy.stats import chi2
+    return float(chi2.ppf(2 * cl - 1, 1))
+
+
+def profile_upper_limit(fp, cl=0.95):
+    """One-sided profile-likelihood upper limit on the photon flux from a saved profile: the flux above the profile
+    minimum where -2 Delta lnL rises by chi2_1(2 cl - 1) (2.71 for 95%), by monotone cubic interpolation in log flux.
+    None if the profile does not reach that level inside its grid."""
+    import numpy as np
+    from scipy.interpolate import PchipInterpolator
+    from scipy.optimize import brentq
+    f, y = np.asarray(fp.get('flux') or [], float), np.asarray(fp.get('dloglike2') or [], float)
+    if len(f) < 3:
+        return None
+    o = np.argsort(f)
+    f, y = f[o], y[o]
+    keep = np.r_[True, np.diff(np.log(f)) > 1e-9]
+    f, y = f[keep], y[keep]
+    x = np.log(f)
+    i0 = int(np.argmin(y))
+    level = float(y[i0]) + _ul_delta(cl)
+    pc = PchipInterpolator(x, y)
+    for j in range(i0, len(f) - 1):
+        if y[j] <= level < y[j + 1]:
+            return float(np.exp(brentq(lambda v: float(pc(v)) - level, x[j], x[j + 1], xtol=1e-10)))
+    return None
 
 
 def _profile_grid(f_best, f_err, response, upper_limit):

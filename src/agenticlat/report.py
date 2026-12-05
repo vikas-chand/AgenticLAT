@@ -16,7 +16,7 @@ def _num(x):
     return float('nan') if x is None else float(x)
 
 
-def _windows(out):
+def _windows(out, include_helpers=False):
     rows = []
     for f in (out / 'fits').glob('*.json'):
         if f.stem.endswith('_spectra'):
@@ -45,7 +45,34 @@ def _windows(out):
     # INT and the probability parents of automatic binning are not light-curve points
     from .likelihood import helper_windows
     helpers = helper_windows(out)
-    return [r for r in rows if r['name'] not in helpers] or rows
+    if include_helpers:
+        return rows
+    # only light-curve windows: a faint burst can have none (too few photons with P > p_min for one bin); the
+    # helpers used to be returned then and counted as light-curve points (catalogue pilot, GRB 140323A, 5 Dec 2026)
+    return [r for r in rows if r['name'] not in helpers]
+
+
+def _comparison_block(ref_info, cmp_rows):
+    """Comparison medians with a denominator per metric (3rd v3 review, F10): TS over all paired windows; flux only over
+    windows that are a detection in both analyses; index only where the agent fitted the index freely. A median ratio
+    is an offset, not an accuracy: the 16th-84th percentile range is given beside it."""
+    def stats(vals):
+        v = np.asarray([x for x in vals if np.isfinite(x)], float)
+        if not len(v):
+            return None, None, 0
+        return float(np.median(v)), [float(np.percentile(v, 16)), float(np.percentile(v, 84))], int(len(v))
+    ts_m, ts_r, n_ts = stats([c['TS_ratio'] for c in cmp_rows])
+    fl_m, fl_r, n_fl = stats([c['flux_ratio'] for c in cmp_rows
+                              if not c.get('agent_upper_limit') and not c.get('ref_upper_limit')])
+    idx = [abs(c['index_diff_sigma']) for c in cmp_rows if c['index_free'] and np.isfinite(c['index_diff_sigma'])]
+    return dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
+                median_TS_ratio=ts_m, TS_ratio_16_84=ts_r, n_TS=n_ts,
+                median_flux_ratio=fl_m, flux_ratio_16_84=fl_r, n_flux=n_fl,
+                n_flux_excluded_upper_limit=sum(bool(c.get('agent_upper_limit') or c.get('ref_upper_limit'))
+                                                for c in cmp_rows),
+                max_abs_index_diff_sigma=float(max(idx)) if idx else None, n_index=len(idx),
+                note='flux medians exclude windows that are upper limits in either analysis; a median ratio is an '
+                     'offset between two analyses that share photons, not an accuracy')
 
 
 def _xpos(t0, t1):
@@ -135,13 +162,21 @@ def run(req, out, run_status=None, stages=None):
     an, ev = req['analysis'], req['event']
     emin, emax = float(an['emin_mev']), float(an['emax_mev'])
     rows = _windows(out)
-    if not rows:
+    all_rows = _windows(out, include_helpers=True)
+    if not all_rows:
         print('report: no fitted windows')
         return 1
+    no_lc_reason = None
+    if not rows:
+        bj = out / 'prepare' / 'binning.json'
+        b = json.loads(bj.read_text()) if bj.exists() else {}
+        no_lc_reason = (f"no light-curve bins: {b.get('n_photons_P_gt_pmin')} photons with P > "
+                        f"{(b.get('params') or {}).get('p_min')} in the span, a bin needs >= {b.get('n_min_used')}"
+                        if b else 'no light-curve windows')
     from .likelihood import all_windows
     summ_prep = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     from .likelihood import helper_windows
-    expected = len([w for w in all_windows(out, summ_prep) if w['name'] not in helper_windows(out)]) or 1
+    expected = len([w for w in all_windows(out, summ_prep) if w['name'] not in helper_windows(out)])
     intj = out / 'fits' / 'INT.json'
     time_integrated = None
     if intj.exists() and an.get('auto_binning'):
@@ -166,7 +201,11 @@ def run(req, out, run_status=None, stages=None):
     for r in rows:
         r['ft2_cadence_s'] = cadence
         r['short_window'] = bool((r['t1'] - r['t0']) < cadence)
-    lc = Table(rows=rows)
+    if rows:
+        lc = Table(rows=rows)
+    else:                                   # keep the columns so later steps can read an empty light curve
+        tmpl = dict(all_rows[0], ft2_cadence_s=cadence, short_window=False)
+        lc = Table(rows=[tmpl])[:0]
     lc.meta.update(event=ev['name'], T0_MET=float(ev['t0_met']), energy_band_MeV=[emin, emax],
                    irf_key=an['irf_key'], ts_detect=float(an['ts_detect']), made_utc=utc_now(),
                    request_sha256=req['_sha256'],
@@ -201,7 +240,11 @@ def run(req, out, run_status=None, stages=None):
                 index_ref=float(rr['index']), index_ref_err=rie,
                 index_free=a['index_free'], index_at_bound=a['index_at_bound'],
                 index_diff_sigma=(a['index'] - float(rr['index'])) / sig_i
-                if a['index_free'] and sig_i and np.isfinite(sig_i) else float('nan')))
+                if a['index_free'] and sig_i and np.isfinite(sig_i) else float('nan'),
+                # a window that is an upper limit in either analysis has no flux to compare (3rd v3 review, F10)
+                agent_upper_limit=bool(a['upper_limit']),
+                ref_upper_limit=bool(float(rr['TS']) < float(an['ts_detect'])) if np.isfinite(float(rr['TS']))
+                else False))
         if cmp_rows:
             ct = Table(rows=cmp_rows)
             ct.meta.update(reference=ref_info.get('label'), flux_kind=ref.meta.get('flux_kind'),
@@ -407,11 +450,7 @@ def run(req, out, run_status=None, stages=None):
                       index_at_bound=[r['name'] for r in det if r['index_free'] and r['index_at_bound']],
                       ts_note=ts_note,
                       time_integrated=time_integrated, binning=binning_info, **extra),
-        comparison=dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
-                        median_TS_ratio=float(np.nanmedian([c['TS_ratio'] for c in cmp_rows])) if cmp_rows else None,
-                        median_flux_ratio=float(np.nanmedian([c['flux_ratio'] for c in cmp_rows])) if cmp_rows else None,
-                        max_abs_index_diff_sigma=float(np.nanmax(np.abs([c['index_diff_sigma'] for c in cmp_rows])))
-                        if cmp_rows and np.isfinite([c['index_diff_sigma'] for c in cmp_rows]).any() else None),
+        comparison=_comparison_block(ref_info, cmp_rows),
         warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']]
         + ([f"{sum(r['short_window'] for r in rows)} windows are shorter than one {cadence:.0f}-s row of the spacecraft "
             f"file: their exposure may be off by up to ~27% (use a 1-s pointing file, data.ft2_fine)"]
@@ -427,6 +466,8 @@ def run(req, out, run_status=None, stages=None):
     psj = out / 'prepare' / 'prepare_summary.json'
     near = (json.loads(psj.read_text()).get('catalog') or {}).get('extended_templates_not_modelled_in_field', []) \
         if psj.exists() else []
+    if no_lc_reason:
+        summary['warnings'].append(no_lc_reason + ': the run gives the time-integrated result and the detection claim only')
     if near:
         summary['warnings'].append('extended template source(s) within the field are not in the sky model: '
                                    + ', '.join(x['name'] for x in near))

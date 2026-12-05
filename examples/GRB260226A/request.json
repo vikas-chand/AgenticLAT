@@ -72,5 +72,9 @@
     "table": "reference.ecsv",
     "label": "by-hand (LATBright)"
   },
-  "gate": "human"
+  "gate": "human",
+  "evolution": {
+    "t0_met": 793795080.95811,
+    "t0_source": "GBM trigger time, TRIGTIME in glg_tte_n7_bn260226443_v00.fit"
+  }
 }

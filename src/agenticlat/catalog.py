@@ -14,6 +14,7 @@ import csv
 import glob
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -101,6 +102,9 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         ft2 = _find(data_root, bn, 'gll_ft2_tr_{bn}_v*.fit*') or _find(data_root, bn, 'L*_SC*.fits')
         pt = _find(data_root, bn, 'gll_pt_{bn}_v*.fit*')      # 1-s pointing (FT2 format), e.g. from an LLE package
         stitched = None
+        weekly = _find(data_root, bn, 'gll_1s_weekly_{bn}.fits')   # 1-s rows cut from the HEASARC weekly files
+        if weekly:                                           # (PI 5 Dec 2026): the only spacecraft file then
+            ft2, pt = weekly, None
         if pt and ft2 and Path(ft2).name.startswith('L'):    # data-server 30-s file + 1-s file: stitch them
             with fits.open(ft2) as hc, fits.open(pt) as hf:
                 c_end, f_end = float(hc['SC_DATA'].data['STOP'].max()), float(hf['SC_DATA'].data['STOP'].max())
@@ -123,7 +127,10 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         irf_key = (r.get('irfs') or 'P8_TRANSIENT020E').strip().lower()   # the catalog's event class per burst
         zen = _f(r.get('zenith'))
         limb = zen is not None and zen > 100.0 - 12.0                     # zmax - roi with the default cuts
-        event = dict(name=r.get('gcn_name') or r['name'], trigger_id=bn, t0_met=t0, t0_source='FERMILGRB trigger_met',
+        gname = (r.get('gcn_name') or '').strip()
+        if not re.fullmatch(r'GRB ?\d{6}[A-Z]{0,2}', gname):   # the table holds malformed names, e.g. 'GRB90510.0'
+            gname = r['name'].strip()
+        event = dict(name=gname, trigger_id=bn, t0_met=t0, t0_source='FERMILGRB trigger_met',
                      ra_deg=_f(r['ra']), dec_deg=_f(r['dec']), pos_err_deg=_f(r.get('error_radius')),
                      position_source='FERMILGRB ra/dec')
         data = dict(ft1=[str(Path(f).resolve()) for f in ft1] if isinstance(ft1, list) else str(Path(ft1).resolve()),
@@ -182,9 +189,11 @@ def narrative(out):
               f"(TS >= threshold); failed: {h['failed'] or 'none'}.", '']
     c = s.get('comparison') or {}
     if c.get('n_matched'):
+        f3 = lambda v: 'n/a' if v is None else f'{v:.3f}'
         lines += ['## Comparison with the reference', f"{c['reference']}: {c['n_matched']} windows; median TS ratio "
-                  f"{c['median_TS_ratio']:.3f}, median flux ratio {c['median_flux_ratio']:.3f}, largest index "
-                  f"difference {c['max_abs_index_diff_sigma']} sigma.", '']
+                  f"{f3(c.get('median_TS_ratio'))}, median flux ratio {f3(c.get('median_flux_ratio'))} "
+                  f"(over {c.get('n_flux', 'all')} windows detected in both), largest index difference "
+                  f"{c.get('max_abs_index_diff_sigma')} sigma.", '']
     t, d, L = h.get('timing'), h.get('decay'), h.get('localization')
     if t:
         lines += ['## Onset and duration', f"Onset {t['onset_s']:.2f} s after T0; T05 {t['T05']:.1f} s, T95 {t['T95']:.1f} s"
@@ -218,8 +227,10 @@ def compare(runs_root, catalog_csv, out_dir):
             rows.append(dict(bn=bn, window='-', status='no comparison'))
             continue
         for r in Table.read(cmp):
+            ul_either = (bool(r['agent_upper_limit']) or bool(r['ref_upper_limit'])) if 'agent_upper_limit' in r.colnames \
+                else bool(float(r['TS_agent']) < 10 or float(r['TS_ref']) < 10)
             rows.append(dict(bn=bn, window=str(r['name']), status='ok', TS_agent=float(r['TS_agent']),
-                             TS_cat=float(r['TS_ref']), flux_ratio=float(r['flux_ratio']),
+                             TS_cat=float(r['TS_ref']), flux_ratio=float(r['flux_ratio']), upper_limit_either=ul_either,
                              index_agent=float(r['index_agent']), index_cat=float(r['index_ref']),
                              index_diff_sigma=float(r['index_diff_sigma'])))
     onset = []
@@ -245,7 +256,10 @@ def compare(runs_root, catalog_csv, out_dir):
             out / 'catalog_tl0_tl1.ecsv', overwrite=True)
     ok = [r for r in rows if r['status'] == 'ok']
     summ = dict(made_utc=utc_now(), n_bursts=len({r['bn'] for r in rows}), n_windows=len(ok),
-                median_flux_ratio=float(np.nanmedian([r['flux_ratio'] for r in ok])) if ok else None,
+                median_flux_ratio=float(np.nanmedian([r['flux_ratio'] for r in ok if not r.get('upper_limit_either')]))
+                if [r for r in ok if not r.get('upper_limit_either')] else None,
+                n_flux=sum(not r.get('upper_limit_either') for r in ok),
+                n_flux_excluded_upper_limit=sum(bool(r.get('upper_limit_either')) for r in ok),
                 median_TS_ratio=float(np.nanmedian([r['TS_agent'] / r['TS_cat'] for r in ok if r['TS_cat']])) if ok else None,
                 n_onset=len(onset))
     write_json(out / 'catalog_summary.json', summ)

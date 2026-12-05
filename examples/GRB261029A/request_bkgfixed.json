@@ -9,7 +9,7 @@
   },
   "data": {
     "ft1": "../../data/GRB261029A/L261029110155F357373F87_EV00.fits",
-    "ft2": "../../data/GRB261029A/L261029110155F357373F87_SC00.fits"
+    "ft2": "../../data/GRB261029A_1s/gll_1s_weekly_GRB261029A_1s.fits"
   },
   "analysis": {
     "irf_key": "p8_transient020e",
