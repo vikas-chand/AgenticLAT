@@ -508,7 +508,7 @@ By default, LATENT integrates the spacecraft history directly at the burst posit
 file when specified. For long spans of weekly 1-s data, including the automatic GRB~261029A run (30\,339
 rows) and the catalogue pilot, direct integration takes hours per run. For these requests we construct the
 livetime cube from the 1-s rows with \sw{gtltcube} for all windows. When a 1-s file is absent, LATENT warns
-about windows shorter than a 30-s spacecraft row: in our cadence experiment, such windows gave fluxes up to
+about windows shorter than a 30-s spacecraft row: in our cadence experiment (Supplement S1, Sect.~S6), such windows gave fluxes up to
 27\% below the 1-s reference. This is the largest observed difference for one burst, not an error bound.
 Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burst.
 % src: docs/PLUGIN_CONTRACT.md (exposure = direct); skills/fermi-lat-agent/SKILL.md;
@@ -1025,16 +1025,6 @@ run predates the run-status record.
 Adopting LATENT's defaults, direct exposure and the 1-s pointing file instead produces differences in the
 short windows consistent with the effect of the spacecraft-file cadence (Supplement S1, Sect.~S6).
 % src: runs/v8/GRB260226A_bb/report/comparison.ecsv; the paragraph with its numbers moved in v11 to Supplement S1, Sect. S7.
-
-
-\subsection{How does the spacecraft-file cadence affect short windows?} \label{sec:val-exposure}
-
-For the windows of GRB~260226A shorter than a spacecraft row, the standard 30-s file yields fluxes from 0.73
-to 1.05 times those of a reference fit using direct exposure and the 1-s file. With the 1-s pointing data,
-the cube and direct integrations agree within 1\% (Supplement S1, Sect.~S6). These differences are relative
-to the 1-s reference, not an error bound.
-% src: review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (BB2 0.7277/0.7301; BB4 1.0519/1.0544;
-% BB5 1.0564/1.0547; cube_1s 0.9908-1.0039); v10 Sect. 7.2 and its figure moved in v11 to Supplement S1, Sect. S7.
 
 
 \subsection{Does it reproduce the LAT GRB catalog? A ten-burst pilot} \label{sec:val-pilot}
