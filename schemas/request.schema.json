@@ -330,9 +330,11 @@
         "scheme": {
           "enum": [
             "log_merge",
-            "photons"
+            "photons",
+            "bblocks"
           ],
-          "default": "log_merge"
+          "default": "log_merge",
+          "description": "log_merge (2nd LAT GRB catalogue) or photons: bins from photons with P > p_min; bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on the arrival times of bb_input."
         },
         "min_photons": {
           "anyOf": [
@@ -353,6 +355,21 @@
         "per_decade": {
           "type": "integer",
           "default": 20
+        },
+        "p0": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "default": 0.001,
+          "description": "bblocks: false-alarm probability per block edge (astropy bayesian_blocks p0). Default 1e-3, as the PI's GRB 260226A s01h_lat_bb_parents.py."
+        },
+        "bb_input": {
+          "enum": [
+            "all_events",
+            "p_min_photons"
+          ],
+          "default": "all_events",
+          "description": "bblocks: all_events = every selected event in the span after gtmktime (s01h_lat_bb_parents.py); p_min_photons = photons with P > p_min (the light-curve scripts of that analysis, which used p0 = 0.01)."
         },
         "parents_per_decade": {
           "type": "number",

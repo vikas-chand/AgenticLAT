@@ -133,7 +133,7 @@ on disk, with LAT data alone:
 
 | Setting | Choices |
 | --- | --- |
-| Windows | automatic (`log_merge` or `photons` scheme) or explicit |
+| Windows | automatic (`log_merge`, `photons` or `bblocks` scheme) or explicit |
 | Background | Galactic template fixed and isotropic free (default, as gtburst); both free; both fixed; isotropic with a 15% prior |
 | Exposure | direct integration of the spacecraft file (default) or a livetime cube |
 | Bursts near the Earth limb | limb mode: a photon zenith cut instead of the good-time cut on the ROI |
@@ -201,14 +201,14 @@ and the
 | Setting | Default and provenance |
 | --- | --- |
 | Event selection | `p8_transient020e` → `P8R3_TRANSIENT020E_V3`; ROI 12 degrees, zenith limit 100 degrees, 100–100000 MeV, event type 3. Repository defaults. |
-| Detection and limits | `ts_detect=10`; below it, a 95% upper limit with photon index −2. Second-catalogue convention cited in the skill. |
+| Detection and limits | `ts_detect=10`; below it, a 95% upper limit with photon index −2: the Fermitools profile likelihood (`UpperLimits.UpperLimit.compute`, −2ΔlnL = 2.71, background refitted), the Fermitools Bayesian limit beside it. Second-catalogue convention cited in the skill. |
 | Diffuse components | `diffuse=galactic_fixed`: Galactic normalization fixed at 1, isotropic normalization fitted. Both catalogues; the skill cites section 3.2 of the first. `free` fits both; `fixed` fixes both. |
-| Automatic windows | `windows=auto` requires `binning.span`. `log_merge` merges a logarithmic grid until each bin contains at least N photons with source probability >0.9. The second catalogue motivates probability-based merging. |
-| Bin tuning | Grid density 20 per decade; time-local parents 2 per decade. Automatic N is 3 below 100 selected photons, 5 below 300, otherwise 10. These are implementation choices; an explicit positive N is retained. `photons` is the alternative scheme. |
+| Automatic windows | `windows=auto` requires `binning.span`. `log_merge` (default) merges a logarithmic grid until each bin contains at least N photons with source probability >0.9. The second catalogue motivates probability-based merging. `bblocks`: Bayesian blocks from `astropy.stats.bayesian_blocks(fitness='events', p0)`, by default on all selected events with `p0=1e-3` (`binning.p0`, `binning.bb_input`), as the Bayesian-block windows of the earlier GRB 260226A analysis. |
+| Bin tuning | Grid density 20 per decade; time-local parents 2 per decade. Automatic N is 3 below 100 selected photons, 5 below 300, otherwise 10. These are implementation choices; an explicit positive N is retained. `photons` and `bblocks` are the alternative schemes. |
 | Decay | Event T0 unless overridden; fit window averages from the peak onward. At least 3 detected windows for a decay fit (second-catalogue convention); at least 6 for a BPL. Prefer BPL for AIC(PL) − AIC(BPL) >2. The latter thresholds are implementation rules. |
 | Spectral alternatives | Refit windows with TS ≥25 and at least 15 predicted source counts (N_pred). Prefer curvature only with an AIC improvement >2 and no parameter at a fit limit. Implementation rules. |
 | Timing | First photon with probability >0.9 after the selected T0; T05/T95 from cumulative probability weights, also corrected using per-window effective area. This adapts the first catalogue's section 3.3.2 procedure. T95 is flagged as a lower limit if the final window is detected. |
-| Localization | Minimum energy 200 MeV; statistical radii only. The skill notes bias near 100 MeV; [localize.py](src/agenticlat/localize.py) cites [2012ApJS..203....4A](https://ui.adsabs.harvard.edu/abs/2012ApJS..203....4A/abstract). |
+| Localization | Fermitools gtfindsrc (position and its 68% radius, scaled to 90 and 95%); where the TS drop at the request position contradicts a paraboloid, the 90% contour (ΔTS = 4.605) of a Fermitools gttsmap map. Minimum energy 200 MeV; statistical radii only. The skill notes bias near 100 MeV; [localize.py](src/agenticlat/localize.py) cites [2012ApJS..203....4A](https://ui.adsabs.harvard.edu/abs/2012ApJS..203....4A/abstract). |
 
 Automatic binning uses **parent-window probabilities** in the current code;
 the skill's integrated-probability description predates that change. Temporal

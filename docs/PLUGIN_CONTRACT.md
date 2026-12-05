@@ -109,7 +109,7 @@ Analysis defaults, directly from `request.DEFAULTS`:
 | `zmax_deg` | number | 100.0. |
 | `emin_mev`, `emax_mev` | number | 100.0, 100000.0. |
 | `evtype` | integer | 3. |
-| `ts_detect` | number | 10.0; lower TS gives an upper limit. |
+| `ts_detect` | number | 10.0; lower TS gives an upper limit: the Fermitools profile likelihood (`UpperLimits.UpperLimit.compute`, -2 Delta lnL = 2.71 for 95%, index fixed at `ul_index`, other free parameters refitted) in `photon_flux_ul`, `UL_method`; the Fermitools Bayesian limit (`UpperLimits.bayesianUL`, `IntegralUpperLimit.calc_int` without events) in `photon_flux_ul_bayes`. If the profile limit fails, `photon_flux_ul` holds the Bayesian value and `UL_method` says so. |
 | `ts_merge` | number | 9.0; retained setting, currently not used by the automatic binning implementation. |
 | `ul_cl` | number | 0.95. |
 | `ul_index` | number | −2.0, using `dN/dE ∝ E**index`. |
@@ -134,10 +134,12 @@ the actual light-curve windows to the output directory.
 | Field under `analysis.binning` | Type | Default / behavior |
 | --- | --- | --- |
 | `span` | array of two numbers | null in `BINNING`; required in automatic mode, with stop > start. |
-| `scheme` | string | `log_merge`; alternative `photons`. |
+| `scheme` | string | `log_merge`; alternatives `photons` and `bblocks` (Bayesian blocks: `astropy.stats.bayesian_blocks(t, fitness='events', p0)` on the arrival times of `bb_input`; the bins are the blocks, with no merging; `min_photons` and `per_decade` are not used). |
 | `min_photons` | positive integer or `"auto"` | `auto`: 3 below 100 selected photons, 5 below 300, else 10. Explicit positive integers are retained. |
 | `p_min` | number | 0.9; probability selection is strictly greater than this value. |
 | `per_decade` | integer | 20; logarithmic grid density. |
+| `p0` | number in (0, 1) | 0.001; `bblocks` false-alarm probability per block edge, as in the PI's GRB 260226A `s01h_lat_bb_parents.py`. |
+| `bb_input` | string | `all_events` (every selected event in the span after gtmktime, as `s01h_lat_bb_parents.py`, which made the windows of `examples/GRB260226A/request.json`) or `p_min_photons` (photons with P > `p_min`, as that analysis's light-curve scripts, which used `p0` 0.01). |
 | `parents_per_decade` | number | 2 in `binning.run`, not `request.BINNING`; retained extension controlling parent-window density. |
 
 Draft-07 cannot compare array endpoints or enforce uniqueness of one property
@@ -179,13 +181,13 @@ Headline fields:
 | `index_fixed`, `index_at_bound` | array of strings | Detected windows whose photon index is not a measurement: fixed in the fit, or free but at a fit limit. |
 | `ts_note` | string | How the background was treated for `TS` and for `TS_bkg_constrained`. |
 | `time_integrated` | object or null | Automatic-mode `INT` result: `status`, `TS`, `index`, `index_err`, `photon_flux`, `photon_flux_err`, `energy_flux`, `energy_flux_err`, `n_events`, `Npred`, `span_s`. Individual values may be null. |
-| `binning` | object or null | `scheme`, `n_min`, `n_bins`, `n_photons_P_gt_pmin` when the binning record exists. |
+| `binning` | object or null | `scheme`, `n_min`, `n_bins`, `n_photons_P_gt_pmin` when the binning record exists; for `bblocks` also `p0`, `bb_input`, `n_bb_input`, and `n_min` is null. |
 | `max_energy_photon`, `first_photon_above_100MeV`, `first_photon_above_1GeV` | optional object or null | Probability-selected photons: numeric `t`, `energy_MeV`, `P_GRB`, and string `window`. `t` uses event T0. |
 | `decay` | optional object | Main decay result. `method` (`profile likelihood, exposure-weighted` when the fit files hold flux profiles, with within-window weights from gtexposure and likelihood-ratio errors (`*_err_minus`, `*_err_plus` in evolution.json); otherwise `chi2 on flux points (profile fit ...)`), `T0_decay_MET`, `T0_decay_source`, `preferred`, `PL_alpha`, `PL_alpha_err`, `PL_alpha_err_minus`, `PL_alpha_err_plus`, `BPL` (null or `{alpha1, alpha1_err, alpha1_err_minus, alpha1_err_plus, alpha2, alpha2_err, alpha2_err_minus, alpha2_err_plus, t_break, t_break_err_minus, t_break_err_plus}`; an error is null when its interval is open or an inner fit failed), `delta_AIC_PL_minus_BPL`, `converged` (false: do not quote the preferred model; a warning says so; the BPL is preferred only when both fits converged), `n_upper_limit_windows`, `T0_scan_range` (`index`, `min`, `max`, `n_shifts`, `shift_range_s`, `statistical_err`: the T0 sensitivity beside the statistical error, not to be combined into a Gaussian error), `outside_grid` (list of `model window side` where a best model's flux leaves that window's profile grid; a warning says so), `errors_note`, and `chi2_fit` (the same keys for the chi2 fit on flux points, kept for the catalogue comparison). Break time is in seconds from decay T0. Profiles, weights and both T0 scans are in `report/evolution.json` (`profile_fit`, with `weighting_index` per window = the index its profile used, `lower_tails`, `outside_grid`, per-scan-point convergence). Each window's profile (fit files, `flux_profile`) holds 23-24 grid points from F/30 to F + 8 sigma and `d2_at_zero_flux` (the null fit: TS + 2 (neglog_best - profile minimum)); a profile whose minimum is not bracketed, or with more than a quarter of its points failed, is refused. |
 | `spectral_models` | optional object | Integer `n_windows`; `preferred_counts` mapping `PL`, `PLEC`, `BPL` to counts; `windows_preferring_curvature` list; `windows_without_valid_baseline` list; `note`. Preferred = Delta AIC > 2, a model preference, not a detection of curvature; `TS_curv_nominal_sigma` in `fits/<window>_spectra.json` is sqrt(TS)-like and uncalibrated. Windows are refitted when TS >= 25 and the predicted source counts `Npred` >= 15. |
 | `timing` | optional object | `onset_s` (number/null), `onset_err_s` ((t2 - t1)/2 over the first two photons with P > 0.9, 2019ApJ...878...52A Sect. 3.6; null with one photon), `onset_window` (the window whose model gave the onset photon its P; another binning can move the onset), `T0_source` (string: the command line, event.trigger_met (GBM TRIGTIME) or event.t0_met; never the decay origin), `duration_estimate` (`aeff_corrected`, `counts` or `unavailable`), `T05`, `T95`, `T90` (numbers/null, seconds from timing T0), `T95_is_lower_limit` (boolean). Full origin and errors are in `report/timing.json`. |
 | `soft_component` | optional object | `flagged` (true, false or null = not tested), `status`, `p_value_trials` (Monte Carlo over the measured indices at the -2.5 threshold, correcting for the many overlapping spans; conditional on the bins), `false_flag_rate_at_null`, `longest_soft_run`. |
-| `localization` | optional object | `window`, `best_ra_deg`, `best_dec_deg`, `stat_radii_deg` (keys `0.68`, `0.9`, `0.95`), `offset_from_request_deg`, `peak_TS`. All radii and coordinates are in degrees; radii are statistical only. |
+| `localization` | optional object | `window`, `best_ra_deg`, `best_dec_deg`, `stat_radii_deg` (keys `0.68`, `0.9`, `0.95`), `offset_from_request_deg`, `peak_TS`, `radius_source` (`gtfindsrc` or `gttsmap contour`), `radius_reliable` (false: parabolic check failed and no valid gttsmap contour; a warning says so). Position from the Fermitools gtfindsrc; radius from gtfindsrc (its 68% paraboloid radius, scaled) unless the parabolic check fails, then from a gttsmap TS map (TS_max - 4.605 for 90%). Details in `report/localization.json` (`gtfindsrc`, `parabolic_check`, `gttsmap`). All radii and coordinates are in degrees; radii are statistical only. |
 
 Photon flux is in photons cm^-2 s^-1; energy flux is in erg cm^-2 s^-1. Spectral
 indices use the negative-index convention. `T90` is a duration rather than an

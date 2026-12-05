@@ -171,8 +171,10 @@ def run(req, out, run_status=None, stages=None):
     if not rows:
         bj = out / 'prepare' / 'binning.json'
         b = json.loads(bj.read_text()) if bj.exists() else {}
-        no_lc_reason = (f"no light-curve bins: {b.get('n_photons_P_gt_pmin')} photons with P > "
-                        f"{(b.get('params') or {}).get('p_min')} in the span, a bin needs >= {b.get('n_min_used')}"
+        no_lc_reason = ((f"no light-curve bins: {(b.get('bayesian_blocks') or {}).get('n_input')} input events for "
+                         f"the Bayesian blocks in the span" if b.get('bayesian_blocks') else
+                         f"no light-curve bins: {b.get('n_photons_P_gt_pmin')} photons with P > "
+                         f"{(b.get('params') or {}).get('p_min')} in the span, a bin needs >= {b.get('n_min_used')}")
                         if b else 'no light-curve windows')
     from .likelihood import all_windows
     summ_prep = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
@@ -191,6 +193,9 @@ def run(req, out, run_status=None, stages=None):
         bjd = json.loads(bj.read_text())
         binning_info = dict(scheme=bjd['params']['scheme'], n_min=bjd['n_min_used'], n_bins=len(bjd['windows']),
                             n_photons_P_gt_pmin=bjd['n_photons_P_gt_pmin'])
+        if bjd.get('bayesian_blocks'):
+            binning_info.update(p0=bjd['params'].get('p0'), bb_input=bjd['params'].get('bb_input'),
+                                n_bb_input=bjd['bayesian_blocks'].get('n_input'))
     failed = [r['name'] for r in rows if r['status'] not in ('ok',)]
 
     # windows shorter than one row of the spacecraft file get an uncertain exposure (up to 27% for 1-s windows
@@ -394,6 +399,7 @@ def run(req, out, run_status=None, stages=None):
             else:
                 extra['localization'] = {k: j[k] for k in ('window', 'best_ra_deg', 'best_dec_deg', 'stat_radii_deg',
                                                            'offset_from_request_deg', 'peak_TS')}
+                extra['localization'].update({k: j.get(k) for k in ('radius_source', 'radius_reliable')})
     if (rep / 'evolution.json').exists():
         evj = json.loads((rep / 'evolution.json').read_text())
         chi2_fit = dict(preferred=evj['preferred'], PL_alpha=evj['PL']['alpha'],
@@ -492,6 +498,9 @@ def run(req, out, run_status=None, stages=None):
         summary['warnings'].append('decay profile fit: a best model falls outside a window\'s profile grid ('
                                    + ', '.join(extra['decay']['outside_grid']) + '); that term uses the tail '
                                    'continuation, not a likelihood evaluation')
+    if (extra.get('localization') or {}).get('radius_reliable') is False:
+        summary['warnings'].append('localization: the radius is unreliable (parabolic check failed and no valid gttsmap '
+                                   'contour; see report/localization.json radius_reason); do not quote it')
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

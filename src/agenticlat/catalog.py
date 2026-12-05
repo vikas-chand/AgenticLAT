@@ -187,8 +187,10 @@ def narrative(out):
     lines += ['## Data check', f"{len(cd.get('findings', []))} checks, {len(warn)} not ok."] + \
              [f"- {f['level']}: {f['check']}: {f['detail']}" for f in warn] + ['']
     b = h.get('binning')
-    lines += ['## Time windows', (f"Automatic: {b['n_photons_P_gt_pmin']} photons with P > 0.9 from the parent windows, "
-              f"{b['n_bins']} bins of >= {b['n_min']} ({b['scheme']}).") if b else
+    lines += ['## Time windows', (f"Automatic: {b['n_bins']} Bayesian blocks (p0 {b.get('p0')}, input "
+                                  f"{b.get('bb_input')}, {b.get('n_bb_input')} events)." if b.get('scheme') == 'bblocks'
+                                  else f"Automatic: {b['n_photons_P_gt_pmin']} photons with P > 0.9 from the parent "
+                                  f"windows, {b['n_bins']} bins of >= {b['n_min']} ({b['scheme']}).") if b else
               f"{h['n_windows']} windows given in the request.", f"{h['n_detected']} of {h['n_windows']} detected "
               f"(TS >= threshold); failed: {h['failed'] or 'none'}.", '']
     c = s.get('comparison') or {}

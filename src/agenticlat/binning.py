@@ -10,6 +10,15 @@
      a short remainder at the end joins the previous bin.
    - photons: a new bin every N such photons, edges midway between consecutive photons.
    N = min_photons (3, 5, 10, ...) or 'auto': 3 below 100 such photons, 5 below 300, else 10.
+   - bblocks: Bayesian blocks (Scargle et al. 2013, 2013ApJ...764..167S) from astropy.stats.bayesian_blocks(t,
+     fitness='events', p0=p0) on photon arrival times, the call of the PI's GRB 260226A scripts. The bins are the
+     blocks, with no merging and no N. The input (binning.bb_input) is 'all_events' (default): every selected event in
+     the span after gtmktime, source and background together, as in s01h_lat_bb_parents.py, which made the nine
+     Bayesian-block windows of examples/GRB260226A/request.json. The alternative 'p_min_photons' uses the photons with
+     P > p_min, as in that analysis's light-curve scripts (s01d_lat_analysis_5phot.py, s03d_adaptive_spectral.py,
+     which used p0 = 0.01). p0 (binning.p0) defaults to 1e-3, the s01h value. bayesian_blocks puts the outer edges on
+     the first and last photon. They are moved 1 ms outwards (within the span), so that the (start, stop] count and
+     gtselect keep those photons. The inner edges lie midway between photons.
 3. Each bin gets the same row as a prepared window (events, good time, status) and is fitted by `fit`.
 """
 import json
@@ -27,13 +36,29 @@ def choose_n(n_hp, min_photons):
     return 3 if n_hp < 100 else (5 if n_hp < 300 else 10)
 
 
-def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None):
+BB_FITNESS = 'events'      # astropy.stats.bayesian_blocks fitness for photon arrival times (the PI's scripts)
+
+
+def bayesian_block_edges(t, p0):
+    """Block edges of astropy.stats.bayesian_blocks(t, fitness='events', p0=p0); the first and last edge are the first
+    and last arrival time."""
+    from astropy.stats import bayesian_blocks
+    return np.asarray(bayesian_blocks(np.asarray(t, float), fitness=BB_FITNESS, p0=float(p0)), float)
+
+
+def make_bins(t_hp, n_min, scheme='log_merge', per_decade=20, span=None, p0=1e-3):
     t = np.sort(np.asarray(t_hp, float))
-    if len(t) < n_min:
+    if scheme == 'bblocks' and span:
+        t = t[(t > span[0]) & (t <= span[1])]
+    if len(t) < max(n_min, 1):
         return []
     eps = 1e-3
     lo_span, hi_span = (span if span else (-np.inf, np.inf))
     first, last = max(t[0] - eps, lo_span), min(t[-1] + eps, hi_span)
+    if scheme == 'bblocks':
+        edges = bayesian_block_edges(t, p0)
+        edges[0], edges[-1] = first, last
+        return list(zip(edges[:-1].tolist(), edges[1:].tolist()))
     if scheme == 'photons':
         cuts = [first]
         k = n_min
@@ -143,7 +168,18 @@ def run(req, out, jobs=4):
         return 1
     t_hp = np.sort(t_all[p > float(b['p_min'])])
     n_min = choose_n(len(t_hp), b['min_photons'])
-    bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=span)
+    bb = None
+    if b['scheme'] == 'bblocks':
+        import astropy
+        t_bb = np.sort(tt[(tt > span[0]) & (tt <= span[1])]) if b['bb_input'] == 'all_events' else t_hp
+        bins = make_bins(t_bb, 1, 'bblocks', span=span, p0=float(b['p0']))
+        bb = dict(tool=f"astropy.stats.bayesian_blocks(t, fitness='{BB_FITNESS}', p0={float(b['p0']):g})",
+                  astropy_version=astropy.__version__, input=b['bb_input'], n_input=int(len(t_bb)),
+                  input_definition=('every selected event in the span (prepare/selected_gti.fits, after gtmktime)'
+                                    if b['bb_input'] == 'all_events' else f"photons with P > {b['p_min']}"),
+                  outer_edges='first and last photon moved 1 ms outwards (within the span)')
+    else:
+        bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=span)
     rows = []
     for i, (a, c) in enumerate(bins, 1):
         g = overlap(gtis, a, c)
@@ -153,11 +189,12 @@ def run(req, out, jobs=4):
                          good_time_s=float(sum(y - x for x, y in g)), status='ready' if g else 'no_exposure'))
     from .request import effective_sha256
     write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], effective_sha256=effective_sha256(req),
-                            params=b, n_min_used=n_min, n_photons_P_gt_pmin=int(len(t_hp)),
-                            probabilities_from_parents=used, failed_parents=failed,
+                            params=b, n_min_used=None if bb else n_min, n_photons_P_gt_pmin=int(len(t_hp)),
+                            bayesian_blocks=bb, probabilities_from_parents=used, failed_parents=failed,
                             status='partial' if failed else 'complete', windows=rows))
     print(f"bin: {len(t_hp)} photons with P>{b['p_min']} from {len(used)} parent windows -> {len(rows)} bins "
-          f"(scheme {b['scheme']}, >= {n_min} per bin)")
+          + (f"(scheme bblocks, {bb['tool']} on {bb['n_input']} {bb['input']})" if bb else
+             f"(scheme {b['scheme']}, >= {n_min} per bin)"))
     for r in rows:
         print(f"  {r['name']:>5} {r['tstart_s']:10.3f}-{r['tstop_s']:10.3f} s  N={r['n_events']:4d}  "
               f"N(P>{b['p_min']})={r['n_P_gt_pmin_INT']:4d}  good={r['good_time_s']:8.2f} s  {r['status']}")

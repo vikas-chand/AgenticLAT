@@ -31,8 +31,9 @@ DEFAULTS = dict(
     exposure='direct',                # point-source exposure: 'direct' (FT2 integration, expCube=None) or 'cube' (gtltcube)
                                       # PI decision 26 Nov, from the 1-s pointing referee test on GRB 260226A
     windows='auto',                   # 'auto' (see binning) or a list of {name, t0, t1} in s from t0_met
-    binning=None,                     # auto: {span: [t0, t1], scheme: log_merge|photons, min_photons: 3|5|10|'auto',
-                                      #        p_min: 0.9, per_decade: 20}; defaults in BINNING
+    binning=None,                     # auto: {span: [t0, t1], scheme: log_merge|photons|bblocks, min_photons: 3|5|10|'auto',
+                                      #        p_min: 0.9, per_decade: 20, p0: 1e-3, bb_input: all_events};
+                                      #        defaults in BINNING
     catalog_xml=None,                 # a 4FGL XML; sources inside catalog_radius_deg are frozen
     catalog_radius_deg=None,          # default roi_deg + 5
     gti_filter='(DATA_QUAL>0)&&(LAT_CONFIG==1)&&(IN_SAA!=T)&&(LIVETIME>0)',
@@ -43,7 +44,11 @@ DEFAULTS = dict(
 
 
 # 2nd LAT GRB catalogue (2019ApJ...878...52A): log bins merged until >= Ndof (3) photons with P > 0.9.
-BINNING = dict(span=None, scheme='log_merge', min_photons='auto', p_min=0.9, per_decade=20)
+# bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on all selected events, as the PI's GRB 260226A
+# s01h_lat_bb_parents.py (p0 = 1e-3), which made the Bayesian-block windows of examples/GRB260226A/request.json.
+BINNING = dict(span=None, scheme='log_merge', min_photons='auto', p_min=0.9, per_decade=20, p0=1e-3,
+               bb_input='all_events')
+BB_INPUTS = ('all_events', 'p_min_photons')
 
 
 def effective_sha256(req):
@@ -154,8 +159,12 @@ def load(path):
     if an.get('windows') in (None, 'auto'):
         b = dict(BINNING)
         b.update(an.get('binning') or {})
-        if b['scheme'] not in ('log_merge', 'photons'):
-            raise RequestError("binning.scheme must be 'log_merge' or 'photons'")
+        if b['scheme'] not in ('log_merge', 'photons', 'bblocks'):
+            raise RequestError("binning.scheme must be 'log_merge', 'photons' or 'bblocks'")
+        if not 0 < _number(b['p0'], 'binning.p0') < 1:
+            raise RequestError('binning.p0 (Bayesian-block false-alarm probability) must be in (0, 1)')
+        if b['bb_input'] not in BB_INPUTS:
+            raise RequestError("binning.bb_input must be 'all_events' or 'p_min_photons'")
         if b['min_photons'] != 'auto' and int(b['min_photons']) < 1:
             raise RequestError('binning.min_photons must be a positive integer or "auto"')
         if not b['span'] or len(b['span']) != 2 or not float(b['span'][1]) > float(b['span'][0]):

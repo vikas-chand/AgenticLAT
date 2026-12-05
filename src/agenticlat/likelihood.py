@@ -7,8 +7,9 @@ an earlier single-burst analysis (fit_lat_bin.py) and LATBright GRB 260226A s01j
   zenith cut is already applied to the good time intervals by gtmktime roicut=yes; with roicut off — limb mode —
   the cube takes the photons' zenith cut instead, zmax = analysis.zmax_deg);
 - the printer replaced, so TS is not ceil()-ed and fields are not rounded;
-- native 95% upper limits with the index fixed at -2 (Bayesian UL; IntegralUpperLimit for
-  zero events);
+- Fermitools 95% upper limits with the index fixed at -2: the profile likelihood of UpperLimits.UpperLimit.compute
+  (-2 Delta lnL = 2.71) as the reported value, the Bayesian UpperLimits.bayesianUL (IntegralUpperLimit for zero
+  events) beside it (`upper_limits`; PI, 5 Dec 2026);
 - direct gtsrcprob with an assert that the GRB column exists and is finite (LATData's own
   computeProbability writes nothing in this env: catalogue lesson, LATBright memory).
 Changed: energy band, ROI, class, galactic-template choice, TS threshold and UL level come
@@ -269,52 +270,10 @@ def _fit(req, row, work, summary):
                     warnings.append(f"flux profile: {out['flux_profile']['reason']}")
             if ts < TSMIN:
                 try:
-                    p = like['GRB'].funcs['Spectrum'].getParam('Index')
-                    p.setValue(ULIDX)
-                    p.setFree(False)
-                    like.syncSrcParams('GRB')
-                    if n == 0:
-                        import IntegralUpperLimit
-                        norm = like.normPar('GRB')
-                        norm.setScale(1. / response)
-                        norm.setBounds(0., 1e6)
-                        norm.setValue(0.)
-                        norm.setError(0.)
-                        like.syncSrcParams('GRB')
-                        ul, detail = IntegralUpperLimit.calc_int(like, 'GRB', cl=CL, skip_global_opt=True,
-                                                                 freeze_all=True, emin=EMIN, emax=EMAX)
-                        method = 'pyLikelihood IntegralUpperLimit.calc_int (zero events)'
-                    else:
-                        import UpperLimits
-                        _, ulfit = robust_fit(like)
-                        out['UL_fit_optimizer'] = ulfit['optimizer']
-                        ul, _ =UpperLimits.UpperLimits(like)['GRB'].bayesianUL(emin=EMIN, emax=EMAX, cl=CL)
-                        method = 'pyLikelihood UpperLimits.bayesianUL'
-                    if not np.isfinite(ul) or ul <= 0:
-                        raise RuntimeError(f'invalid UL {ul}')
-                    if abs(ULIDX + 2) < 1e-9:
-                        efac = EMIN * EMAX / (EMAX - EMIN) * math.log(EMAX / EMIN)
-                    else:
-                        g = ULIDX
-                        efac = (g + 1) / (g + 2) * (EMAX ** (g + 2) - EMIN ** (g + 2)) / (EMAX ** (g + 1) - EMIN ** (g + 1))
-                    # main upper limit: profile likelihood, as the 2nd LAT GRB catalogue (2019ApJ...878...52A
-                    # Sect. 3.6: "in case of a TS-value <10, we calculate the flux upper limit (95%) by profiling the
-                    # likelihood function"); PI decision 5 Dec 2026. The Bayesian value is kept beside it.
-                    fp = out.get('flux_profile') or {}
-                    pl_ul = profile_upper_limit(fp, CL) if fp.get('status') == 'ok' else None
-                    bayes = dict(photon_flux_ul_bayes=float(ul), energy_flux_ul_bayes=float(ul) * efac * MEV_ERG,
-                                 UL_method_bayes=method)
-                    if pl_ul is not None:
-                        out.update(photon_flux_ul=pl_ul, energy_flux_ul=pl_ul * efac * MEV_ERG,
-                                   UL_method='profile likelihood (2FLGC Sect. 3.6): -2 Delta lnL rises by '
-                                             f'{_ul_delta(CL):.3f} above the profile minimum, index fixed at {ULIDX:g}, '
-                                             'background refitted', UL_index=ULIDX, UL_confidence=CL, **bayes)
-                    else:
-                        out.update(photon_flux_ul=float(ul), energy_flux_ul=float(ul) * efac * MEV_ERG,
-                                   UL_method=method + ' (profile-likelihood limit unavailable: '
-                                   + (fp.get('reason') or 'the profile does not reach the level in its grid') + ')',
-                                   UL_index=ULIDX, UL_confidence=CL, **bayes)
-                        warnings.append('upper limit: Bayesian value used; profile-likelihood limit unavailable')
+                    fields, ulwarn = upper_limits(like, n, EMIN, EMAX, CL, ULIDX, response,
+                                                  flux_prof=out.get('flux_profile'))
+                    out.update(fields)
+                    warnings.extend(ulwarn)
                 except Exception as exc:
                     out.update(status='upper_limit_failed', UL_error=repr(exc))
                 finally:
@@ -472,6 +431,134 @@ def _ul_delta(cl):
     """-2 Delta lnL of a one-sided upper limit at confidence cl (2.706 for 95%)."""
     from scipy.stats import chi2
     return float(chi2.ppf(2 * cl - 1, 1))
+
+
+def _ul_delta_loglike(cl):
+    """`delta` of UpperLimits.UpperLimit.compute (a rise of -lnL): the one-sided chi2_1 quantile at 2 cl - 1 to two
+    decimals, halved. That is 2.71/2 for 95%, the module's own default (-2 Delta lnL = 2.71)."""
+    return round(_ul_delta(cl), 2) / 2.0
+
+
+def _energy_flux_factor(emin, emax, index):
+    """<E> of a power law dN/dE ~ E**index in [emin, emax] (MeV): energy flux = photon flux x this."""
+    if abs(index + 2) < 1e-9:
+        return emin * emax / (emax - emin) * math.log(emax / emin)
+    g = index
+    return (g + 1) / (g + 2) * (emax ** (g + 2) - emin ** (g + 2)) / (emax ** (g + 1) - emin ** (g + 1))
+
+
+UL_TOOL = 'pyLikelihood UpperLimits.UpperLimit.compute'
+
+
+def fermitools_profile_ul(like, src, emin, emax, cl, step_flux):
+    """Profile-likelihood upper limit from the Fermitools UpperLimits module:
+    UpperLimits.UpperLimits(like)[src].compute(emin, emax, delta). compute fixes the source normalisation at a series of
+    values above its best fit, refits every other free parameter at each one (like.optimize), and interpolates the
+    photon flux in [emin, emax] where -lnL has risen by delta above the best fit. delta = 2.71/2 for 95%
+    (_ul_delta_loglike). compute starts its scan from the normalisation's error. Where that error is zero or not finite
+    (a fit without covariance, or a normalisation at zero), the scan never moves, so the error is set to step_flux
+    (a photon flux, about one predicted photon) in the parameter's units first. Returns (photon flux UL, record);
+    raises if compute fails or returns a value that is not positive."""
+    import numpy as np
+    import UpperLimits
+    delta = _ul_delta_loglike(cl)
+    ulobj = UpperLimits.UpperLimits(like)[src]
+    par = like[ulobj.indx]
+    err = par.error()
+    seeded = None
+    if not (np.isfinite(err) and err > 0):
+        seeded = float(step_flux) / par.getScale()
+        par.setError(seeded)
+    ul, norm_at_ul = ulobj.compute(emin=emin, emax=emax, delta=delta, verbosity=0)
+    ul = float(ul)
+    if not np.isfinite(ul) or ul <= 0:
+        raise RuntimeError(f'UpperLimits.compute returned {ul}')
+    rec = dict(tool=UL_TOOL, call=f'compute(emin={emin:g}, emax={emax:g}, delta={delta:g}, verbosity=0)',
+               delta_loglike=delta, minus2_delta_loglike=2 * delta, norm_at_ul=float(norm_at_ul),
+               scan_step_seeded=seeded)
+    res = (getattr(ulobj, 'results', None) or [None])[-1]
+    if res is not None:
+        rec.update(profile_flux=[float(x) for x in res.fluxes], profile_dloglike=[float(x) for x in res.dlogLike])
+    return ul, rec
+
+
+def upper_limits(like, n_events, emin, emax, cl, ul_index, response, flux_prof=None, src='GRB'):
+    """Upper limits of a window below the TS threshold. The GRB photon index is fixed at ul_index (-2), and every other
+    free parameter (the isotropic normalisation) is refitted. Photon flux in the analysis band (PowerLaw2 Integral).
+    - Primary, photon_flux_ul: the Fermitools profile likelihood, fermitools_profile_ul (UpperLimits.UpperLimit.compute,
+      -2 Delta lnL = 2.71 for 95%). This follows the 2nd LAT GRB catalogue (2019ApJ...878...52A Sect. 3.6: "in case of
+      a TS-value <10, we calculate the flux upper limit (95%) by profiling the likelihood function"). PI decisions,
+      5 Dec 2026: the profile limit, from the existing tool.
+    - Second, photon_flux_ul_bayes: the Fermitools Bayesian limit, UpperLimits.UpperLimit.bayesianUL, or
+      IntegralUpperLimit.calc_int for a window with no events (unchanged).
+    If compute fails, the Bayesian value becomes the primary, with a warning. If both fail: RuntimeError.
+    The engine's own profile grid (flux_profile, kept for the decay fit) gives a cross-check,
+    photon_flux_ul_profile_grid. Returns (fields of the window result, warnings); the caller restores the fit state."""
+    import numpy as np
+    from LikelihoodState import LikelihoodState
+    warnings = []
+    fields = dict(UL_index=ul_index, UL_confidence=cl)
+    p = like[src].funcs['Spectrum'].getParam('Index')
+    p.setValue(ul_index)
+    p.setFree(False)
+    like.syncSrcParams(src)
+    bayes, bayes_err = None, None
+    if n_events == 0:
+        norm = like.normPar(src)
+        norm.setScale(1. / response)
+        norm.setBounds(0., 1e6)
+        norm.setValue(0.)
+        norm.setError(0.)
+        like.syncSrcParams(src)
+        method = 'pyLikelihood IntegralUpperLimit.calc_int (zero events)'
+        try:
+            import IntegralUpperLimit
+            bayes, _ = IntegralUpperLimit.calc_int(like, src, cl=cl, skip_global_opt=True, freeze_all=True,
+                                                   emin=emin, emax=emax)
+        except Exception as exc:
+            bayes_err = repr(exc)
+    else:
+        _, ulfit = robust_fit(like)
+        fields['UL_fit_optimizer'] = ulfit['optimizer']
+        method = 'pyLikelihood UpperLimits.bayesianUL'
+        try:
+            import UpperLimits
+            bayes, _ = UpperLimits.UpperLimits(like)[src].bayesianUL(emin=emin, emax=emax, cl=cl)
+        except Exception as exc:
+            bayes_err = repr(exc)
+    if bayes is not None and not (np.isfinite(bayes) and bayes > 0):
+        bayes, bayes_err = None, f'invalid UL {bayes}'
+    efac = _energy_flux_factor(emin, emax, ul_index)
+    if bayes is not None:
+        fields.update(photon_flux_ul_bayes=float(bayes), energy_flux_ul_bayes=float(bayes) * efac * MEV_ERG,
+                      UL_method_bayes=method)
+    else:
+        fields.update(photon_flux_ul_bayes=None, energy_flux_ul_bayes=None,
+                      UL_method_bayes=f'{method} failed: {bayes_err[:200]}')
+        warnings.append(f'upper limit: the Bayesian value failed ({bayes_err[:120]})')
+    state = LikelihoodState(like)
+    try:
+        ul, rec = fermitools_profile_ul(like, src, emin, emax, cl, step_flux=1.0 / response)
+        rec['status'] = 'ok'
+    except Exception as exc:
+        ul, rec = None, dict(status='failed', tool=UL_TOOL, error=repr(exc)[:300])
+    finally:
+        state.restore()
+    fields['UL_profile'] = rec
+    if ul is not None:
+        fields.update(photon_flux_ul=ul, energy_flux_ul=ul * efac * MEV_ERG, UL_method=UL_TOOL,
+                      UL_method_detail=f"Fermitools profile likelihood: -2 Delta lnL = {rec['minus2_delta_loglike']:.2f} "
+                                       f"above the best fit, index fixed at {ul_index:g}, other free parameters refitted")
+    elif bayes is not None:
+        fields.update(photon_flux_ul=float(bayes), energy_flux_ul=float(bayes) * efac * MEV_ERG,
+                      UL_method=f"{method} (fallback: {UL_TOOL} failed: {rec['error'][:150]})")
+        warnings.append(f'upper limit: Bayesian value used; {UL_TOOL} failed')
+    else:
+        raise RuntimeError(f"both upper limits failed: {UL_TOOL}: {rec['error'][:150]}; {method}: {bayes_err[:150]}")
+    fp = flux_prof or {}
+    if fp.get('status') == 'ok':
+        fields['photon_flux_ul_profile_grid'] = profile_upper_limit(fp, cl)
+    return fields, warnings
 
 
 def profile_upper_limit(fp, cl=0.95):

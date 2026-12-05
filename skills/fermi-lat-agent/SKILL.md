@@ -28,6 +28,7 @@ analysis:
   catalog_xml: path to a 4FGL XML
   windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
   binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
+  # scheme bblocks: astropy bayesian_blocks(fitness='events', p0: 1e-3) on all selected events (bb_input)
 evolution: {t0_met: ..., t0_source: "...", flux_kind: photon}  # optional decay T0 (else event T0); photon | energy
 reference: {table: reference.ecsv, label: "..."}       # optional; columns name,t0,t1,TS,index,index_err,flux,flux_err
 ```
@@ -109,7 +110,8 @@ independent of the decay T0), with the catalogue uncertainty (t2 - t1)/2 and the
 its P: the onset depends on the binning, so report the window with it. LAT T05/T95/T90 from the P-weighted (and effective-area corrected) cumulative
 distribution: related to, not the same as, the 1st-catalogue estimator; errors are conditional on the analysed
 windows. T95 is a lower limit while the last window is a detection. Weak sources give 'unavailable', not a crash.
-Position: TS maximised over RA/Dec with photons > 200 MeV (bias near 100 MeV), statistical radii only.
+Position: Fermitools gtfindsrc with photons > 200 MeV (bias near 100 MeV); radius = gtfindsrc's, or the gttsmap 90% contour
+where the parabolic check fails; `radius_reliable: false` means do not quote it. Statistical radii only.
 VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization.json'));print(l['offset_from_request_deg'],l['stat_radii_deg']['0.9'])"` (offset vs r90)
 
 ## Phase 6b — soft component (`soft`)
