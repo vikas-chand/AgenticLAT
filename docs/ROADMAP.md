@@ -11,6 +11,8 @@ Planned work after the version described in the paper, in the order the PI set (
   flags 3 of 28 paper runs).
 - A warning when the good time ends at a limb crossing, suggesting the limb option.
 - A run with a requested window that has no exposure completes with that window flagged instead of failing the report.
+- Bayesian blocks on the photon arrival times as an automatic binning option (the scheme of the PI's earlier
+  single-burst analyses; today such windows are supplied in the request).
 - Revalidation on the ten-burst pilot.
 
 ## 2. The fast-component afterglow search (paper 2)

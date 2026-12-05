@@ -142,7 +142,7 @@ applications include high-energy physics workflows \citep{2025arXiv251215867M}, 
 and ROOT-based analysis \citep{2026arXiv260517318D}, while a multi-agent pipeline for high-energy astrophysics addresses
 provenance and verification \citep{2026arXiv261105251Z}. AstroGenesis \citep{2026arXiv260928579S} combines literature, data
 retrieval and modelling agents for astrophysical research. For Astro-COLIBRI, an open parser \citep{2026PASP..138k4505S}
-extracts measurements from GCN Circulars with language models and audits them by hand. \citet{2026arXiv261123334B}
+extracts measurements from \chg{GRB Coordinates Network (GCN)} Circulars with language models and audits them by hand. \citet{2026arXiv261123334B}
 discusses the role of coding agents in research.
 % src: notes/WRITING_examples_agent_papers.md (content of the three model papers)
 
@@ -151,8 +151,7 @@ agents such as Claude Code, Codex and Gemini CLI; we tested the first two. A res
 analysis in plain language, and the coding agent uses LATENT to analyse the burst and report the results. A
 Python engine built on the Fermitools performs the standard analysis, skill files guide the scientific
 decisions, and executable checks enforce part of those instructions. A LAT expert approves the skill files
-when they are written or revised, not during individual runs. LATENT analyses fixed-position point-source
-transients, one event per run; repeated runs can cover a sample. Here we demonstrate its use on GRBs.
+when they are written or revised, not during individual runs. Here we demonstrate its use on GRBs.
 % src: README.md; AGENTS.md; skills/fermi-lat-agent/SKILL.md (pitfalls cite 2013ApJS..209...11A Sect. 3.2 and
 % 2019ApJ...878...52A; defaults labelled "2nd LAT GRB catalogue"; GRB 260226A and GRB 190114C pitfalls);
 % docs/PLUGIN_CONTRACT.md (detection rule: 2019ApJ...878...52A Sect. 3.3; onset error: Sect. 3.6);
@@ -161,7 +160,8 @@ transients, one event per run; repeated runs can cover a sample. Here we demonst
 % described as derived from the catalogs or the published analyses (they refer to the catalogs, Sect. 2.1);
 % coordinator, 5 Dec: ChatGPT's sentence on refusals, checksums and recorded sources dropped (Sect. 2 covers it)
 
-LATENT analyses fixed-position LAT transients on a user's request, for new or archival events. We test which
+\chg{LATENT analyses fixed-position point-source LAT transients on a user's request, for new or archival events,
+one burst at a time; runs can be looped over a sample.} We test which
 published results LATENT reproduces, which failures it catches and how its results depend on analysis choices.
 % v13: PI decision (b), 5 Dec: LATENT is request-driven; no automatic notice listener, no analysis "before a
 % researcher examines the data"; wording of this paragraph set by the PI via the coordinator (5 Dec)
@@ -189,8 +189,9 @@ request to the report.
 LATENT supplies instructions, tools and a command to coding agents that read files and execute shell
 commands. Its first layer, the Python engine, implements the standard analysis. The second consists of skill
 files documenting the defaults, their interpretation and known pitfalls; a LAT expert approves them when they
-are written or revised, not during runs. The skills refer to the catalogs for the background treatment and to
-2FLGC for the detection rule. The third layer comprises checks enforcing part of the instructions. Thus the
+are written or revised, not during runs. \chg{The skills refer to the first and second Fermi-LAT GRB catalogs
+(1FLGC and 2FLGC; \citealt{2013ApJS..209...11A, 2019ApJ...878...52A}) for the background treatment and to 2FLGC for
+the detection rule.} The third layer comprises checks enforcing part of the instructions. Thus the
 method resides in the engine and skills rather than being reconstructed by the language model.
 % src: skills/fermi-lat-agent/SKILL.md (pitfalls: "both LAT GRB catalogues ... (2013ApJS..209...11A Sect. 3.2;
 % 2019ApJ...878...52A)"; defaults "2nd LAT GRB catalogue"; GRB 260226A, GRB 190114C pitfalls); docs/PLUGIN_CONTRACT.md
@@ -203,8 +204,9 @@ through their skill mechanisms; other agents can read the general instructions i
 
 
 Figure~\ref{fig:roles} shows the division of responsibilities and the safeguards. The coding agent translates the researcher's request, invokes the engine and
-reports its results. The skill instructs the coding agent to ask the researcher before changing a method
-default, such as the background treatment, exposure, binning or $T_0$. The engine executes accepted requests
+reports its results. \chg{The coding agent asks the researcher only to clarify a request before the run, for
+example when the request asks for a method other than the default background treatment, exposure, binning or
+$T_0$; the run itself asks nothing.} The engine executes accepted requests
 without further approval and stops on a refusal or terminal failure.
 % src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md
 % v13: the sentence on asking before a change of method default keeps the v12 wording (an instruction, not a
@@ -268,8 +270,7 @@ isotropic normalisation; a sensitivity statistic, not used for detection} \\[3mm
 fixed before the fit (adapted from 2FLGC)} \\[3mm]
 \cell[1.55cm]{Exposure} & \cell[6.3cm]{Direct integration of the spacecraft history; 1-s pointing file when given;
 livetime cube on the 1-s rows for long spans} \\[3mm]
-\cell[1.55cm]{Time origins} & \cell[6.3cm]{Windows: \sw{event.t0\_met}; timing: GBM trigger; decay:
-\sw{evolution.t0\_met}, else the event origin} \\[3mm]
+\cell[1.55cm]{Time origins} & \cell[6.3cm]{\chg{GBM trigger time (also the default origin of the decay fit)}} \\[3mm]
 \hline
 \end{tabular}
 \tablecomments{$P$: probability that a photon comes from the burst. The upper-limit
@@ -384,7 +385,9 @@ then merges adjacent grid bins until each contains at least $N$ of these photons
 corresponding to one photon per free parameter (index, normalisation and isotropic normalisation). The
 higher minima for brighter bursts, the parent-window construction and the 20-per-decade grid are our
 implementation choices rather than the catalogue procedure; the complete adaptive scheme has not been tested
-with injected light curves.
+with injected light curves. \chg{A simpler scheme groups every $N$ consecutive photons with $P>0.9$ into a bin, and
+windows from any other method, such as Bayesian blocks on the photon arrival times \citep{2013ApJ...764..167S}, can be
+supplied in the request; our earlier analysis of GRB~260226A used such blocks.}
 % src: docs/PLUGIN_CONTRACT.md (binning defaults); paper/FermiLATAgent_paper_v2.tex lines 510-513 (unit tests);
 % src/agenticlat/binning.py (choose_n: 3 if n_hp < 100 else (5 if n_hp < 300 else 10));
 % notes/REVIEW3_round3_adjudication.md (question c: catalogue-inspired); 2FLGC Sect. 3.6.2 (merge until >= 3 events
