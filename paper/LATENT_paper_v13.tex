@@ -175,13 +175,13 @@ S1 holds the cadence and convergence tests, the experiments and their settings, 
 % v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
 
 % ---------------------------------------------------------------------------
-\section{Agent Design} \label{sec:design}
+\section{System Overview} \label{sec:design}
 
 We first describe the three layers of LATENT and the division of responsibility among them, then the analysis
 method and the measurements of the engine and its provenance checks, and finally follow one analysis from the
 request to the report.
 
-\subsection{The three layers and the division of responsibility} \label{sec:harness}\label{sec:roles}
+\subsection{Architecture} \label{sec:harness}\label{sec:roles}
 % v13: v12 Sects. 3.1 ("Three layers") and 3.2 ("Division of responsibility and three kinds of safeguard") merged, with
 % Figure 1; the paragraph on use without a coding agent moved to Sect. 2.5.4
 
@@ -233,7 +233,7 @@ a result returned. An accepted request runs without approval steps; a change of 
 % analyses we reproduce" replaced by "approved by a LAT expert when written or revised" (PI decision (a)); caption:
 % the three forward pointers (Sects. 2.4, 3.1, 2.5.3) removed by the PI's style rule, text otherwise unchanged
 
-\subsection{The analysis method} \label{sec:contract}
+\subsection{Analysis method} \label{sec:contract}
 % v13: v12 Sect. 2 ("Analysis Contract"); its subsections 2.1-2.4 are paragraphs of 2.2 without headings (PI, 5 Dec,
 % second set), each keeping its label; "contract" removed (PI decision (c)); labels sec:contract and tab:contract kept
 
@@ -522,7 +522,7 @@ Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burs
 % direct); runs/pilot_v8/requests/*.json (exposure cube with gll_1s_weekly_<bn>.fits); src/agenticlat/report.py (warning since
 % ef404e1: "fluxes are sensitive to the spacecraft-file cadence ... differed by up to 27% from the 1-s reference")
 
-\subsection{The user journey} \label{sec:journey}
+\subsection{Workflow} \label{sec:journey}
 % v13: v12 Sects. 3.4-3.6 now 2.5.1-2.5.3; 2.5.4 is the last paragraph of v12 Sect. 3.1 (use without a coding agent)
 
 \paragraph{Before the analysis.} \sublabel{sec:before}
@@ -570,7 +570,7 @@ agent; the repository gives installation instructions and examples.}\sublabel{se
 % 5 Dec)
 
 % ---------------------------------------------------------------------------
-\section{Agent Reliability} \label{sec:reliability}
+\section{Reliability} \label{sec:reliability}
 
 The behaviour of a coding agent depends on the sequence of decisions made by its language model, and
 identical requests need not lead to identical actions or answers. Indeed, in our development pilot the two
@@ -640,7 +640,7 @@ of itself \citep{2026arXiv261105251Z}.}
 % src: notes/REVIEW2_referee_adjudication.md (status of item 1); notes/REVIEW_20261129_adjudication.md (#2, #20);
 % notes/REVIEW2_referee_adjudication.md (implementation status: verify on copied runs)
 
-\subsection{Written instructions and the Stop hook} \label{sec:instructions}\label{sec:hook}
+\subsection{Instructions and the Stop hook} \label{sec:instructions}\label{sec:hook}
 
 The general agent instructions (\sw{AGENTS.md}) and the skill require the use of the Fermitools through the
 launcher, permission for downloads and deviations from method defaults, respect for refusals and finished
@@ -671,7 +671,7 @@ not been tested in a benchmark pass.
 % "Non-managed hooks must be reviewed and trusted before they run"). Table S2 of Supplement S1 (no Stop hook at f311066).
 
 % ---------------------------------------------------------------------------
-\subsection{Testing the safeguards} \label{sec:safeguard-tests}
+\subsection{Tests of the safeguards} \label{sec:safeguard-tests}
 
 \subsubsection{Failure handling} \label{sec:val-failures}
 
@@ -693,7 +693,7 @@ subsequently fixed (Supplement S1, Sect.~S5).
 % bench_agent/RESULTS_p3.md (engine defects: stale fits written into the same folder, 4873d63; localization without
 % free parameters, c039f3d; both rows of Supplement Table S5)
 
-\subsubsection{The coding agent: a development pilot} \label{sec:val-agent}
+\subsubsection{Agent-behaviour pilot} \label{sec:val-agent}
 
 We designed 23 cases to examine the behaviour of the coding agent, comprising 11 planted faults, 6 controls
 without the fault and 6 requests in plain language. For the latter, an automatic check compares selected
@@ -772,7 +772,7 @@ further pass is needed to test the repaired harness and the Stop hook.
 % src: notes/AGENT_BENCHMARK_results.md (46 anonymised packets; key kept separately); bench_agent/human_scoring.py;
 % bench_agent/RESULTS_p3.md
 
-\section{Showcase Analyses} \label{sec:examples}
+\section{Example Analyses} \label{sec:examples}
 
 The following examples illustrate three uses of LATENT: reproducing a published analysis, identifying a
 sustained soft spectrum in an automatic analysis of the same burst, and analysing a new burst without
@@ -801,7 +801,7 @@ hides.}
 % summary.json: index_fixed S1_00, index_at_bound S1_09); value check PASS, 14 bins, median plotted flux ratio = summary
 % median_flux_ratio 1.0623, max |index difference| of the 12 filled points = max_abs_index_diff_sigma 0.3682
 
-\subsection{GRB 260226A in published bins: a benchmark} \label{sec:ex-benchmark}
+\subsection{Benchmark: GRB 260226A in published bins} \label{sec:ex-benchmark}
 
 GRB~260226A is among the brightest LAT bursts, with GBM trigger time MET 793795080.958. \citet{2026arXiv260726129B}
 report the 0.1--1\,GeV energy flux, photon index and TS in 14 LAT bins; we analyse the burst using their
@@ -834,7 +834,7 @@ although the full cause of the difference remains unknown.
 % bin/agenticlat verify (run_status None); examples/Banerjee2026_GRB260226A/request_galfixed.json, request_bkgfixed.json
 
 
-\subsection{GRB 260226A: a sustained soft spectrum found automatically} \label{sec:ex260226}
+\subsection{A sustained soft spectrum in GRB 260226A} \label{sec:ex260226}
 
 For the automatic analysis of GRB~260226A, the request specified a span of 0--2500\,s without prescribing
 the bins. The window and photon times are measured from the rounded trigger in the event file, MET
@@ -976,7 +976,7 @@ The onset, duration, highest-energy photon and position are reported in Suppleme
 % src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
 % localization)
 
-\subsection{GRB 261029A: an analysis from the trigger time and position} \label{sec:ex261029}
+\subsection{GRB 261029A from its trigger time and position} \label{sec:ex261029}
 
 We specified the GBM trigger time (mission elapsed time, MET, 814930028.806\,s), the position, the event
 file and weekly 1-s pointing file, a span of 0--30\,ks and an ROI of $10^\circ$, leaving the choice of bins
@@ -1069,7 +1069,7 @@ references, the combined errors do not represent independent measurements.
 % v12: Table 3 defined after the Sect. 7 introduction, which first refers to it.
 \begin{table*}[t]
 \centering
-\caption{The ten-burst pilot against the LAT GRB catalog (engine ef404e1; weekly 1-s pointing, livetime-cube exposure).}
+\caption{Comparison of ten bursts with the LAT GRB catalog (engine ef404e1; weekly 1-s pointing, livetime-cube exposure).}
 \label{tab:pilot}
 \footnotesize
 \setlength{\tabcolsep}{3.2pt}
@@ -1101,7 +1101,7 @@ run partial (one parent window failed).}
 % files on 5 Dec
 
 
-\subsection{Does the agent reproduce an analysis with matched settings?} \label{sec:val-numerical}
+\subsection{Matched settings} \label{sec:val-numerical}
 
 We first compare the analysis of GRB~261029A with an earlier analysis under the same nominal settings,
 including its windows and 30-s spacecraft file; this does not test the effect of the
@@ -1142,7 +1142,7 @@ short windows consistent with the effect of the spacecraft-file cadence (Supplem
 % src: runs/v8/GRB260226A_bb/report/comparison.ecsv; the paragraph with its numbers moved in v11 to Supplement S1, Sect. S7.
 
 
-\subsection{Does it reproduce the LAT GRB catalog? A ten-burst pilot} \label{sec:val-pilot}
+\subsection{Comparison with the LAT GRB catalog} \label{sec:val-pilot}
 
 The LAT GRB catalog gives TS, photon flux and index in three windows (GBM, LAT and BEST), as well as onset
 and end times, $T_\mathrm{LAT,0}$ and $T_\mathrm{LAT,1}$, defined by the first and last photons with $P>0.9$
@@ -1238,7 +1238,7 @@ localization radius.
 % ROI); runs/v8/bn190114873_catalog_limb/report/comparison.ecsv and summary.json (warnings: isotropic at 10); the full
 % paragraph moved in v11 to Supplement S1, Sect. S10.
 
-\subsection{Is the decay fit numerically converged?} \label{sec:val-convergence}
+\subsection{Convergence of the decay fit} \label{sec:val-convergence}
 
 For the automatic analysis of GRB~260226A we refitted the decay using only the even or the odd points in
 each flux profile and twenty random starts. The fits recover the same broken power law within its errors,
@@ -1251,7 +1251,7 @@ consistency rather than the calibration of the intervals or the adequacy of the 
 % v10 Sect. 7.1 (runs/v8/GRB260226A_auto/report/photons_summary.json sum_P 704.071; lightcurve.ecsv sum Npred 704.044).
 
 
-\subsection{Are the method thresholds calibrated?} \label{sec:val-calibration}
+\subsection{Calibration of the thresholds} \label{sec:val-calibration}
 
 \paragraph{Soft-spectrum screen.} For all three GRB~260226A binnings, none of the redraws reached the
 observed score, yielding the minimum plus-one conditional Monte Carlo tail probability of
@@ -1310,7 +1310,7 @@ independent test (Section~\ref{sec:ex260226}).
 % early index 9.5 to 1.8 and late index 1.27-1.73 over the T0 shifts) stays in Sects. 1, 4.2, 5.2, 5.7 and 7.
 
 
-Among the eleven bursts with automatic light-curve bins (the two showcase bursts and nine pilot bursts), the
+Among the eleven bursts with automatic light-curve bins (the two example bursts and the nine catalogue bursts), the
 profile-likelihood fits prefer a BPL for six and a PL for five, with four BPLs retained under the AICc check
 of Section~\ref{sec:decay}. Excluding the partial GRB~090510 run, whose bins omit the photons of a failed
 parent window, leaves five BPL preferences among ten bursts (three under AICc). For the pilot bursts, the
