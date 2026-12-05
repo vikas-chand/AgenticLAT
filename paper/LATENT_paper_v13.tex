@@ -816,6 +816,25 @@ developed the screen on this burst, the result is not an independent test.
 % trials n_exceed 0 of 10000; false_flag_rate_at_null 0.1681); notes/REVIEW3_round3_adjudication.md (question 3:
 % p = 1e-4 plus-one, 95% UL 3e-4)
 
+The profile fit prefers a broken power law for the flux evolution after the peak (Figure~\ref{fig:260226}(a),
+Table~\ref{tab:decay}). Taking the GBM trigger as $T_0$, the profile fit gives
+$\alpha_1=7.61\pmud{0.92}{1.19}$, a break at $32.9\pmud{2.9}{1.4}$\,s and
+$\alpha_2=1.633\pmud{0.078}{0.101}$, with an AIC improvement of 195 over the PL. The early index is
+particularly sensitive to the assumed origin: when it is shifted from $-11.3$ to $+20.4$\,s, $\alpha_2$
+remains between 1.27 and 1.73 whereas $\alpha_1$ falls from 9.5 to 1.8 (Figure~\ref{fig:260226}(d)). The
+other two configurations in Table~\ref{tab:decay} also differ in energy band, event class or detection
+threshold, so their values of $\alpha_1$ (9.63 and 8.15) reflect these differences as well as the binning.
+In the automatic run, shifting $T_0$ by $-2.3$\,s increases $\alpha_1$ only from 7.61 to 7.81. The $\chi^2$
+comparator gives $\alpha_2=1.544$, a difference of 0.09 from the profile fit, comparable to its statistical
+error. Its BPL has a $\chi^2$ of 31.9 for 18 degrees of freedom; the AIC preference alone does not establish
+an adequate fit.
+% src: runs/v8/GRB260226A_auto/summary.json (decay; T0_scan_range; chi2_fit);
+% runs/v8/GRB260226A_auto/report/evolution.json (t0_scan alpha1 9.50 .. 1.76; adequacy chi2 31.87, dof 18;
+% t0_scan: alpha1 7.81 at shift -2.26 s); runs/v8/GRB260226A_bb/summary.json (alpha1 9.631; T0_decay_MET
+% 793795080.958, GBM trigger); examples/GRB260226A/request.json (ts_detect 25); examples/Banerjee2026_GRB260226A/request.json
+% (0.1-1 GeV, p8_transient020, ts_detect 9); runs/v8/Banerjee_bins/summary.json
+
+
 All 17 bins refitted with curved models prefer \sw{PowerLaw2}. The integrated spectrum instead prefers \sw{PLSuperExpCutoff}
 with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$, nominally $2.0\sigma$), index $-2.6\pm0.9$
 and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. \sw{BrokenPowerLaw2} gives
@@ -838,28 +857,11 @@ index. Our LAT-only analysis therefore cannot establish an association with the 
 % src: Banerjee et al. 2026, arXiv:2607.26129v1 (abstract; "spectral peak at ~15-60 MeV"; "After a break at T0 + 65 s,
 % the decline steepens to an ultra-fast t^-2.8 decay"; "revealed only when the MeV data are included")
 
+
+
 The onset, duration, highest-energy photon and position are reported in Supplement S1, Sect.~S1.
 % src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
 % localization)
-
-The profile fit prefers a broken power law for the flux evolution after the peak (Figure~\ref{fig:260226}(a),
-Table~\ref{tab:decay}). Taking the GBM trigger as $T_0$, the profile fit gives
-$\alpha_1=7.61\pmud{0.92}{1.19}$, a break at $32.9\pmud{2.9}{1.4}$\,s and
-$\alpha_2=1.633\pmud{0.078}{0.101}$, with an AIC improvement of 195 over the PL. The early index is
-particularly sensitive to the assumed origin: when it is shifted from $-11.3$ to $+20.4$\,s, $\alpha_2$
-remains between 1.27 and 1.73 whereas $\alpha_1$ falls from 9.5 to 1.8 (Figure~\ref{fig:260226}(d)). The
-other two configurations in Table~\ref{tab:decay} also differ in energy band, event class or detection
-threshold, so their values of $\alpha_1$ (9.63 and 8.15) reflect these differences as well as the binning.
-In the automatic run, shifting $T_0$ by $-2.3$\,s increases $\alpha_1$ only from 7.61 to 7.81. The $\chi^2$
-comparator gives $\alpha_2=1.544$, a difference of 0.09 from the profile fit, comparable to its statistical
-error. Its BPL has a $\chi^2$ of 31.9 for 18 degrees of freedom; the AIC preference alone does not establish
-an adequate fit.
-% src: runs/v8/GRB260226A_auto/summary.json (decay; T0_scan_range; chi2_fit);
-% runs/v8/GRB260226A_auto/report/evolution.json (t0_scan alpha1 9.50 .. 1.76; adequacy chi2 31.87, dof 18;
-% t0_scan: alpha1 7.81 at shift -2.26 s); runs/v8/GRB260226A_bb/summary.json (alpha1 9.631; T0_decay_MET
-% 793795080.958, GBM trigger); examples/GRB260226A/request.json (ts_detect 25); examples/Banerjee2026_GRB260226A/request.json
-% (0.1-1 GeV, p8_transient020, ts_detect 9); runs/v8/Banerjee_bins/summary.json
-
 
 \subsection{GRB 261029A: rapid response from the trigger time and position} \label{sec:ex261029}
 
