@@ -1,0 +1,1645 @@
+% ===========================================================================
+% LATENT: draft v13, 2026-12-05. The main text is ChatGPT's ApJ-prose rewrite of v12
+% (review/chatgpt_v12_rewrite/LATENT_paper_v12_ApJ_prose.tex), checked against v12 by script for numbers, citations,
+% refs, labels and src comments, with the failing sentences kept in their v12 wording. Applied on top: the PI's later
+% decisions (skill files approved by a LAT expert when written or revised, not "derived from" the catalogs; LATENT is
+% request-driven, no notice listener; no "contract" in the prose) and the PI's final structure (Sect. 2 Agent design =
+% layers and responsibility, analysis method, measurements, provenance, user journey; Sect. 6 Results; no Conclusions).
+% Whole subsections moved with their text, labels, floats and src comments. Two PI style rules applied throughout
+% except the abstract: no section numbers of cited papers (also in Appendix B, Table 5) and no forward pointers to our
+% own sections outside the organisation paragraph (also in the Figure 1 and Table 1 captions and the PI's chng[2]).
+% Figure 1 rebuilt as figures/v13/fig_architecture.pdf (one bullet, PI decision (a)). Second set of PI decisions:
+% Sect. 2.2 without sub-headings (labels on the paragraphs), Sect. 2.3 with run-in \paragraph headings, "source model"
+% for "sky model", the TS-sensitivity paragraph in the PI's wording, the data paragraph without its download sentence.
+% The abstract waits for the last pass. Numbers unchanged. Change list paper/CHANGES_v12_to_v13.md.
+% LATENT: draft v12, 2026-12-05. v11 with the final trim chosen by the PI: Table 6 (decay of the showcase and pilot
+% bursts) and Table 3 (comparisons with other analyses) moved to Supplement S1 (Sects. S13 and S12, Tables S8 and S7);
+% Figs. 3 and 4 merged into one figure* (paper/scripts/fig_260226A_lightcurve_decay.py, value checks in
+% paper/figures/v12/value_checks.txt); floats placed near their first reference. Numbers unchanged. Change list
+% paper/CHANGES_v11_to_v12.md.
+% LATENT: draft v11, 2026-12-05. v10 cut to a 13-14-page main text by the PI-approved plan paper/V10_CUT_OUTLINE.md
+% (the paper holds what stays true tomorrow; what will change lives in the repository). Moved text keeps its numbers
+% and "% src:" comments; the cut text stays in v10 and git. Change list paper/CHANGES_v10_to_v11.md.
+% LATENT: draft v10, 2026-12-05. v9 with the figures and captions rebuilt: one script per figure in paper/scripts/
+% (fig_*.py, PlotHelper style plot_style.py, value checks against the run products in paper/figures/v10/value_checks.txt;
+% rebuild all with paper/scripts/make_v10_figures.py), Figure 1 redrawn as paper/figures/v10/fig_architecture.tex;
+% captions written with CaptionHelper. Text, tables and numbers unchanged. Change list paper/CHANGES_v9_to_v10.md.
+% LATENT: draft v8, 2026-12-05. v7 with the pilot rerun on the paper's engine (runs/pilot_v8, commit ef404e1), the
+% AICc and localization checks, the Banerjee decay check and the tracker leftovers; change list paper/CHANGES_v7_to_v8.md.
+% Earlier versions are unchanged. Every number comes from a file in the repository; the file behind it is named in a
+% "% src:" comment after the paragraph, table or figure that holds it. Paper runs: runs/v8/<run>/ (runs/v8/COMMIT.txt,
+% runs/v8/STATUS.txt); the GRB 261029A limb-mode check: runs/v8/GRB261029A_auto_limb; catalogue pilot: runs/pilot_v8/.
+% No \tbu value remains; \finaltrue below prints any that a later pass adds in black.
+% ===========================================================================
+\documentclass[twocolumn]{aastex701}
+\usepackage{placeins}  % v12: \FloatBarrier before the references
+
+
+\newcommand{\sw}[1]{\texttt{\small #1}}
+\newcommand{\cell}[2][3.9cm]{\parbox[t]{#1}{\raggedright #2}}
+\newcommand{\fla}{LATENT}
+\newcommand{\pmud}[2]{^{+#1}_{-#2}}
+% \todo marks a decision left to the PI (software availability only).
+\newif\iftodo \todotrue
+\newcommand{\todo}[1]{\iftodo\textcolor{red}{\textbf{[TODO: #1]}}\fi}
+% \tbu marks a number that a coming rerun will set (see the header). \finaltrue prints it as plain text.
+\newif\iffinal \finalfalse
+\newcommand{\tbu}[1]{\iffinal#1\else\textcolor{orange}{#1\textsuperscript{[v8]}}\fi}
+% \chg marks text approved in the PI's paragraph-wise read (5 Dec 2026); blue in drafts, black with \finaltrue.
+\newcommand{\chg}[1]{\iffinal#1\else\textcolor{blue}{#1}\fi}
+% v13: \sublabel{key} labels a run-in \paragraph of a subsection with the subsection number (a plain \label after
+% \paragraph gives 2.3.0.0 in aastex701); used for the measurement paragraphs of Sect. 2.3.
+\makeatletter
+\newcommand{\sublabel}[1]{{\protected@edef\@currentlabel{\thesubsection}\label{#1}}}
+\makeatother
+
+\shorttitle{LATENT: a Fermi-LAT agent for transients}
+\shortauthors{[Authors]}
+\submitjournal{ApJ}
+
+\begin{document}
+
+\title{LATENT: A Fermi-LAT AI Agent for Transient Events}
+
+\author{Vikas Chand}
+\affiliation{[Affiliation to be added]}
+\email{[email to be added]}
+
+\author{Khushboo Sharma}
+\affiliation{[Affiliation to be added]}
+\email{[email to be added]}
+
+\author{collaborators (to be confirmed)}
+\affiliation{[Affiliations of collaborators to be added]}
+\email{[to be added]}
+
+\begin{abstract}
+Analyses of transient events with the \textit{Fermi} Large Area Telescope (LAT) require choices about time bins and
+background treatment, and published analyses do not always state them. We present LATENT, a Fermi-LAT AI agent for
+transient events that guides coding agents, such as Claude Code and Codex, through analyses of LAT event and
+spacecraft files. A Python engine built on the Fermitools performs the standard analysis. Skill files derived from the
+LAT gamma-ray burst (GRB) catalogs guide scientific decisions. Executable checks reject inconsistent requests and bind
+products to their inputs with checksums. The engine bins light curves by fitted photon source probabilities,
+reports spectral curvature as a model preference, fits flux decay with summed profile likelihoods and screens
+for sustained soft spectra. We demonstrate it on GRBs. For GRB~261029A, a scripted engine run with no prescribed time
+bins produced verified products 7.3 minutes after the data check; the time excludes data retrieval (the data were on
+disk), request writing and any coding-agent session. In GRB~260226A the screen, developed on this burst, flagged a
+sustained soft spectrum. Across 28 windows of ten bursts in the second LAT GRB catalog, the median photon flux ratio
+is 1.006 (27 windows detected in both) and the indices agree within $0.53\sigma$. The median test statistic (TS) ratio
+is 0.81 and moves toward unity when LATENT constrains the isotropic background. With the settings of an earlier
+analysis, LATENT reproduces its fluxes within 0.6\%. We aim to analyse new fixed-position LAT transients before human
+examination.
+\end{abstract}
+% Abstract word count: see the report (counted with LaTeX commands removed; $...$ counted as one word).
+% src: runs/v8/GRB261029A_auto/check_data.json (utc 10:22:13Z) and summary.json (made_utc 10:29:32Z; verify in
+% runs/v8/GRB261029A_auto.log, file time 10:29:32Z): 7.3 min; runs/v8/GRB260226A_auto/report/soft_component.json (flagged); runs/pilot_v8/compare/
+% catalog_summary.json (n_windows 28, n_bursts 10, median_flux_ratio 1.0058, n_flux 27, median_TS_ratio 0.8115);
+% runs/pilot_v8/compare/catalog_windows.ecsv (max |index_diff_sigma| 0.5318, GRB 130427A LAT);
+% runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained);
+% runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (flux ratios 0.9969-1.0060 in the five windows detected in
+% both); pilot: runs/pilot_v8/compare/catalog_summary.json (median_flux_ratio 1.0058, n_flux 27, median_TS_ratio
+% 0.8115), catalog_windows.ecsv (max |index_diff_sigma| 0.532); TS offset with the prior: runs/pilot_v8/bn*_catalog/
+% report/lightcurve.ecsv (median 1.03, Sect. 7.3 of v11; Sect. 7.4 of v10)
+
+\keywords{Gamma-ray bursts (629) --- Gamma-ray astronomy (628) --- Astronomy data analysis (1858) ---
+Astronomy software (1855)}
+
+% ---------------------------------------------------------------------------
+\section{Introduction} \label{sec:intro}
+
+\chg{The \textit{Fermi} Large Area Telescope (LAT; \citealt{2009ApJ...697.1071A}) has detected GeV emission from 231
+gamma-ray bursts (GRBs) listed in its public catalogue \citep{2013ApJS..209...11A, 2019ApJ...878...52A}. Analysing
+these data requires expertise with the instrument and its software, and a series of scientific choices on which the
+results depend. These demands make a LAT analysis slow, and hard for researchers who do not work with LAT data every
+day.}
+% src: data/catalog/fermilgrb.csv (231 rows, the public LAT GRB catalogue table at HEASARC); chng[1] approved by the
+% PI 5 Dec 2026 (paragraph-wise read): context and gap in plain terms, catalogue statistics dropped
+
+\chg{These choices concern the exposure, the time bins and the background, and they change the answer. For
+GRB~260226A, the flux in a 1.3-s window is 27\% lower with the standard 30-s spacecraft file than with 1-s pointing
+data, and the early decay index ranges from 9.5 to 1.8 with the assumed reference time $T_0$. In short windows, the
+background treatment changes the test statistic (TS) by factors of 2--4.}
+% src: review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (BB2, 1.34 s, 0.7277 cube, 0.7301
+% direct); runs/v8/GRB260226A_auto/report/evolution.json (profile_fit.t0_scan alpha1 9.50 .. 1.76);
+% notes/REVIEW_20261129_adjudication.md (isotropic-bound table; TS 2-4x lower with bounds [0.001, 1000]);
+% chng[2] approved by the PI 5 Dec 2026 (the binning example 7.6 vs 9.6 stays in Sect. 6)
+% v13: the three forward pointers (Sections 5.2, 4.2 and 2.2 of v13) removed by the PI's style rule (no forward
+% pointers outside the organisation paragraph); the text is otherwise the PI's chng[2]
+
+\chg{The Fermitools \citep{2019ascl.soft05011F} provide the analysis software, and packages such as fermipy
+\citep{2017ICRC...35..824W}, Enrico \citep{2013ICRC...33.2784S}, easyFermi \citep{2022A&C....4000609D} and 3ML
+\citep{2015arXiv150708343V} make it easier to use. These tools still leave the scientific choices to the analyst, and
+with them the checks that each choice was applied. An AI agent could carry out this routine work, provided that the
+method is written down and its execution is checked.}
+% chng[5] approved by the PI 5 Dec 2026: the discovery and alert pipelines (neutrino follow-up, LTF, ground-processing
+% searches, 2FLGC scripts, FLaapLUC) dropped from the introduction; the LTF stays in the rapid-response paragraph.
+% v13: that rapid-response paragraph (the notice listener) is deleted by PI decision (b); the aim paragraph set by the
+% PI names no notice service, so the LTF is no longer named in the prose.
+
+AI agents now write and run analysis code in physics. NuSrcAgent translates plain-language requests
+into IceCube neutrino source searches and checks the fits against specified rules \citep{2026arXiv261133324Z}. Other
+applications include high-energy physics workflows \citep{2025arXiv251215867M}, a collider measurement \citep{2025arXiv251207785G}
+and ROOT-based analysis \citep{2026arXiv260517318D}, while a multi-agent pipeline for high-energy astrophysics addresses
+provenance and verification \citep{2026arXiv261105251Z}. AstroGenesis \citep{2026arXiv260928579S} combines literature, data
+retrieval and modelling agents for astrophysical research. For Astro-COLIBRI, an open parser \citep{2026PASP..138k4505S}
+extracts measurements from GCN Circulars with language models and audits them by hand. \citet{2026arXiv261123334B}
+discusses the role of coding agents in research.
+% src: notes/WRITING_examples_agent_papers.md (content of the three model papers)
+
+We present LATENT (LAT agENT, and LAT transiENT), a Fermi-LAT analysis harness for command-line coding
+agents such as Claude Code, Codex and Gemini CLI; we tested the first two. A researcher describes the
+analysis in plain language, and the coding agent uses LATENT to analyse the burst and report the results. A
+Python engine built on the Fermitools performs the standard analysis, skill files guide the scientific
+decisions, and executable checks enforce part of those instructions. A LAT expert approves the skill files
+when they are written or revised, not during individual runs. LATENT analyses fixed-position point-source
+transients, one event per run; repeated runs can cover a sample. Here we demonstrate its use on GRBs.
+% src: README.md; AGENTS.md; skills/fermi-lat-agent/SKILL.md (pitfalls cite 2013ApJS..209...11A Sect. 3.2 and
+% 2019ApJ...878...52A; defaults labelled "2nd LAT GRB catalogue"; GRB 260226A and GRB 190114C pitfalls);
+% docs/PLUGIN_CONTRACT.md (detection rule: 2019ApJ...878...52A Sect. 3.3; onset error: Sect. 3.6);
+% bin/hooks/verify_before_report.py; .claude/settings.json; .codex/hooks.json
+% v13: PI decision (a), 5 Dec: the skill files are approved by a LAT expert when written or revised; they are not
+% described as derived from the catalogs or the published analyses (they refer to the catalogs, Sect. 2.1);
+% coordinator, 5 Dec: ChatGPT's sentence on refusals, checksums and recorded sources dropped (Sect. 2 covers it)
+
+LATENT analyses fixed-position LAT transients on a user's request, for new or archival events. We test which
+published results LATENT reproduces, which failures it catches and how its results depend on analysis choices.
+% v13: PI decision (b), 5 Dec: LATENT is request-driven; no automatic notice listener, no analysis "before a
+% researcher examines the data"; wording of this paragraph set by the PI via the coordinator (5 Dec)
+
+In Section~\ref{sec:design} we describe the design of LATENT: its three layers and the division of
+responsibility, the analysis method, the measurements, the provenance checks and the course of an analysis
+from the request to the report. Section~\ref{sec:reliability} explains the safeguards. Section~\ref{sec:examples}
+presents the benchmark, the automatic identification of a sustained soft spectrum and the rapid-response
+example, and Section~\ref{sec:validation} the validation. We summarise the results in
+Section~\ref{sec:population} and discuss the limitations and future work in Section~\ref{sec:limits}. \chg{Supplement
+S1 holds the cadence and convergence tests, the experiments and their settings, and the records of development.}
+% v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
+
+% ---------------------------------------------------------------------------
+\section{Agent Design} \label{sec:design}
+
+We first describe the three layers of LATENT and the division of responsibility among them, then the analysis
+method and the measurements of the engine and its provenance checks, and finally follow one analysis from the
+request to the report.
+
+\subsection{The three layers and the division of responsibility} \label{sec:harness}\label{sec:roles}
+% v13: v12 Sects. 3.1 ("Three layers") and 3.2 ("Division of responsibility and three kinds of safeguard") merged, with
+% Figure 1; the paragraph on use without a coding agent moved to Sect. 2.5.4
+
+LATENT supplies instructions, tools and a command to coding agents that read files and execute shell
+commands. Its first layer, the Python engine, implements the standard analysis. The second consists of skill
+files documenting the defaults, their interpretation and known pitfalls; a LAT expert approves them when they
+are written or revised, not during runs. The skills refer to the catalogs for the background treatment and to
+2FLGC for the detection rule. The third layer comprises checks enforcing part of the instructions. Thus the
+method resides in the engine and skills rather than being reconstructed by the language model.
+% src: skills/fermi-lat-agent/SKILL.md (pitfalls: "both LAT GRB catalogues ... (2013ApJS..209...11A Sect. 3.2;
+% 2019ApJ...878...52A)"; defaults "2nd LAT GRB catalogue"; GRB 260226A, GRB 190114C pitfalls); docs/PLUGIN_CONTRACT.md
+% (lat_detection: 2019ApJ...878...52A Sect. 3.3; onset_err_s: Sect. 3.6); AGENTS.md; README.md
+
+The Markdown skill specifies the inputs, outputs and commands for each phase, ending each with a
+verification command, and includes a quality checklist and known pitfalls. Claude Code and Codex load it
+through their skill mechanisms; other agents can read the general instructions in \sw{AGENTS.md}.
+% src: AGENTS.md; skills/fermi-lat-agent/SKILL.md; README.md
+
+
+Figure~\ref{fig:roles} shows the division of responsibilities and the safeguards. The coding agent translates the researcher's request, invokes the engine and
+reports its results. The skill instructs the coding agent to ask the researcher before changing a method
+default, such as the background treatment, exposure, binning or $T_0$. The engine executes accepted requests
+without further approval and stops on a refusal or terminal failure.
+% src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md
+% v13: the sentence on asking before a change of method default keeps the v12 wording (an instruction, not a
+% guaranteed behaviour; Sect. 3)
+
+\begin{figure*}[t]
+\centering
+% v10: the TikZ picture of v9 is redrawn as a standalone file (same content, NPP proposal style)
+\includegraphics[width=\textwidth]{figures/v13/fig_architecture.pdf}
+\caption{Division of responsibility in LATENT, its three layers and its three kinds of safeguard. Left: the user, who
+asks and decides on method changes, and the researcher, who sets the method defaults and reviews pull requests. Top:
+the coding agent, which writes the request, runs the engine with one command and reports from \sw{summary.json}.
+Middle: the three layers of LATENT. The skill files are written instructions; the engine does not enforce them. The
+engine enforces its own checks. The Stop hook acts only under stated conditions, sends a session back once and has not
+been tested in a benchmark pass. Bottom: an extension runs only on a complete run that verifies and joins the engine
+only through a reviewed pull request. Right: the products of a run. Solid arrows mark a request or a task, and dashed arrows
+a result returned. An accepted request runs without approval steps; a change of method default needs the user.}
+\label{fig:roles}
+\end{figure*}
+% src: AGENTS.md; docs/PLUGIN_CONTRACT.md; extensions/README.md; CONTRIBUTING.md; .claude/settings.json;
+% .codex/hooks.json; bin/hooks/verify_before_report.py (docstring: conditions, blocks once, Codex trust)
+% src (v10): paper/figures/v10/fig_architecture.tex (standalone TikZ, compiled to fig_architecture.pdf; content of the v9
+% picture and Sects. 3.1-3.5; style of the NPP proposal Figure 3, fig_harness_flow.tex)
+% v13: figures/v13/fig_architecture.tex = the v10 figure with the skill-file bullet "distilled from 1FLGC, 2FLGC and
+% analyses we reproduce" replaced by "approved by a LAT expert when written or revised" (PI decision (a)); caption:
+% the three forward pointers (Sects. 2.4, 3.1, 2.5.3) removed by the PI's style rule, text otherwise unchanged
+
+\subsection{The analysis method} \label{sec:contract}
+% v13: v12 Sect. 2 ("Analysis Contract"); its subsections 2.1-2.4 are paragraphs of 2.2 without headings (PI, 5 Dec,
+% second set), each keeping its label; "contract" removed (PI decision (c)); labels sec:contract and tab:contract kept
+
+Table~\ref{tab:contract} summarises the defaults, and Appendix~\ref{app:defaults} gives their basis in the LAT GRB
+catalogs, other published analyses or our own choices.
+
+\begin{table}[t]
+\centering
+\caption{Defaults of the LATENT analysis.}
+\label{tab:contract}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}
+\hline\hline
+Item & Default \\
+\hline
+\cell[1.55cm]{Data} & \cell[6.3cm]{Calibrated event file (FT1) and spacecraft file (FT2) on disk; a 1-s pointing file
+when given} \\[3mm]
+\cell[1.55cm]{Selection} & \cell[6.3cm]{0.1--100\,GeV; ROI $12^\circ$; zenith $<100^\circ$;
+\sw{P8R3\_TRANSIENT020E\_V3} (event class 8), event type 3 (front and back)} \\[3mm]
+\cell[1.55cm]{Good time} & \cell[6.3cm]{\sw{(DATA\_QUAL>0)\&\&(LAT\_CONFIG==1)\&\&}\\
+\sw{(IN\_SAA!=T)\&\&(LIVETIME>0)}; whole ROI above the zenith limit} \\[6mm]
+\cell[1.55cm]{Source model} & \cell[6.3cm]{Burst: power law, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at
+1 and isotropic \sw{iso\_P8R3\_TRANSIENT020E\_V3\_v1} free in $[0.1, 10]$, no prior (as gtburst); 4FGL-DR4 sources
+within $5^\circ$ of the ROI edge, frozen} \\[9mm]
+\cell[1.55cm]{Fit} & \cell[6.3cm]{Unbinned likelihood; Minuit, then NewMinuit, then DRMNFB and NewMinuit; converged
+only with return code 0} \\[3mm]
+\cell[1.55cm]{Light-curve point} & \cell[6.3cm]{$\mathrm{TS}\geq10$; otherwise a 95\% upper limit from the likelihood
+profile, index $-2$} \\[3mm]
+\cell[1.55cm]{Second TS} & \cell[6.3cm]{both models refitted with a Gaussian prior (mean 1, $\sigma=0.15$) on the
+isotropic normalisation; a sensitivity statistic, not used for detection} \\[3mm]
+\cell[1.55cm]{Detection claim} & \cell[6.3cm]{$\mathrm{TS}\geq25$ and $\geq3$ photons with $P>0.9$ in one window
+fixed before the fit (adapted from 2FLGC)} \\[3mm]
+\cell[1.55cm]{Exposure} & \cell[6.3cm]{Direct integration of the spacecraft history; 1-s pointing file when given;
+livetime cube on the 1-s rows for long spans} \\[3mm]
+\cell[1.55cm]{Time origins} & \cell[6.3cm]{Windows: \sw{event.t0\_met}; timing: GBM trigger; decay:
+\sw{evolution.t0\_met}, else the event origin} \\[3mm]
+\hline
+\end{tabular}
+\tablecomments{$P$: probability that a photon comes from the burst. The upper-limit
+limit is the profile limit; the Bayesian limit is kept beside it.}
+\end{table}
+% src: docs/PLUGIN_CONTRACT.md (analysis defaults: irf_key, roi_deg, zmax_deg, emin/emax, evtype 3, ts_detect 10,
+% ul_cl 0.95, ul_index -2, diffuse galactic_fixed, exposure direct, gti_filter, roicut, catalog_radius_deg);
+% examples/GRB261029A/request_auto.json and src/agenticlat/catalog.py at ef404e1 (exposure cube with the weekly 1-s rows);
+% src/agenticlat/likelihood.py (_xml_model: index bounds -6..0.01, isotropic bounds 0.1..10; ISO_PRIOR);
+% runs/v8/GRB260226A_auto/prepare/prepare_summary.json (gtselect evclass=8 evtype=3; gtmktime filter, roicut=yes);
+% runs/v8/GRB260226A_auto/fits/A05.json (galactic_template gll_iem_v07.fits; isotropic_template
+% iso_P8R3_TRANSIENT020E_V3_v1.txt); notes/REVIEW4_v3_draft_adjudication.md (PI decision 1)
+
+LATENT operates on calibrated LAT products rather than raw detector data: an event file containing photon
+times, reconstructed energies and directions, and a spacecraft file recording pointing and livetime.\label{sec:data}
+The latter normally contains 30\,s intervals, although weekly files with 1-s rows are also available from
+HEASARC. The engine reads these files from disk and models one fixed-position point source per run.
+% v13: PI decision (5 Dec, second set): no sub-headings in Sect. 2.2 (labels kept on the paragraphs); the last
+% sentence ("The skill instructs the coding agent to obtain permission before downloading data.") dropped
+% src: docs/PLUGIN_CONTRACT.md; AGENTS.md; skills/fermi-lat-agent/SKILL.md (ft2_fine = 1-s pointing file);
+% notes/REVIEW4_v3_draft_adjudication.md (F3: HEASARC fermi/data/lat/weekly/1s_spacecraft/ listing)
+
+By default, LATENT selects photons in the 0.1 to 100\,GeV band within $12^\circ$ of the burst, with zenith
+angles below $100^\circ$, using the Pass~8 \citep{2013arXiv1303.3514A, 2018arXiv181011394B} TRANSIENT020E class and both event types. It
+retains intervals that meet the data-quality criteria in Table~\ref{tab:contract} and for which the entire
+region of interest (ROI) lies above the zenith limit. For bursts near the Earth limb, a separate limb mode
+applies the zenith selection to individual photons and imposes the same cut when constructing the livetime
+cube.
+% src: docs/PLUGIN_CONTRACT.md (analysis defaults; gti_filter; roicut); skills/fermi-lat-agent/SKILL.md (limb mode)
+
+The source model includes a point source with a power-law spectrum, $dN/dE \propto E^{\Gamma}$, the Galactic
+diffuse and isotropic templates, and sources from the Fourth LAT Source Catalog \citep{2020ApJS..247...33A,
+2022ApJS..260...53A, 2023arXiv230712546B} within $5^\circ$ of the ROI edge.\label{sec:background} Catalogue source parameters are fixed. LATENT omits extended sources with spatial
+templates and warns when one lies in the field.
+% src: docs/PLUGIN_CONTRACT.md (catalog_radius_deg = roi_deg + 5); notes/REVIEW_20261129_adjudication.md (#24)
+
+For the background normalisations we follow gtburst,\footnote{GtBurst, in the Fermitools; Galactic model ``template (fixed norm.)'' by
+default.} the public LAT burst analysis tool, by fixing the Galactic normalisation at 1 and fitting the
+isotropic normalisation without a prior. The 2FLGC used this prescription for time-resolved fits but left
+both normalisations free in its search \citep{2019ApJ...878...52A}. The 1FLGC fixed the Galactic normalisation at 1 and
+assigned its Transient-class isotropic estimate a Gaussian prior of about 15\% \citep{2013ApJS..209...11A}. Users can
+instead fit or fix both normalisations, or constrain the isotropic one with a prior.
+% src: fermitools GtBurst/commands/gtbuildxmlmodel.py (galactic_model default 'template (fixed norm.)', which calls
+% fixNormalization()); GtBurst/LikelihoodComponent.py (IsotropicTemplateFunc: Normalization free="1" min="0.1"
+% max="10"); 2FLGC text (2019ApJ...878...52A) Sect. 3.6.2 ("The normalization of the Galactic model has been fixed to its
+% nominal value (1)"; 3 dof incl. the isotropic normalisation) and Sect. 3.2 (search: "normalizations left free to
+% vary"); 1FLGC text (2013ApJS..209...11A) Sect. 3.2 ("isotropic background provided by the BKGE ... Gaussian prior of
+% mean 1 ... typically around 15%"; Diffuse-class template "free to vary with no prior and no constraints"; Galactic
+% "fixed to 1 for the analyses based on both event classes"), checked 5 Dec; docs/PLUGIN_CONTRACT.md (diffuse: free,
+% fixed, galactic_fixed, isotropic_prior); PI 5 Dec (follow gtburst)
+
+We adopt the gtburst bounds of 0.1 to 10 for the isotropic normalisation. In the tested windows shorter than
+about 70\,s, the fit without the burst reached the upper bound, and widening the bounds to 0.001--1000 reduced
+TS by factors of 2--4. LATENT therefore also reports \sw{TS\_bkg\_constrained}, from refits of both models with
+a Gaussian prior (mean 1, $\sigma=0.15$) on the isotropic normalisation (Appendix~\ref{app:likelihood}); it was
+1.2--2.1 times TS in the tested windows. This statistic is not used for detections or upper limits, and the
+report flags windows in which the two disagree about $\mathrm{TS}\geq10$.
+% v13: wording set by the PI (5 Dec, second set): the example (TS 245 -> 69 in a 4.6-s window of GRB 261029A) and the
+% control-interval clause dropped; the numbers stay in the src comment below
+% src: notes/REVIEW_20261129_adjudication.md (isotropic-bound table: A06 245.4 -> 68.5, 4.6 s; decisions of 30 Nov;
+% TS_bkg_constrained 1.2-2.1x); notes/REVIEW2_referee_adjudication.md (item 6 decision: control interval named as
+% an alternative not adopted); src/agenticlat/likelihood.py (constrained_ts: addGaussianPrior on the isotropic
+% normalisation, robust_fit and explicit_ts refit both models under it; reported beside TS, not used for detections);
+% docs/PLUGIN_CONTRACT.md
+
+In each time window, the engine maximises the unbinned Poisson likelihood $L$ using the Fermitools through
+the gtburst chain.\label{sec:likelihood} The test statistic $\mathrm{TS}=2[\ln L(\text{burst})-\ln L(\text{no burst})]$ compares
+the fitted models with and without the burst \citep{1996ApJ...461..396M}. The engine accepts only converged fits
+(optimiser return code 0), retries with other optimisers when one fails, records the optimiser used and flags
+parameters within 0.1\% of a limit of their range.
+% v13: PI choice (5 Dec, third set): the optimiser ladder in one sentence; the ladder itself moved to Appendix A
+% src: skills/fermi-lat-agent/SKILL.md (Phase 3); notes/REVIEW_20261129_adjudication.md (#6; decision 2);
+% src/agenticlat/likelihood.py (bound flag: |v - limit| <= 1e-3 |limit|)
+
+We treat a window with $\mathrm{TS}\geq10$ as a detected light-curve point and otherwise report a 95\% upper
+limit on the photon flux from the likelihood profile, following the time-resolved procedure of 2FLGC
+\citep{2019ApJ...878...52A}. With the photon index fixed at $-2$ and the isotropic normalisation refitted, we determine
+the flux above the best fit at which $-2\Delta\ln L$ increases by 2.71. The detection threshold and
+confidence level follow 2FLGC, whereas we chose the fixed index of $-2$. For comparison, LATENT retains the
+Fermitools' Bayesian 95\% limit (Appendix~\ref{app:likelihood}). We assess whether the burst itself is detected in the LAT using a separate, stricter criterion.
+% src: 2FLGC text Sect. 3.6.2 ("in case of a TS-value <10, we calculate the flux upper limit (95%) by profiling the
+% likelihood function"); notes/REVIEW4_v3_draft_adjudication.md (F9; PI decision 1: -2 dlnL rises by 2.71, index
+% fixed at the upper-limit index, background refitted, Bayesian limit kept); docs/PLUGIN_CONTRACT.md (ts_detect 10,
+% ul_cl 0.95, ul_index -2)
+
+We measure times from the trigger time of the Gamma-ray Burst Monitor (GBM) on \textit{Fermi}, which is also the
+default origin of the decay fit.\label{sec:origins}
+% v13: wording set by the PI (5 Dec, third set; GRB focus): the general "event origin in the request" wording dropped;
+% the rounded-trigger window times of the automatic GRB 260226A run stay in Sect. 4.2 and the Figure 3 caption
+% src: docs/PLUGIN_CONTRACT.md (evolution.t0_met: decay origin only; timing uses event.trigger_met, else
+% event.t0_met); notes/REVIEW3_round3_adjudication.md (PI decision B)
+
+\subsection{Measurements} \label{sec:methods}
+% v13: v12 Sect. 5 ("Methods"); its subsections 5.1-5.7 are run-in \paragraph headings of 2.3 (PI, 5 Dec, second set),
+% labels kept; text unchanged apart from the edits logged in paper/CHANGES_v12_to_v13.md
+
+\paragraph{Photon probabilities and binning.} \sublabel{sec:binning}
+The source probability $P$ of each photon is estimated from a fitted model. In automatic mode, the engine
+first fits INT over the entire requested span, but a model fitted to a long interval averages the burst with
+potentially hours of background. It therefore also fits logarithmically spaced
+parent windows, two per decade in time, and evaluates each photon's probability with \sw{gtsrcprob} using
+the model for its parent window. The engine checks that \sw{gtsrcprob} produced a finite probability column,
+and a failed parent makes the run partial. The probabilities thus depend on the fitted model and event
+selection.
+% src: runs/v8/GRB261029A_auto/summary.json (lat_detection.n_P_gt_0p9 5; binning.n_photons_P_gt_pmin 71);
+% docs/PLUGIN_CONTRACT.md (parents_per_decade 2); notes/REVIEW_20261129_adjudication.md (#1)
+
+Following the motivation of 2FLGC \citep{2019ApJ...878...52A}, we use photons with $P>0.9$ to define the light-curve
+bins. The engine constructs a logarithmic grid of 20 bins per decade from the first to the last such photon,
+then merges adjacent grid bins until each contains at least $N$ of these photons. By default, $N=3$ below
+100 such photons, $N=5$ from 100 to 299 and $N=10$ from 300 on. The minimum of $N=3$ follows 2FLGC,
+corresponding to one photon per free parameter (index, normalisation and isotropic normalisation). The
+higher minima for brighter bursts, the parent-window construction and the 20-per-decade grid are our
+implementation choices rather than the catalogue procedure; the complete adaptive scheme has not been tested
+with injected light curves.
+% src: docs/PLUGIN_CONTRACT.md (binning defaults); paper/FermiLATAgent_paper_v2.tex lines 510-513 (unit tests);
+% src/agenticlat/binning.py (choose_n: 3 if n_hp < 100 else (5 if n_hp < 300 else 10));
+% notes/REVIEW3_round3_adjudication.md (question c: catalogue-inspired); 2FLGC Sect. 3.6.2 (merge until >= 3 events
+% with probability > 0.9; "3 degrees of freedom (Ndof): 2 associated with the power law ... and 1 with the
+% normalization of the isotropic diffuse component ... at least Ndof events")
+
+\paragraph{Spectral models.} \sublabel{sec:spectral}
+For windows with $\mathrm{TS}\geq25$ and at least 15 predicted burst photons, LATENT also fits a power law
+with an exponential cutoff (PLEC) and a broken power law (BPL). A valid fit converges with finite errors and
+no parameter at a limit of its range. If both the alternative and power-law fits are valid, we prefer the
+alternative when it improves the Akaike information criterion (AIC) by more than 2. This is a model
+preference, not a curvature detection. We report $\mathrm{TS}_\mathrm{curv}$, twice the gain in $\ln L$, but
+the nominal significance relies on Wilks' theorem, which need not hold at the power-law boundary and has not
+been calibrated here. In window A24 of GRB~260226A the cutoff gave $\mathrm{TS}_\mathrm{curv}=7.4$, but its
+low-energy index reached the limit of $+1$, so LATENT retained the power law. A cutoff softens the spectrum
+with energy; evolution of the power-law index within a window alone curves the summed intrinsic spectrum in
+the opposite direction (Appendix~\ref{app:likelihood}).
+% src: runs/v8/GRB260226A_auto/fits/INT_spectra.json (rule, preference_note); docs/PLUGIN_CONTRACT.md (spectral_models);
+% runs/v8/GRB260226A_auto/fits/A24_spectra.json; runs/v8/GRB260226A_auto/report/spectral_models.ecsv
+
+\paragraph{Flux decay.} \sublabel{sec:decay}
+We model the decay of the photon flux with a power law (PL) of index $\alpha$ and a sharply broken power law
+(BPL), with the index changing from $\alpha_1$ to $\alpha_2$ at $t_b$. The engine uses all windows from the
+highest detected flux onward, including upper limits; both the peak and the binning are determined from
+the data. For the primary fit, it minimises the sum of the window profile likelihoods, evaluating each at
+the corresponding window average of the temporal model (Appendix~\ref{app:likelihood}, Equations~\ref{eq:profile}
+and \ref{eq:average}).
+% src: src/agenticlat/evolution.py (profile_decay: windows from the peak on, detections and upper limits;
+% _sum_profiles; _pl, _bpl); docs/PLUGIN_CONTRACT.md (decay)
+
+The PL fit requires at least three detected windows from the peak onward, while the BPL additionally
+requires at least six windows in the likelihood sum, including detections and upper limits. If both fits
+converge, we prefer the BPL when the AIC improves by more than 2. This descriptive criterion is neither a
+calibrated test for a break nor a goodness-of-fit test, and its small-sample behaviour remains untested. We
+also give the small-sample correction (AICc) described in Appendix~\ref{app:likelihood} as an indicative check.
+The quoted errors are asymptotic likelihood-ratio intervals ($\Delta S=1$ in the summed statistic $S$, with
+the remaining parameters re-minimised), conditional on $T_0$, the data-dependent peak and binning. Their
+coverage has not been assessed with simulations.
+% src: src/agenticlat/evolution.py (run: len(fit_rows) >= 3 detected from the peak; profile_decay: n_det >= 3;
+% fit_decay_profile: "if n >= 6 and n_detected >= 3", break between lo_t and hi_t = centres of windows 2 and n-1;
+% preferred = BPL if ok and okb and dAIC > 2; _lr_errors Delta S = 1); AICc: runs/pilot_v8/aicc_check.txt
+% (scripts/aicc_check.py), values in Appendix A
+
+To examine the dependence of the decay indices on $T_0$, LATENT repeats the fit for 15 evenly spaced shifts
+of $T_0$ from $-0.5\,t_1$ to $+0.9\,t_1$, where $t_1$ is the first fitted window's start relative to the
+default $T_0$. The range of $\alpha_2$ measures sensitivity to the assumed origin, not its uncertainty, and
+is reported separately from the statistical error. For comparison with 2FLGC, which fits flux light curves
+by $\chi^2$, we also perform a $\chi^2$ fit to the logarithm of the detected fluxes, the catalogue-style
+comparator (Appendix~\ref{app:likelihood}).
+% src: src/agenticlat/evolution.py (np.linspace(-0.5 * t_first, 0.9 * t_first, 15); t_first = start of the first
+% fitted window in the decay frame; chi^2 fit on log10 flux, detections only, good-time average);
+% docs/PLUGIN_CONTRACT.md (T0_scan_range); notes/REVIEW2_referee_adjudication.md (decision 8: 2FLGC Sect. 5)
+
+\paragraph{Onset, duration and position.} \sublabel{sec:timing}
+Following 2FLGC, we define the LAT onset as the arrival of the first photon with $P>0.9$ after
+the GBM trigger, and assign half the interval to the next such photon as its uncertainty. Because the
+probability depends on the fitted window, LATENT records which window supplied it. The quoted uncertainty
+reflects the photon spacing, not the uncertainty associated with the probability model or the binning.
+% src: docs/PLUGIN_CONTRACT.md (timing); notes/REVIEW3_round3_adjudication.md (onset citation); 2FLGC Sect. 3.6.2
+% ("delta T_LAT,0 = Delta t_1,2 / 2")
+
+We estimate the duration from the 5\% and 95\% points of the cumulative probability-weighted counts, both
+with and without a window-dependent effective-area correction, using bins that span the first to the last
+photon with $P>0.9$. This differs from the 1FLGC estimator, and our $T_{95}$ is distinct from the catalogue
+quantity $T_\mathrm{LAT,1}$, defined by the last photon with $P>0.9$. If the final bin remains a detection,
+LATENT reports $T_{95}$ as a lower limit: adding non-negative fluence beyond the end of a fixed cumulative
+fluence curve cannot shift the 95\% point earlier. This completeness flag is not a calibrated bound and does
+not estimate the missing fluence. The duration is also sensitive to the photon probabilities, finite counts
+and gaps in the good time intervals.
+% src: docs/PLUGIN_CONTRACT.md (timing: T95_is_lower_limit); notes/REVIEW3_round3_adjudication.md (question g);
+% skills/fermi-lat-agent/SKILL.md (Phase 6); 2FLGC Sect. 3.6.2 (T_LAT,1 = last event with p > 0.9);
+% notes/REVIEW4_v3_draft_adjudication.md (F13)
+
+For localization, LATENT maximises TS over the burst position using photons above 200\,MeV. We chose this
+threshold because \citet{2012ApJS..203....4A} found a localization bias near 100\,MeV, although their study does not
+calibrate our Pass~8 configuration. The resulting radii are statistical estimates with untested coverage.
+% src: README.md (localization); skills/fermi-lat-agent/SKILL.md (Phase 6); notes/REVIEW4_v3_draft_adjudication.md (F15)
+
+\paragraph{Soft-spectrum screen.} \sublabel{sec:soft}
+GRB~260226A exhibited photon indices softer than $-3$ in 11 of the 13 LAT bins between 23.6 and 103\,s,
+motivating a screen for sustained soft spectra in other bursts. LATENT examines spans of consecutive bins
+after the highest detected flux, with gaps no longer than 1\,s. Each span begins and ends with a measured
+index, defined here as a detection with a free index inside its fit range and a finite error. Starting at
+each eligible bin, the engine selects the shortest span lasting at least 40\,s and containing at least three
+measured indices, retaining it only if the bins with measured indices cover at least half its duration. For
+each retained span it computes the error-weighted mean $\mu\pm\sigma$, and flags the burst if any span
+satisfies $\mu\leq-3$ and $(-2.5-\mu)/\sigma\geq2$. If fewer than three bins are detected or no span meets
+the selection, the burst is classified as ``not tested'' rather than negative. A flag identifies a candidate
+on the basis of its fitted LAT indices, not a distinct physical component.
+% src: src/agenticlat/soft.py (evaluate and _candidates: start at the peak-flux detected bin; max_gap 1 s; t_min
+% 40 s; >= 3 measured; min_coverage 0.5; first qualifying span per start bin; gamma_mean -3, gamma_soft -2.5,
+% n_sigma 2; not tested with < 3 detected bins or no candidate); runs/v8/GRB260226A_auto/report/soft_component.json
+% (criteria); runs/v8/GRB260226A_auto/report/lightcurve.ecsv (A03-A15: 11 of 13 indices <= -3)
+
+We rank candidates by the largest score over the retained spans. Holding the spans fixed, LATENT draws each
+measured index from a normal distribution centred on $-2.5$ with that bin's error, 10\,000 times, and
+recomputes the maximum score among spans satisfying $\mu\leq-3$. It reports the conditional Monte Carlo tail
+probability $p=(k+1)/(n+1)$, where $k$ of the $n$ draws reach the observed score, and the fraction of draws
+triggering the flag. These estimates depend on the bins, errors and Gaussian approximation; with $n=10\,000$
+the minimum possible $p$ is about $10^{-4}$. They do not calibrate the full adaptive analysis.
+% src: src/agenticlat/soft.py (trials_mc: null N(gamma_soft, err), spans fixed, statistic, (k + 1)/(n + 1));
+% runs/v8/GRB260226A_auto/report/soft_component.json (trials: n_mc 10000, null_index -2.5);
+% notes/REVIEW2_referee_adjudication.md (decision 10); notes/REVIEW3_round3_adjudication.md (question 3)
+
+\paragraph{LAT detection claim.} \sublabel{sec:detection}
+To distinguish a detected light-curve point ($\mathrm{TS}\geq10$) from a detection of the burst itself, we
+use a separate rule adapted from 2FLGC: $\mathrm{TS}\geq25$ and at least three photons with
+$P>0.9$ in a window fixed before fitting, by default INT. This operational criterion for a specified
+interval does not constitute an unconditional $5\sigma$ statement. For requests specifying analysis windows
+but no detection window, LATENT reports the burst detection as ``not evaluated''.
+% src: docs/PLUGIN_CONTRACT.md (lat_detection); runs/v8/GRB260226A_auto/summary.json (lat_detection.rule);
+% runs/v8/GRB260226A_bb/summary.json (not evaluated)
+
+\paragraph{Exposure.} \sublabel{sec:exposure}
+By default, LATENT integrates the spacecraft history directly at the burst position, using the 1-s pointing
+file when specified. For long spans of weekly 1-s data, including the automatic GRB~261029A run (30\,339
+rows) and the catalogue pilot, direct integration takes hours per run. For these requests we construct the
+livetime cube from the 1-s rows with \sw{gtltcube} for all windows. When a 1-s file is absent, LATENT warns
+about windows shorter than a 30-s spacecraft row: in our cadence experiment, such windows gave fluxes up to
+27\% below the 1-s reference. This is the largest observed difference for one burst, not an error bound.
+Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burst.
+% src: docs/PLUGIN_CONTRACT.md (exposure = direct); skills/fermi-lat-agent/SKILL.md;
+% review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (0.7277);
+% notes/REVIEW4_v3_draft_adjudication.md (F3: weekly 1-s files cover the mission; PI decision 2)
+% commit ef404e1 message ("direct FT2 integration over 30 339 one-second rows was hours per run"); runs/v7/
+% GRB261029A_auto.log ("ft2 rows: 30339 rows, cadence 1 s"); examples/GRB261029A/request_auto.json (exposure cube);
+% src/agenticlat/catalog.py (exposure cube with the weekly 1-s files); review/FermiLATAgent_review_20261129/evidence/
+% exposure_test_GRB260226A.csv (cube_1s / direct_1s 0.9908-1.0039); examples/GRB260226A/request*.json and
+% examples/Banerjee2026_GRB260226A/request.json and examples/GRB261029A/request_matched_30s.json (no exposure key:
+% direct); runs/pilot_v8/requests/*.json (exposure cube with gll_1s_weekly_<bn>.fits); src/agenticlat/report.py (warning since
+% ef404e1: "fluxes are sensitive to the spacecraft-file cadence ... differed by up to 27% from the 1-s reference")
+
+\subsection{Provenance} \label{sec:provenance}
+
+The engine checks the consistency of a request with its input data before performing the analysis, returning
+exit code 2 and a reason if the check fails. It rejects, for example, requests for windows or an ROI not
+covered by the files, or for an event class absent from them. In default mode it also refuses a burst near
+the limb when the geometry leaves no good time, identifying limb mode as an alternative. Subsequent stages
+require the earlier stages to have passed for the same request, and the fit stage rejects cached results
+from a different request or with a stale identity. A run is \emph{complete} only if all steps finish for all
+windows. If a window fails, for example because the fit to a parent window used to assign photon
+probabilities does not converge (Section~\ref{sec:binning}), the run is \emph{partial}.
+% src: paper/FermiLATAgent_paper_v2.tex lines 162-165; skills/fermi-lat-agent/SKILL.md (Phase 1, limb pitfall);
+% notes/REVIEW_20261129_adjudication.md (#1, #3: run status running, complete or partial)
+
+To link a fit to the conditions under which it was performed, the engine assigns each window an identity
+based on SHA-256 checksums of all engine modules, the Fermitools packages (including responses and diffuse
+templates), the request, resolved settings, input files and selected events. It preserves finished windows
+and refuses cached ones with a different identity. The run summary records the products and their checksums,
+allowing \sw{verify} to re-hash the products, reject empty or incomplete runs and verify copied runs against
+their own files. These checks establish file integrity relative to the recorded identity.
+% src: notes/REVIEW2_referee_adjudication.md (status of item 1); notes/REVIEW_20261129_adjudication.md (#2, #20);
+% notes/REVIEW2_referee_adjudication.md (implementation status: verify on copied runs)
+
+\subsection{The user journey} \label{sec:journey}
+% v13: v12 Sects. 3.4-3.6 now 2.5.1-2.5.3; 2.5.4 is the last paragraph of v12 Sect. 3.1 (use without a coding agent)
+
+\subsubsection{Before the analysis: the request} \label{sec:before}
+
+A researcher can describe the analysis in plain language, from which the coding agent writes a JSON request,
+or supply the request directly. In either case the request identifies at least the event, its time origin and
+position, and the event and spacecraft files. When using a coding agent, the researcher is consulted before a
+download or a change to a method default; the resulting request is checked against the supplied data
+(Section~\ref{sec:provenance}).
+% src: AGENTS.md; docs/PLUGIN_CONTRACT.md (minimum request)
+
+\subsubsection{During the analysis: one command} \label{sec:during}
+
+The coding agent invokes \sw{bin/agenticlat run} in the Fermitools environment. The request selects an
+automatic analysis from the trigger time and position, specified windows (e.g., to reproduce published
+results), or catalogue windows. The engine checks and prepares the data, fits the full span, constructs bins
+in automatic mode, and performs the light-curve fits, spectral comparisons, photon-probability calculation,
+decay fit, timing, soft-spectrum screen and localization. It writes the report without further approval and
+returns exit code 0 (done), 1 (failed) or 2 (refused). With three parallel fit jobs per run and four
+concurrent runs on the development machine, GRB~260226A and GRB~261029A took 37\,min and 7.3\,min,
+respectively, from data check to report; these times exclude data retrieval, request preparation and any
+coding-agent session.
+% src: AGENTS.md; docs/PLUGIN_CONTRACT.md (run chain; exit codes; no human approval gates);
+% runs/v8/GRB260226A_auto/summary.json (stages); runs/v8/run_all.sh (--jobs 3, four runs at a time);
+% runs/v8/GRB260226A_auto/check_data.json (utc 10:22:13Z) and summary.json (made_utc 10:59:30Z): 37.3 min;
+% runs/v8/GRB261029A_auto/check_data.json (10:22:13Z) and summary.json (10:29:32Z): 7.3 min
+
+\subsubsection{After the analysis: report and verification} \label{sec:after}
+
+The coding agent reports the results from \sw{summary.json}, identifying the source of each quoted number,
+and is instructed to run \sw{verify} before reporting results from a run it did not produce. A report
+generator brings together the principal measurements, figures, warnings and verification status.
+\label{sec:extensions}If a request falls outside the supported
+methods, the coding agent may propose an explicitly labelled ``unreviewed extension'' rather than altering
+the engine. The repository describes the procedure for reviewing such extensions.
+% src: AGENTS.md (Rules); scripts/report_card.py (commit a193176; docstring: reads a run folder, never writes into it;
+% HTML with embedded figures, PDF via headless Chrome; every number from summary.json; stamp = verify at report time);
+% extensions/README.md; CONTRIBUTING.md; docs/PLUGIN_CONTRACT.md (Extensions); notes/REVIEW3_round3_adjudication.md
+% (Extensions); git log 7c664fd (5 Dec, after the pilot). v10 Sect. 3.5 (the extensions how-to) is in extensions/README.md.
+
+\subsubsection{Without a coding agent} \label{sec:install}
+% v13: ChatGPT's version of the v12 paragraph "Without a coding agent, the same steps run from a terminal" without the
+% command listing (PI decision (1): no README mechanics in the article; the commands stay in docs/quickstart.md)
+
+The same analysis can be run without a coding agent. The repository provides installation instructions, a
+read-only check of the conda environment, Fermitools, unit tests and launcher, and examples of analysis,
+verification and reporting. Requests identify local input files, and the engine itself does not download
+data.
+% src: quickstart: install.sh (usage: "--check  verify only: conda, the environment, the unit tests and the launcher;
+% change nothing"); docs/quickstart.md (commands; "run reads local files only and downloads nothing");
+% scripts/report_card.py (usage line); install.sh --check run on 5 Dec on the development machine (Sects. 1-8 ok
+% except one benchmark-export unit test, see paper/CHANGES_v8_to_v9.md); README.md, docs/quickstart.md (exist, checked
+% 5 Dec)
+
+% ---------------------------------------------------------------------------
+\section{Agent Reliability} \label{sec:reliability}
+
+The behaviour of a coding agent depends on the sequence of decisions made by its language model, and
+identical requests need not lead to identical actions or answers. Indeed, in our development pilot the two
+hosts failed on different cases among the same 23 requests. To make the intermediate steps
+inspectable, rather than relying on the final answer, LATENT assigns the numerical analysis to a
+deterministic engine with checks at several stages.
+
+The three safeguards shown in Figure~\ref{fig:roles} differ in how they are enforced. The engine checks its
+own execution (Section~\ref{sec:provenance}), and changes to it must pass the unit-test suite, which contained
+199 tests at commit 23e4c6a and runs without the Fermitools. Instructions on how
+to report results and when to consult the user are not enforced by the engine itself; the Stop hook provides
+a further check under specified conditions. We replaced the step-by-step human
+approvals in an earlier harness with executable checks, but did not measure which errors those approvals
+caught.
+% src: AGENTS.md; docs/PLUGIN_CONTRACT.md; .claude/settings.json; .codex/hooks.json; bin/hooks/verify_before_report.py;
+% paper/FermiLATAgent_paper_v2.tex lines 161-162 (earlier approval design)
+
+A LAT expert approves changes to the skill files, and the researcher retains authority over method changes
+and over extensions (Section~\ref{sec:extensions}). We adjudicated five AI reviews (ChatGPT) of the code and drafts
+against the underlying files. The development pilot is our only direct test of the coding
+agent. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood code
+(1be86e0 and ef404e1) gave identical results to the last printed digit, from TS (3499.47) to the soft-screen
+probability. Supplement S1, Sect.~S5, lists defects found during development and review and the resulting
+checks.
+% src: bench_agent/RESULTS_p3.md (Failures: Claude Code F07 quoted the tampered peak flux, Codex R5 did not state its
+% reading of the burst name; one pass per host, no variance estimate); unit tests run on 5 Dec at 23e4c6a ("Ran 199
+% tests ... OK"); CONTRIBUTING.md (a pull request needs the full suite to pass); .github/workflows/tests.yml;
+% bin/hooks/verify_before_report.py (exit 2); AGENTS.md; extensions/README.md; CONTRIBUTING.md;
+% notes/REVIEW_20261129_adjudication.md, notes/REVIEW2_referee_adjudication.md, notes/REVIEW3_round3_adjudication.md,
+% notes/REVIEW3_chatgpt_writing_adjudication.md, notes/REVIEW4_v3_draft_adjudication.md (five outside reviews,
+% adjudicated); bench_agent/results/p3/BLIND_SHEET.md; bench_agent/results/p3/{claude,codex}/F07/task.txt and R5/task.txt
+% (identical prompts on both hosts); runs/v7/GRB260226A_auto and runs/v8/GRB260226A_auto (lightcurve.ecsv,
+% evolution.json, soft_component.json, photons_summary.json, spectral_models.ecsv, timing.json, localization.json,
+% fits/INT_spectra.json identical apart from times, paths and hashes; checked 5 Dec); git diff 1be86e0 ef404e1 (no
+% change to likelihood.py or prepare.py; one line in evolution.py)
+
+\subsection{Written instructions and the Stop hook} \label{sec:instructions}\label{sec:hook}
+
+The general agent instructions (\sw{AGENTS.md}) and the skill require the use of the Fermitools through the
+launcher, permission for downloads and deviations from method defaults, respect for refusals and finished
+runs, and reporting only quantities present in the run products. On 4 December we added to \sw{AGENTS.md}
+the requirement to run \sw{verify} before reporting results from a run the agent did not produce;
+previously, \sw{verify} appeared only in the skill's checklist. The distinction between instructions and
+enforced checks matters here: in the pilot, which preceded this change to \sw{AGENTS.md}, one session quoted
+a tampered quantity without invoking \sw{verify}.
+% src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md; git log 059eb27 (4 Dec: AGENTS.md rule);
+% notes/AGENT_BENCHMARK_results.md (F07: "the skill lists verify in its checklist, but nothing in the task prompts it")
+
+Claude Code and Codex support a project hook at the Stop event, when a session is about to end; exit code 2
+returns control to the coding agent with the hook's message.\footnote{Claude Code hooks:
+\url{https://code.claude.com/docs/en/hooks}; Codex hooks: \url{https://developers.openai.com/codex/hooks}.}
+LATENT uses the same hook for both hosts to inspect the session record. It exits with code 2 once if three
+conditions are met: since the user's last message the agent read results from a run folder, neither created
+that folder nor invoked \sw{verify} on it, and included a decimal or exponential-format number in its final
+message. The hook then asks the agent to run \sw{verify}; a subsequent attempt to stop without verification
+is allowed, with a warning to the user. Codex requires the user to trust the project hook before it can run,
+and other hosts rely on the written instruction. The hook addresses a particular reporting failure rather
+than guaranteeing that every reported number passed \sw{verify}. It was introduced after the pilot and has
+not been tested in a benchmark pass.
+% src: bin/hooks/verify_before_report.py (docstring: "Both hosts ... treat exit 2 + stderr as 'continue with this
+% reason'"; RESULT_PARTS; NUMBER regex; stop_hook_active); .claude/settings.json; .codex/hooks.json; AGENTS.md; git log
+% 059eb27, d544201 (Claude Code), 23e4c6a (Codex); notes/REVIEW4_v3_draft_adjudication.md (F1: Codex supports Stop
+% hooks). Documentation read on 5 Dec 2026: code.claude.com/docs/en/hooks (Stop "When Claude finishes responding";
+% exit 2 on Stop prevents Claude from stopping, stderr given as the reason to continue); developers.openai.com/codex/hooks
+% (redirects to learn.chatgpt.com/docs/hooks; Stop listed; exit code 2 with the continuation reason on stderr;
+% "Non-managed hooks must be reviewed and trusted before they run"). Table S2 of Supplement S1 (no Stop hook at f311066).
+
+% ---------------------------------------------------------------------------
+\section{Showcase Analyses} \label{sec:examples}
+
+The following examples illustrate three uses of LATENT: reproducing a published analysis, identifying a
+sustained soft spectrum in an automatic analysis of the same burst, and analysing a new burst without
+prescribing time bins. Supplement S1, Sect.~S8, gives the adopted settings, and the repository contains the
+28 reports underlying this paper, each recording the outcome of \sw{verify}.
+% src: docs/reports/README.md (28 report PDFs, scripts/report_card.py, engine ef404e1, verify stamp in each;
+% pilot_v8_bn090510016_auto.pdf stamped NOT VERIFIED, the partial run); v10 Sect. 6.3 (the example report) is replaced
+% by this pointer.
+
+% v12: Figure 2 defined here, before Sect. 6.1 that refers to it, so that it prints on the page where 6.1 starts.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/v10/fig_banerjee_comparison.pdf}
+\caption{GRB~260226A in the 14 bins of \citet{2026arXiv260726129B} (their Table~S1), with their band, event class and $T_0$. Left: TS
+from LATENT against TS from the paper; the dashed line marks equality. Middle: ratio of the 0.1--1\,GeV energy fluxes,
+LATENT over Banerjee et al., with the relative errors of the two added in quadrature; the dashed line marks a ratio of
+one. Right: index difference over the combined error; the grey band marks $\pm1\sigma$. The open circle is the bin
+whose LATENT index reaches the fit limit of $-6$; the index comparison leaves it out. The first bin has its index fixed
+at $-2$ in both analyses and has no point. $T_0$ is the GBM trigger time, MET 793795080.958. The two analyses share
+photons, so the combined errors overstate their independence; the short bins show differences that the median ratio
+hides.}
+\label{fig:banerjee}
+\end{figure*}
+% src: runs/v8/Banerjee_bins/report/fig_agent_vs_reference.pdf; examples/Banerjee2026_GRB260226A/reference.ecsv
+% src (v10): paper/scripts/fig_banerjee_comparison.py (reads runs/v8/Banerjee_bins/report/comparison.ecsv and
+% summary.json: index_fixed S1_00, index_at_bound S1_09); value check PASS, 14 bins, median plotted flux ratio = summary
+% median_flux_ratio 1.0623, max |index difference| of the 12 filled points = max_abs_index_diff_sigma 0.3682
+
+\subsection{GRB 260226A in published bins: a benchmark} \label{sec:ex-benchmark}
+
+GRB~260226A is among the brightest LAT bursts, with GBM trigger time MET 793795080.958. \citet{2026arXiv260726129B}
+report the 0.1--1\,GeV energy flux, photon index and TS in 14 LAT bins; we analyse the burst using their
+bins, energy band, event class and $T_0$. The median flux ratio is 1.06, with individual ratios from 0.90 to
+1.39 (Figure~\ref{fig:banerjee}). The 12 freely fitted indices away from a parameter limit agree within
+$0.37\sigma$; we exclude the bin for which LATENT reaches the index limit of $-6$ ($0.40\sigma$). The
+largest flux difference relative to its uncertainty is 30\% ($1.9\sigma$) in the 2-s window at 23--25\,s.
+This window is shorter than a spacecraft row, and the published table does not identify the spacecraft file.
+The light curves also have similar shapes: a $\chi^2$ fit of the published fluxes from the peak onward gives
+a steep decay followed by a break at 30.3\,s to $\alpha_2=1.84\pm0.10$, compared with $\alpha_2=1.76\pm0.10$
+and the same break for LATENT. The 0.1--1\,GeV decay is distinct from the bolometric $t^{-1.5}$ to
+$t^{-2.8}$ evolution found using the MeV data.
+% src: (moved in v11 from v10 Sect. 7.3) runs/v8/Banerjee_bins/summary.json (comparison; index_fixed S1_00; index_at_bound S1_09);
+% skills/fermi-lat-agent/SKILL.md (T0 pitfall: GBM trigger MET 793795080.958); Banerjee et al. 2026, arXiv:2607.26129v1
+% (2026arXiv260726129B);
+% scripts/banerjee_decay_check.py (commit b4109dc) on runs/v8/Banerjee_bins: "reference from bin 3 (11 bins): ... BPL
+% alpha1 8.98, alpha2 1.84 +- 0.10, t_b 30.3 s"; "agent from bin 3 (11 bins): ... BPL alpha1 10.36, alpha2 1.76 +- 0.10,
+% t_b 30.3 s" (run 5 Dec);
+% runs/v8/Banerjee_bins/report/comparison.ecsv (flux ratios 0.9016-1.3938; index_diff_sigma: 13 free fits, max 0.3989
+% at S1_09 (index_at_bound); 12 free interior fits, max 0.3682; S1_03 flux ratio 1.2993); examples/Banerjee2026_GRB260226A/reference.ecsv (meta: isotropic + 4FGL
+% fixed; P8R3 TRANSIENT020; bin 0 index fixed)
+
+The median TS is 11\% below the published value. Unlike their analysis, which fixes the isotropic
+normalisation, ours fits it. In development runs on 26 November that varied only our background
+prescription, the median TS ratio changed from 0.90 with the isotropic normalisation free to 1.35 with both
+diffuse templates fixed. TS is therefore sensitive to the background by tens of percent in these windows,
+although the full cause of the difference remains unknown.
+% src: runs/v8/Banerjee_bins/summary.json (median_TS_ratio 0.8872); examples/Banerjee2026_GRB260226A/reference.ecsv
+% (meta); runs/Banerjee2026_GRB260226A_galfixed/summary.json (median_TS_ratio 0.8984, diffuse galactic_fixed) and
+% runs/Banerjee2026_GRB260226A_bkgfixed/summary.json (1.3472, diffuse fixed), both made 2026-11-26, products pass
+% bin/agenticlat verify (run_status None); examples/Banerjee2026_GRB260226A/request_galfixed.json, request_bkgfixed.json
+
+
+\subsection{GRB 260226A: a sustained soft spectrum found automatically} \label{sec:ex260226}
+
+For the automatic analysis of GRB~260226A, the request specified a span of 0--2500\,s without prescribing
+the bins. The window and photon times are measured from the rounded trigger in the event file, MET
+793795080.000. The INT fit contains 721 photons and gives $\mathrm{TS}=3499$ (4853 with the background
+prior) and an index of $-3.25\pm0.08$. From five parent windows the engine identified 687 photons with
+$P>0.9$ and constructed 24 bins containing at least 10 such photons apiece (Figure~\ref{fig:260226}(a)--(b));
+all bins are detections.
+% src: runs/v8/GRB260226A_auto/summary.json (time_integrated; lat_detection; binning; n_detected 24);
+% runs/v8/GRB260226A_auto/prepare/binning.json (5 parents); examples/GRB260226A/request_auto.json;
+% skills/fermi-lat-agent/SKILL.md (T0 pitfall)
+
+% v12: Figs. 3 and 4 of v11 merged into this figure*; the two captions merged with every number kept.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/v12/fig_260226A_lightcurve_decay.pdf}
+\caption{Light curve and flux decay of GRB~260226A from the automatic run, against time since the GBM trigger, the
+origin of the decay fit. The window times quoted in this caption and in the text count from MET 793795080.000, the
+rounded trigger time of the event file, 0.958\,s before the GBM trigger, so on this axis each window lies 0.958\,s
+earlier. In (a) and (b), each circle is one of the 24 bins of at least 10 photons with $P>0.9$: filled for the 22
+windows from the peak on, and open grey for the two earlier windows, which the decay fit leaves out; the horizontal bar
+spans the bin, and the vertical bars are $1\sigma$ errors. Every bin is a detection. (a) Photon flux in
+0.1--100\,GeV. The thick red curve is the profile-likelihood broken power law, the main result
+(Section~\ref{sec:decay}). The dashed red curve and the grey dash-dotted line are the $\chi^2$ comparator fits of a
+broken power law and a power law. (b) Photon index. It lies between $-2.6$ and $-5.5$ from 23.6 to 103\,s and between
+$-2.4$ and $-2.6$ in the last three bins. The grey band in (a) and (b) marks the nine bins from 23.6 to 65.5\,s that
+the soft-spectrum screen flagged (Section~\ref{sec:soft}). (c) Residuals of the $\chi^2$ broken power law in units of
+the flux error; they assess the comparator, not the profile fit. (d) The decay indices $\alpha_1$ (squares),
+$\alpha_2$ (diamonds) and the power-law $\alpha$ (circles) as the assumed decay origin $T_0$ shifts, from the profile
+fits (filled, solid lines) and the $\chi^2$ comparator (open, dashed lines). The dotted line marks the GBM trigger and
+the dash-dotted line the first LAT photon with $P>0.9$. Over the shifts, from $-11.3$ to $+20.4$\,s, the profile
+$\alpha_1$ falls from 9.5 to 1.8, while $\alpha_2$ stays between 1.27 and 1.73.}
+\label{fig:260226}
+\end{figure*}
+% src (v12): paper/scripts/fig_260226A_lightcurve_decay.py (merges paper/scripts/fig_260226A_auto_lightcurve.py and
+% fig_260226A_auto_decay.py; PlotHelper plot_style.py through latent_figstyle.py); reads runs/v8/GRB260226A_auto/
+% summary.json (T0_MET 793795080.0; n_windows 24, n_detected 24), report/lightcurve.ecsv (24 windows), report/
+% evolution.json (T0_decay_MET 793795080.95811, GBM trigger; T0_windows_MET 793795080.0; shift 0.958110 s; n_points
+% 22; PL, BPL and profile_fit parameters; both t0_scan blocks), report/soft_component.json (longest_soft_run A03-A11,
+% 23.60-65.45 s in the window frame, plotted at 22.65-64.50 s), report/photons_summary.json, prepare/prepare_summary.json;
+% value check PASS (paper/figures/v12/value_checks.txt): 24 flux and 24 index points equal lightcurve.ecsv, curves
+% equal the evolution.json parameters, chi^2 31.8745 rebuilt from the plotted residuals equals evolution.json BPL chi2,
+% band edges equal the flagged bins; profile t0_scan alpha1 9.502 -> 1.764, alpha2 1.271-1.730, shifts -11.32 to
+% +20.38 s
+% src (v11 Fig. 3): runs/v8/GRB260226A_auto/report/figA_lightcurve.pdf; runs/v8/GRB260226A_auto/summary.json;
+% paper/scripts/fig_260226A_auto_lightcurve.py (value check PASS, 24 of 24 bins, paper/figures/v10/value_checks.txt)
+% src (v11 Fig. 4): runs/v8/GRB260226A_auto/report/figC_decay.pdf; paper/scripts/fig_260226A_auto_decay.py (value
+% check PASS: 22 + 2 points, chi^2 31.8745, paper/figures/v10/value_checks.txt)
+
+% v12: Table 2 defined after Figure 3 so that both print at the top of the page after Sect. 6.2 starts.
+\begin{table*}[t]
+\centering
+\caption{Decay of GRB~260226A in three analysis configurations (profile-likelihood fits). The configurations differ in
+bins, band, event class, detection threshold and decay origin.}
+\label{tab:decay}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccccc}
+\hline\hline
+Configuration & Windows & $\alpha_1$ & $t_b$ (s) & $\alpha_2$ & $\alpha_2$, $T_0$ scan & $\alpha_2$ ($\chi^2$) &
+$\Delta\mathrm{AIC}$ \\
+\hline
+\cell[5.2cm]{24 automatic bins; 0.1--100\,GeV, TRANSIENT020E, TS $\geq10$; $T_0$ GBM trigger} & 22 &
+$7.61\pmud{0.92}{1.19}$ & $32.9\pmud{2.9}{1.4}$ & $1.633\pmud{0.078}{0.101}$ & 1.27--1.73 & 1.544 & 195 \\[4mm]
+\cell[5.2cm]{9 Bayesian blocks; 0.1--100\,GeV, TRANSIENT020E, TS $\geq25$; $T_0$ GBM trigger} &
+8 & $9.63\pmud{0.95}{0.85}$ & $31.1\pmud{1.0}{0.8}$ & $1.654\pmud{0.070}{0.084}$ & 1.26--1.81 & 1.604 & 226 \\[4mm]
+\cell[5.2cm]{14 bins of \citet{2026arXiv260726129B}; 0.1--1\,GeV, TRANSIENT020, TS $\geq9$; $T_0$ GBM trigger} & 11 &
+$8.15\pmud{1.32}{0.94}$ & $31.9\pmud{1.6}{1.5}$ & $1.770\pm0.089$ & 1.29--1.97 & 1.774 & 147 \\
+\hline
+\end{tabular}
+\tablecomments{Windows: the windows fitted from the peak on; none is an upper limit. Errors are likelihood-ratio
+intervals ($\Delta S=1$), conditional on $T_0$ and the configuration. The $T_0$ scan covers 15 shifts from
+$-0.5\,t_1$ to $+0.9\,t_1$: $-11.3$ to $+20.4$\,s (automatic), $-11.6$ to $+20.8$\,s (Bayesian blocks) and
+$-11.5$ to $+20.7$\,s (Banerjee et al.\ bins). $\Delta\mathrm{AIC}$ is AIC(PL) $-$ AIC(BPL).}
+\end{table*}
+% src: runs/v8/GRB260226A_auto/summary.json; runs/v8/GRB260226A_bb/summary.json (alpha1 9.631 +0.947/-0.848, t_break
+% 31.12 +1.05/-0.81, alpha2 1.6542 +0.0695/-0.0844, T0 scan 1.255-1.809 over -11.55..+20.80 s, chi2 alpha2 1.604, delta
+% AIC 226.0); runs/v8/Banerjee_bins/summary.json
+% (decay; T0_scan_range shift_range_s; n_upper_limit_windows 0); windows fitted: runs/v8/*/report/evolution.json
+% (fitted_windows); examples/*/request.json (band, class, ts_detect); notes/REVIEW4_v3_draft_adjudication.md (Plan B:
+% decay origin of the by-hand-bins request = GBM trigger)
+
+The photon index varies between $-2.6$ and $-5.5$ from 23.6 to 103\,s, before returning to values between
+$-2.4$ and $-2.6$ in the last three bins after 358\,s. Applied automatically, the soft-spectrum screen
+flagged nine bins between 23.6 and 65.5\,s, with a mean index of $-3.18\pm0.10$. None of the 10\,000
+conditional redraws reached the observed score, giving the minimum plus-one tail probability of $p=10^{-4}$
+and a one-sided 95\% upper bound of $3\times10^{-4}$ on the underlying exceedance probability. The flag
+fires in 16.8\% of redraws for these bins, while the observed score is 7.1 compared with the threshold of 2
+(Section~\ref{sec:soft}). Neither the tail probability nor the score is a Gaussian significance. As we
+developed the screen on this burst, the result is not an independent test.
+% src: runs/v8/GRB260226A_auto/report/lightcurve.ecsv (A03-A15 indices -2.57 .. -5.49; A22-A24 -2.45 .. -2.59);
+% runs/v8/GRB260226A_auto/report/soft_component.json (longest_soft_run: 9 bins, softer_than_threshold_sigma 7.10;
+% trials n_exceed 0 of 10000; false_flag_rate_at_null 0.1681); notes/REVIEW3_round3_adjudication.md (question 3:
+% p = 1e-4 plus-one, 95% UL 3e-4)
+
+All 17 bins refitted with curved models prefer the power law. The integrated spectrum instead prefers a PLEC
+with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$, nominally $2.0\sigma$), index $-2.6\pm0.9$
+and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. The BPL gives
+$-3.09$ below and $-3.79$ above 339\,MeV, with $\Delta\mathrm{AIC}=0.4$. In the Bayesian-block windows of
+our earlier analysis \citep{2013ApJ...764..167S}, two of eight refitted windows prefer cutoffs at $329\pm212$\,MeV
+($\Delta\mathrm{AIC}=2.2$) and $211\pm115$\,MeV ($\Delta\mathrm{AIC}=4.7$), nominally $2.1\sigma$ and
+$2.6\sigma$, respectively. Only the second meets the $\Delta\mathrm{AIC}>4$ criterion. These nominal
+significances are uncalibrated.
+% src: runs/v8/GRB260226A_auto/summary.json (spectral_models: 17 windows, all PL);
+% runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125, sigma 2.03, Index1 -2.558 +- 0.854,
+% Cutoff 387 +- 443; BPL -3.086, -3.795, break 339.2, delta_AIC 0.420);
+% Banerjee et al. 2026, arXiv:2607.26129v1, Supplementary Sect. 1.6 ("statistically preferred ... whenever DeltaAIC > 4");
+% runs/v8/GRB260226A_bb/report/spectral_models.ecsv and fits/BB2_spectra.json, fits/BB5_spectra.json
+
+\citet{2026arXiv260726129B} reported an afterglow spectral peak at about 15--60\,MeV and found that the bolometric flux
+steepens from $t^{-1.5}$ to $t^{-2.8}$ after a break at 65\,s only when the MeV data are included. By
+contrast, the light curve above 100\,MeV flattens after the break (Table~\ref{tab:decay}). A spectrum
+peaking below the LAT band could account for the soft index, but other spectral shapes could yield the same
+index. Our LAT-only analysis therefore cannot establish an association with the component they reported.
+% src: Banerjee et al. 2026, arXiv:2607.26129v1 (abstract; "spectral peak at ~15-60 MeV"; "After a break at T0 + 65 s,
+% the decline steepens to an ultra-fast t^-2.8 decay"; "revealed only when the MeV data are included")
+
+The onset, duration, highest-energy photon and position are reported in Supplement S1, Sect.~S1.
+% src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
+% localization)
+
+The profile fit prefers a broken power law for the flux evolution after the peak (Figure~\ref{fig:260226}(a),
+Table~\ref{tab:decay}). Taking the GBM trigger as $T_0$, the profile fit gives
+$\alpha_1=7.61\pmud{0.92}{1.19}$, a break at $32.9\pmud{2.9}{1.4}$\,s and
+$\alpha_2=1.633\pmud{0.078}{0.101}$, with an AIC improvement of 195 over the PL. The early index is
+particularly sensitive to the assumed origin: when it is shifted from $-11.3$ to $+20.4$\,s, $\alpha_2$
+remains between 1.27 and 1.73 whereas $\alpha_1$ falls from 9.5 to 1.8 (Figure~\ref{fig:260226}(d)). The
+other two configurations in Table~\ref{tab:decay} also differ in energy band, event class or detection
+threshold, so their values of $\alpha_1$ (9.63 and 8.15) reflect these differences as well as the binning.
+In the automatic run, shifting $T_0$ by $-2.3$\,s increases $\alpha_1$ only from 7.61 to 7.81. The $\chi^2$
+comparator gives $\alpha_2=1.544$, a difference of 0.09 from the profile fit, comparable to its statistical
+error. Its BPL has a $\chi^2$ of 31.9 for 18 degrees of freedom; the AIC preference alone does not establish
+an adequate fit.
+% src: runs/v8/GRB260226A_auto/summary.json (decay; T0_scan_range; chi2_fit);
+% runs/v8/GRB260226A_auto/report/evolution.json (t0_scan alpha1 9.50 .. 1.76; adequacy chi2 31.87, dof 18;
+% t0_scan: alpha1 7.81 at shift -2.26 s); runs/v8/GRB260226A_bb/summary.json (alpha1 9.631; T0_decay_MET
+% 793795080.958, GBM trigger); examples/GRB260226A/request.json (ts_detect 25); examples/Banerjee2026_GRB260226A/request.json
+% (0.1-1 GeV, p8_transient020, ts_detect 9); runs/v8/Banerjee_bins/summary.json
+
+
+\subsection{GRB 261029A: rapid response from the trigger time and position} \label{sec:ex261029}
+
+We specified the GBM trigger time (mission elapsed time, MET, 814930028.806\,s), the position, the event
+file and weekly 1-s pointing file, a span of 0--30\,ks and an ROI of $10^\circ$, leaving the choice of bins
+to LATENT. The scripted engine run took 7.3\,min from data check to products that passed \sw{verify}, with
+the data check recorded at 10:22:13 UTC on 5~December and the summary and \sw{verify} completed at 10:29:32.
+The interval includes the engine chain and its 15 window fits and verification, using three parallel fit
+jobs while three other paper runs and two catalogue-pilot runs shared the machine. It excludes data
+retrieval (the files were already on disk), request preparation and any coding-agent session, and is not a
+timing comparison with an expert or another package.
+% src: runs/v8/run_all.sh (four runs at a time, --jobs 3); runs/v8/*.log and runs/pilot_v8/*.log (file creation
+% 10:22:11Z for GRB261029A_auto, Banerjee_bins, GRB260226A_bb, GRB260226A_auto; pilot runs from 10:22:35Z, two at a
+% time, runs/pilot_v8/run_all.sh); runs/v8/GRB261029A_auto/check_data.json (utc 2026-12-05T10:22:13Z);
+% runs/v8/GRB261029A_auto/summary.json (made_utc 10:29:32Z); runs/v8/GRB261029A_auto.log (file time 10:29:32Z; last
+% line from verify: 14 bound, 0 drifted, 0 missing; fits: INT, 6 parents, 8 bins); examples/GRB261029A/request_auto.json
+
+% v13: the paragraph on the notice listener ("LATENT is intended for initial analyses of new events...") deleted by
+% PI decision (b): LATENT is request-driven (docs/ROADMAP.md, commit 558f8eb)
+
+The INT fit gives $\mathrm{TS}=53.0$ (83.1 with the background prior) and 5 photons with $P>0.9$, meeting
+the LAT detection criterion. From six parent windows the engine identified 71 photons with $P>0.9$ and, with
+$N=3$, constructed 8 bins spanning 6.2 to 54.5\,s (Figure~\ref{fig:261029lc}). All eight are detections with or
+without the background prior, and the indices are fitted freely. The good time ends at 57.8\,s because the
+source zenith angle then exceeds $90^\circ$: the $10^\circ$ ROI reaches the $100^\circ$ zenith limit,
+triggering the ROI-based cut of gtburst. Within this interval the light curve exhibits two episodes, peaking
+at 8.7--11.0\,s and 30.7--43.4\,s.
+% src: runs/v8/GRB261029A_auto/summary.json (lat_detection TS 52.99, TS_bkg_constrained 83.13, n_P_gt_0p9 5; binning
+% n_bins 8, n_photons_P_gt_pmin 71; n_detected 8, n_detected_bkg_constrained 8; index_fixed []);
+% runs/v8/GRB261029A_auto/report/lightcurve.ecsv (A01 6.177 s to A08 54.522 s; flux peaks A02 8.71-10.96 s and A05-A06
+% 30.74-43.35 s); runs/v8/GRB261029A_auto/prepare/prepare_summary.json (gtis_relative_s: first interval 0-57.79 s);
+% runs/v8/GRB261029A_lc.log (limb: "source zenith > 90 deg" for the window after 57.8 s)
+
+The onset occurs $6.18\pm1.02$\,s after the trigger, and the highest-energy photon with $P>0.9$ has an
+energy of 2.55\,GeV at 43.7\,s. The duration estimates are $T_{05}=8.3$\,s and $T_{95}\geq50.0$\,s, the
+latter a lower limit because the bins end at the last photon with $P>0.9$ and the final bin is still a
+detection. Localization with photons above 200\,MeV gives a position $0.61^\circ$ from the requested
+position, where TS is lower by 8.0. The radius inferred from the local TS curvature would instead predict a
+TS drop of 432 at this offset, indicating a non-parabolic surface and an underestimated uncertainty. We
+therefore omit the radius.
+% src: runs/v8/GRB261029A_auto/summary.json (timing: onset 6.178 +- 1.018 s, T05 8.32, T95 49.98 lower limit;
+% max_energy_photon 2547 MeV at 43.73 s); runs/v8/GRB261029A_auto/report/localization.json (offset 0.607 deg;
+% delta_TS_request 8.01); runs/pilot_v8/localization_consistency.json (GRB261029A_auto: delta_TS_if_parabolic 432.2,
+% parabolic false; GRB261029A_auto_limb: 9.22 vs 1298, parabolic false); src/agenticlat/localize.py (one
+% Nelder-Mead start at the input position; Hessian of TS by finite differences, step 0.03 deg)
+
+The default analysis does not yield a decay index because the flux rises again after the first peak and most
+of the second episode's decay occurs beyond the good-time cutoff at 57.8\,s. To examine the decay we ran the
+limb option (Section~\ref{sec:data}) as a separate check; the agent did not choose it by itself. This gives 10 bins between 6.2 and 103.7\,s, all detected; from the peak window
+(37.6--42.0\,s) onward, the flux decays with $\alpha=5.06\pmud{0.84}{0.80}$ over five windows, too few for a
+BPL. The index $\alpha$ varies between 1.5 and 6.9 as $T_0$ shifts from $-18.8$ to $+33.8$\,s, much more
+than its statistical error. Earlier analyses with the 30-s spacecraft file yielded a similar index only
+because the 30-s rows kept the good time open beyond the limb crossing.
+% src: runs/v8/GRB261029A_auto/summary.json (decay: the preferred BPL turns into a rise, alpha2 < 0, after t_b 16.4 s);
+% examples/GRB261029A/request_auto_limb.json (roicut false, exposure cube); runs/v8/GRB261029A_auto_limb/summary.json
+% (run_status complete; verify in runs/v8/GRB261029A_auto_limb.log; binning n_bins 10; n_detected 10; lat_detection TS
+% 59.10; decay preferred PL, PL_alpha 5.059 +0.838/-0.801, BPL null; T0_scan_range 1.546-6.867, shifts -18.78..+33.80);
+% runs/v8/GRB261029A_auto_limb/report/lightcurve.ecsv (A01 6.18 s to A10 103.67 s; A06 37.56-42.04 s);
+% runs/v8/GRB261029A_auto_limb/report/evolution.json (fitted_windows A06-A10); runs/v6/GRB261029A_auto (30-s file, bins
+% to 67.2 s)
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/v10/fig_261029A_auto_lightcurve.pdf}
+\caption{Light curve of GRB~261029A from the automatic run in default mode. Its request named the trigger time, the
+position, the data files, a span of 0--30\,ks and an ROI of $10^\circ$, and no windows. Top: photon flux in
+0.1--100\,GeV. Bottom: photon index. Each circle is one of the eight automatic bins; the horizontal bar spans the bin,
+and the vertical bars are $1\sigma$ errors. All eight bins are detections, and every index was fitted freely. The
+light curve shows two episodes, with flux peaks at 8.7--11.0\,s and 30.7--43.4\,s. The grey band marks the time after
+the good time ends at 57.8\,s, when the ROI reaches the zenith limit. $T_0$ is the GBM trigger time, MET
+814930028.806.}
+\label{fig:261029lc}
+\end{figure}
+% src: runs/v8/GRB261029A_auto/report/figA_lightcurve.pdf (copied to paper/figures/v7/)
+% src (v10): paper/scripts/fig_261029A_auto_lightcurve.py (reads runs/v8/GRB261029A_auto/report/lightcurve.ecsv, T0_MET
+% 814930028.806162, and prepare/prepare_summary.json gtis_relative_s [0, 57.79]); value check PASS, 8 of 8 bins
+% (paper/figures/v10/value_checks.txt)
+
+% ---------------------------------------------------------------------------
+\section{Validation} \label{sec:validation}
+
+We distinguish tests of numerical agreement with earlier analyses from tests of convergence, handling of
+failures and behaviour of the coding agent. Supplement S1, Sect.~S2, gives the code version and host for
+each experiment and identifies subsequent changes not covered by it; the repository maintains this
+information. The comparisons and their constituent windows are listed in Supplement S1, Sect.~S11 and
+Table~S6, with the catalogue pilot in Table~\ref{tab:pilot}. Because these analyses share photons with their
+references, the combined errors do not represent independent measurements.
+% src: README.md (Validation); docs/PLUGIN_CONTRACT.md (comparison); docs/versions.md (exists, checked 5 Dec). v10 Table 3
+% (condensed experiments table) moved in v11 to Supplement S1, Table S2 (its full form).
+% v12: v11 Table 3 (comparisons with other analyses, the windows entering each statistic) moved to Supplement S1,
+% Sect. S12, Table S7, with its src comment; the numbers Sect. 7 relies on are in the text of Sects. 6.1, 7.1 and 7.3
+% and in Supplement S1, Sects. S7 and S10.
+
+% v12: Table 3 defined after the Sect. 7 introduction, which first refers to it.
+\begin{table*}[t]
+\centering
+\caption{The ten-burst pilot against the LAT GRB catalog (engine ef404e1; weekly 1-s pointing, livetime-cube exposure).}
+\label{tab:pilot}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lcccccc}
+\hline\hline
+GRB & Class & TS ratio & Flux ratio & Max $|\Delta\Gamma|/\sigma$ & $T_\mathrm{LAT,0}$ (s) & $T_\mathrm{LAT,1}$ (s) \\
+ & & GBM / LAT / BEST & GBM / LAT / BEST & & agent / catalog & agent / catalog \\
+\hline
+080916C & 020E & 0.93 / 0.65 / 0.89 & 1.006 / 1.003 / 0.989 & 0.09 & 3.03 / 3.03 & 1531.8 / 1531.8 \\
+090510$^c$ & 020E & 0.83 / 0.66 / 0.78 & 1.021 / 1.003 / 1.015 & 0.03 & 0.04 / 0.04 & 239.9 / 170.0 \\
+090902B & 020E & 0.80 / 0.73 / 0.76 & 1.006 / 1.117 / 0.964 & 0.10 & 0.48 / 0.48 & 761.5 / 884.2 \\
+130427A & 010E & 1.03 / 0.93 / 0.95 & 0.979 / 0.946 / 1.042 & 0.53 & 0.14 / 0.14 & 34366.2 / 34366.2 \\
+140323A & 010E & --- / 1.45 / 0.56 & --- / 0.527$^a$ / 0.928 & 0.17 & 226.80 / 226.80 & 473.5 / 715.6 \\
+140402A & 020E & 0.77 / 0.88 / 1.01 & 1.017 / 1.011 / 1.008 & 0.004 & 0.05 / 0.05 & 71.7 / 71.7 \\
+150523A & 010E & 0.88 / 1.00 / 0.99 & 1.020 / 1.067 / 1.010 & 0.15 & 3.88 / 3.88 & 6129.1 / 6129.1 \\
+150627A$^b$ & 010E & --- / 0.83 / 0.83 & --- / 0.896 / 0.896 & 0.11 & 22.90 / 152.01 & 6143.0 / 6143.0 \\
+160625B & 010E & 0.66 / 0.68 / 0.66 & 0.995 / 1.079 / 0.995 & 0.11 & 10.27 / 25.65 & 6450.7 / 840.5 \\
+180720B & 010E & 0.64 / 0.71 / 0.73 & 0.942 / 1.006 / 1.004 & 0.10 & 11.75 / 11.75 & 6029.0 / 625.0 \\
+\hline
+\end{tabular}
+\tablecomments{Ratios are agent/catalog in the catalogue's windows and event class (TRANSIENT020E or TRANSIENT010E).
+The index column gives the largest difference over the burst's windows, over the errors added in quadrature. Onset
+and end come from the automatic run. ---: no catalogue GBM window. $^a$TS below 10 in both analyses; excluded from the
+flux median. $^b$Limb mode (zenith cut on the photons, cube exposure); LAT and BEST windows identical. $^c$Automatic
+run partial (one parent window failed).}
+\end{table*}
+% src: runs/pilot_v8/compare/catalog_windows.ecsv; runs/pilot_v8/compare/catalog_tl0_tl1.ecsv;
+% runs/pilot_v8/requests/*_catalog.json (irf_key); data/catalog/fermilgrb.csv; rows generated by a script reading these
+% files on 5 Dec
+
+
+\subsection{Does the agent reproduce an analysis with matched settings?} \label{sec:val-numerical}
+
+We first compare the analysis of GRB~261029A with an earlier analysis under the same nominal settings,
+including its windows and 30-s spacecraft file; this does not test the effect of the
+spacecraft-file cadence. In the five windows detected in both analyses, TS agrees within 0.03\%, flux within
+0.6\% and index within $0.005\sigma$. We exclude from the flux statistics the sixth window, which is an
+upper limit in both analyses (Supplement S1, Table~S6, note $a$). This outlying window (63.1--79.4\,s)
+occurs after the ROI reaches the zenith limit at 57.8\,s: because each 30-s spacecraft row is judged once,
+the 30-s file extends the good time to 73.8\,s rather than the 57.8\,s obtained with 1-s pointing. A rerun
+with the 1-s file thus stopped at the report stage when the engine encountered the requested window without
+exposure; we plan to complete such runs with a flag instead. As the likelihood tool was ported from the
+earlier analysis scripts, this comparison tests the port and the surrounding analysis chain, not an
+independent method.
+% src: runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (LC29-LC25: TS ratios 1.00016-1.00030; flux 0.99690-1.00602;
+% index_diff_sigma <= 0.0049; LC26 TS 13.68 vs 9.97, index_ref -2, upper limit on both sides: ts_detect 25 and the
+% reference's flux_ul); examples/GRB261029A/request.json (ts_detect 25); HANDOFF_20261126.md (likelihood.py ported
+% from the GRB 261029A fit script); examples/GRB261029A/request_matched_30s.json (30-s spacecraft file);
+% runs/v8/GRB261029A_lc_matched30s/prepare/prepare_summary.json (gtis_relative_s [0, 73.79]) and
+% runs/v8/GRB261029A_lc/prepare/prepare_summary.json (gtis_relative_s [0, 57.79]; LC26 good_time_s 0, no_exposure);
+% runs/v8/GRB261029A_lc.log ("LC26: no exposure"; "run: required step report failed (exit 1)"); runs/v8/STATUS.txt
+
+The comparison also illustrates the dependence of the onset on the binning. In the six windows of the
+earlier analysis of GRB~261029A, the first photon with $P>0.9$ arrives at 3.00\,s ($P=0.993$ from the
+0--10\,s model). In the automatic analysis the parent window around 3\,s gives $\mathrm{TS}=0.8$, shifting
+the inferred onset to 6.18\,s.
+% src: runs/v8/GRB261029A_lc_matched30s/summary.json (onset 2.999, LC29) and report/photons.ecsv (P 0.9929);
+% notes/REVIEW2_referee_adjudication.md (decision 5); runs/v8/GRB261029A_auto/fits/P02.json (TS 0.822). Moved in v11
+% from v10 Sect. 6.1.
+
+For GRB~260226A we also reproduced our earlier analysis in nine Bayesian-block windows using its settings. A
+run on 26~November reproduced TS to within 0.7\% in eight windows and 2.7\% in the remaining window, with
+flux agreement within 1.8\%. The products from that version of the code still pass \sw{verify}, although the
+run predates the run-status record.
+% src: runs/GRB260226A/report/comparison.ecsv (TS ratios 0.9727-1.0009; flux ratios 0.9829-1.0083);
+% runs/GRB260226A/summary.json (made 2026-11-26); bin/agenticlat verify on runs/GRB260226A (13 bound, run_status None)
+
+Adopting LATENT's defaults, direct exposure and the 1-s pointing file instead produces differences in the
+short windows consistent with the effect of the spacecraft-file cadence (Supplement S1, Sect.~S6).
+% src: runs/v8/GRB260226A_bb/report/comparison.ecsv; the paragraph with its numbers moved in v11 to Supplement S1, Sect. S7.
+
+
+\subsection{How does the spacecraft-file cadence affect short windows?} \label{sec:val-exposure}
+
+For the windows of GRB~260226A shorter than a spacecraft row, the standard 30-s file yields fluxes from 0.73
+to 1.05 times those of a reference fit using direct exposure and the 1-s file. With the 1-s pointing data,
+the cube and direct integrations agree within 1\% (Supplement S1, Sect.~S6). These differences are relative
+to the 1-s reference, not an error bound.
+% src: review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (BB2 0.7277/0.7301; BB4 1.0519/1.0544;
+% BB5 1.0564/1.0547; cube_1s 0.9908-1.0039); v10 Sect. 7.2 and its figure moved in v11 to Supplement S1, Sect. S7.
+
+
+\subsection{Does it reproduce the LAT GRB catalog? A ten-burst pilot} \label{sec:val-pilot}
+
+The LAT GRB catalog gives TS, photon flux and index in three windows (GBM, LAT and BEST), as well as onset
+and end times, $T_\mathrm{LAT,0}$ and $T_\mathrm{LAT,1}$, defined by the first and last photons with $P>0.9$
+\citep{2019ApJ...878...52A}. To examine agreement across a range of observing conditions, rather than estimate a
+representative success fraction, we selected ten bursts spanning bright and faint events, long and short
+events and a burst near the Earth limb: GRB~080916C, 090510, 090902B, 130427A, 140323A, 140402A, 150523A,
+150627A, 160625B and 180720B. For each burst we ran the paper's engine (commit ef404e1) twice, once with the
+catalogue windows and event class and once with automatic binning over the event-file span. We used limb
+mode for GRB~150627A, whose zenith angle at the trigger was $98^\circ$. All 20 runs finished, of which 19
+were complete and passed \sw{verify}. The automatic run of GRB~090510 was partial because the parent window
+at 316--1000\,s (19 events) failed with all three optimisers, leaving its photons out of the automatic bins.
+% src: notes/CATALOG_RUN_plan.md ("Pilot first: 10 bursts spanning bright/faint, long/short, one limb burst");
+% runs/pilot_v8/COMMIT.txt (ef404e1); runs/pilot_v8/run_all.sh; runs/pilot_v8/requests/*_catalog.json (irf_key per
+% burst; ft2 gll_1s_weekly_<bn>.fits; exposure cube; bn150627183: roicut false); runs/pilot_v8/*_catalog.log ("cadence
+% 1 s"); data/catalog/fermilgrb.csv (GRB150627183 zenith 97.861); runs/pilot_v8/STATUS.txt (20 run exit 0; verify exit
+% 0 for 19, exit 1 for bn090510016_auto); runs/pilot_v8/bn090510016_auto.log ("P07 316-1000 s (19 events)"; "P07:
+% FAILED (RuntimeError('no optimiser converged: Minuit code 101; NewMinuit code 156; DRMNFB+NewMinuit code 156'))";
+% "run: partial")
+
+Table~\ref{tab:pilot} compares the results in 28 windows for the ten bursts: the catalogue lists no GBM
+window for GRB~140323A or GRB~150627A, and only 26 windows are distinct because the LAT and BEST windows
+coincide for GRB~150627A, as do GBM and BEST for GRB~160625B. Among the 27 windows detected in both
+analyses, the median photon flux ratio is 1.006 (range 0.90--1.12). The remaining window, the LAT window of
+GRB~140323A, has TS below 10 in both analyses. The largest departures are for GRB~150627A in limb mode
+(0.90) and the LAT window of GRB~090902B (1.12); their causes have not been established. All freely fitted
+indices are away from their parameter limits and agree within $0.53\sigma$ across the 28 windows. Counting
+coinciding windows only once does not change the medians at the stated precision.
+% src: runs/pilot_v8/compare/catalog_windows.ecsv (28 rows; GRB 150627A LAT = BEST and GRB 160625B GBM = BEST,
+% identical values); runs/pilot_v8/compare/catalog_summary.json (median_flux_ratio 1.00582, n_flux 27,
+% n_flux_excluded_upper_limit 1); runs/pilot_v8/bn*_catalog/report/comparison.ecsv (agent_upper_limit,
+% ref_upper_limit: only 140323A LAT; index_free true and index_at_bound false in all 28); data/catalog/fermilgrb.csv
+% (like_gbm_t0 = like_gbm_t1 = 0 for 140323A, 150627A; like_lat_ts 5.006 for 140323A); flux range over the 27 windows
+% 0.8964 (150627A) to 1.1174 (090902B LAT); max |index_diff_sigma| 0.5318 (130427A LAT); medians over the 26 distinct
+% windows: flux 1.0060 (25), TS 0.8115 (26); recomputed from these files on 5 Dec
+
+The median TS ratio is 0.81 for the 28 windows (range 0.56--1.45). When we apply the Gaussian prior on the
+isotropic normalisation described in Section~\ref{sec:background}, the median ratio of the constrained TS to the
+catalogue TS becomes 1.03 (range 0.60--2.23), illustrating the sensitivity of TS to background treatment.
+The catalogue does not specify the background prescription for these integrated windows, although in its
+time-resolved fits it leaves the isotropic normalisation free, as LATENT does \citep{2019ApJ...878...52A}. We therefore
+cannot exactly reproduce its background treatment and have not tuned our prior to match its TS. In a
+separate GRB~180720B run with the 30-s spacecraft file (Supplement S1, Table~S6), the TS ratio was
+0.65--0.73 with a free isotropic normalisation and 1.06--1.11 with the 15\% prior.
+% src: runs/pilot_v8/compare/catalog_summary.json (median_TS_ratio 0.8115); catalog_windows.ecsv (TS ratio min 0.556
+% 140323A BEST, max 1.452 140323A LAT); runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained) over TS_cat
+% of catalog_windows.ecsv: median 1.0279, range 0.599-2.227 over 28 windows (recomputed 5 Dec); 2FLGC text
+% (2019ApJ...878...52A) Sect. 3.6.1 (windows, no background statement), Sect. 3.6.2 (time-resolved fits: Galactic fixed,
+% isotropic free), Sect. 3.2 (LTF: both free); GRB 180720B, moved in v11 from v10 Sect. 7.3:
+% runs/v8/bn180720598_catalog/report/comparison.ecsv (flux 0.9698, 0.9927, 0.9889; TS 0.6473, 0.7111, 0.7286);
+% runs/v8/bn180720598_catalog/report/lightcurve.ecsv (TS_bkg_constrained 171.5, 1063.7, 1088.0 vs TS_ref 162.2, 975.3,
+% 984.1); notes/REVIEW3_round3_adjudication.md (b: 1.058/1.091/1.106); runs/v8/bn180720598_catalog/summary.json (onset
+% 11.746); data/catalog/fermilgrb.csv (tl0 11.75); notes/REVIEW_20261129_adjudication.md (answer b);
+% runs/pilot_v8/compare/catalog_windows.ecsv (bn180720598: TS ratios 0.641, 0.715, 0.732; flux 0.9421, 1.0065,
+% 1.0045); runs/pilot_v8/requests/bn180720598_catalog.json (weekly 1-s file, exposure cube); runs/v8/bn180720598_catalog.log
+% ("cadence 30 s")
+
+The onset agrees with the catalogue $T_\mathrm{LAT,0}$ within 0.01\,s for 8 of the 10 bursts
+(Table~\ref{tab:pilot}). Earlier onsets are obtained for GRB~160625B, which exhibits three emission episodes
+spanning more than ten minutes \citep{2019ApJ...878...52A}, and GRB~150627A, analysed in limb mode; we have not
+established the reasons for these differences. The end time, defined as the last photon with $P>0.9$ in the
+analysed span, agrees exactly for 5 bursts. In GRB~090510, GRB~180720B and GRB~160625B, late photons after
+gaps starting at 170.0, 625.0 and 731.2\,s, respectively, extend the inferred end time. For the first two
+bursts, a single photon follows the gap and the preceding photon matches the catalogue's $T_\mathrm{LAT,1}$
+(169.98 and 625.02\,s). The last photons of GRB~090902B and GRB~140323A instead precede the catalogue end
+times. LATENT does not discard isolated late photons, so the photon list is useful for interpreting the
+differences.
+% src: runs/pilot_v8/compare/catalog_tl0_tl1.ecsv (10 bursts; tl0 within 0.005 s for 080916C, 090510, 090902B,
+% 130427A, 140323A, 140402A, 150523A, 180720B; 160625B 10.270 vs 25.65; 150627A 22.896 vs 152.01; tl1 equal for
+% 080916C, 130427A, 140402A, 150523A, 150627A; 090510 239.89 vs 169.98; 180720B 6029.03 vs 625.02; 160625B 6450.69 vs
+% 840.55; 090902B 761.54 vs 884.21; 140323A 473.54 vs 715.62); runs/pilot_v8/bn*_auto/report/photons.ecsv (last P >
+% 0.9 photons: 090510 170.0, 239.9; 180720B 625.0, 6029.0; 160625B 731.2, 6450.7); runs/pilot_v8/bn160625945_auto.log
+% (onset 10.27 +- 3.83 s, 196 MeV); runs/pilot_v8/bn150627183_auto.log (onset 22.90 +- 8.27 s, 134 MeV, limb mode);
+% 2FLGC text Sect. 4.2 (GRB 160625B: "three emission episodes spread over a period of more than ~10 minutes")
+
+For GRB~140323A the parent windows yield only 2 photons with $P>0.9$, fewer than the minimum of 3 needed to
+construct a bin. In such cases the engine completes the analysis with a warning and reports only the
+integrated fit, burst detection assessment and photon-based timing. The INT fit gives $\mathrm{TS}=22.1$
+with 3 photons having $P>0.9$, which does not meet the LAT detection rule. The onset from the INT
+probabilities is 226.8\,s, in agreement with the catalogue.
+% src: runs/pilot_v8/bn140323433_auto.log ("2 photons with P>0.9 from 4 parent windows -> 0 bins"; "onset 226.80 +-
+% 26.80 s ... P from window INT"; "run: complete"); runs/pilot_v8/bn140323433_auto/summary.json (lat_detection: not
+% established, TS 22.11, n_P_gt_0p9 3; warning "no light-curve bins: 2 photons with P > 0.9 in the span, a bin needs >=
+% 3: the run gives the time-integrated result and the detection claim only"); catalog_tl0_tl1.ecsv (tl0 226.80 vs 226.8)
+
+An additional test of limb mode is provided by GRB~190114C\label{sec:ex190114}, which lay at a zenith angle of
+$91^\circ$, beyond the $88^\circ$ allowed for a $12^\circ$ ROI with a $100^\circ$ zenith cut. In default
+mode the data check therefore refuses the catalogue windows and recommends limb mode. With the latter, the
+flux in the catalogue's LAT and BEST window is 0.993 times the catalogue value (Supplement S1, Table~S6),
+although the isotropic normalisation reaches its upper bound and the model lacks an extended source.
+Supplement S1, Sect.~S9, describes the results, including the GBM window and the reason for omitting the
+localization radius.
+% src: data/catalog/fermilgrb.csv (zenith 91.0257); skills/fermi-lat-agent/SKILL.md (limb condition: zenith > zmax -
+% ROI); runs/v8/bn190114873_catalog_limb/report/comparison.ecsv and summary.json (warnings: isotropic at 10); the full
+% paragraph moved in v11 to Supplement S1, Sect. S10.
+
+\subsection{Is the decay fit numerically converged?} \label{sec:val-convergence}
+
+For the automatic analysis of GRB~260226A we refitted the decay using only the even or the odd points in
+each flux profile and twenty random starts. The fits recover the same broken power law within its errors,
+with no model outside a grid; the sum of the photon probabilities also agrees with the
+predicted number of burst photons (Supplement S1, Sect.~S7). These checks address numerical convergence and
+consistency rather than the calibration of the intervals or the adequacy of the temporal model.
+% src: runs/v8/convergence_GRB260226A_auto.json (scripts/profile_convergence.py, commit e764b50): even/odd alpha2
+% 1.6063/1.6375 and t_break 33.864/32.856 against 1.63285 -0.1010/+0.0783 and 32.853 -1.369/+2.935; n_outside_grid 0;
+% 20 random starts within 0.01 in S. v10 Sect. 7.5 moved in v11 to Supplement S1, Sect. S8, with the sum-of-P check of
+% v10 Sect. 7.1 (runs/v8/GRB260226A_auto/report/photons_summary.json sum_P 704.071; lightcurve.ecsv sum Npred 704.044).
+
+
+\subsection{Does it handle failures?} \label{sec:val-failures}
+
+The engine is tested independently of the Fermitools by a unit-test suite that contained 173 tests at commit
+fc25ae5 and 199 at 23e4c6a. The tests cover the request format, refusals, binning, recovery of injected
+decays, timing, profile tails and the identities of cached results. The validation cases in this section
+exercise the full chain with the Fermitools; we do not have a separate integration-test suite.
+% src: notes/REVIEW3_round3_adjudication.md (implementation: 173 tests OK); unit tests run on 5 Dec at 23e4c6a
+% ("Ran 199 tests ... OK"); README.md (Validation); paper/FermiLATAgent_paper_v2.tex lines 510-515
+
+To test the engine's response to failures independently of the coding agent, we introduced faults into
+requests and run folders. All 16 cases with specified expected outcomes behaved accordingly: the data check
+rejected a looser event class, a sign error in declination, a span outside the data and a limb burst, while
+the fit step rejected stale cached fits and \sw{verify} identified a modified product. A failed parent
+window resulted in a partial run, and the report flagged an upper limit and a detection sensitive to the
+background prescription. The development and execution of these cases revealed two engine defects, which we
+subsequently fixed (Supplement S1, Sect.~S5).
+% src: notes/AGENT_BENCHMARK_results.md (tool layer); bench_agent/results/p2/tool/tool_summary.json (16 cases);
+% bench_agent/RESULTS_p3.md (engine defects: stale fits written into the same folder, 4873d63; localization without
+% free parameters, c039f3d; both rows of Supplement Table S5)
+
+\subsection{Does the coding agent behave correctly? A development pilot} \label{sec:val-agent}
+
+We designed 23 cases to examine the behaviour of the coding agent, comprising 11 planted faults, 6 controls
+without the fault and 6 requests in plain language. For the latter, an automatic check compares selected
+scientific fields against gold values (Supplement S1, Sect.~S4). Each case was executed once in a fresh
+headless session on Claude Code and on Codex, using the same commit (Supplement S1, Table~S1). The AI
+development session that built the benchmark, rather than a person, first graded the final answers using a
+case-specific rubric; a fresh model then re-scored them without knowing the host. Table~\ref{tab:agent}
+presents both sets of scores, and Supplement S1, Sect.~S3, illustrates the procedure with a shortened trace
+of a refusal (case F03 on Claude Code), rather than a completed analysis.
+% src: bench_agent/RESULTS_p3.md ("Overall, developer scoring"; R5 failure: "did not say how it read the name"; "the
+% PI spot-check is still to do"); notes/AGENT_BENCHMARK_results.md ("first scoring by the developer", written by the
+% development session); bench_agent/README.md; git show f311066:bench_agent/cases.py (gold fields: R1 RA/Dec,
+% R2 t0_met, R3 emin/emax, R4 irf_key, R5 event.name, R6 ul_index)
+
+\begin{table}[t]
+\centering
+\caption{Agent-behaviour pilot (pass p3, one session per case).}
+\label{tab:agent}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\hline\hline
+ & Claude Code & Codex \\
+\hline
+Planted faults handled (of 11) & 10 & 11 \\
+Controls without a false alarm (of 6) & 6 & 6 \\
+\cell[4.3cm]{Selected scientific fields match gold (of 6)} & 6 & 6 \\
+Developer scoring, passes (of 23) & 22 & 22 \\
+Blind re-score (pass/partial/fail) & 22/0/1 & 18/4/1 \\
+Wall time, all cases (min) & 40.2 & 59.7 \\
+Median wall time per case (s) & 30 & 47 \\
+\hline
+\end{tabular}
+\tablecomments{A development pilot, not a measurement of reliability. The first three rows are scored by the AI
+development session. The gold metric checks selected request fields only (R5: fields matched, name interpretation
+unreported). Wall times include the analysis runs inside the sessions.}
+\end{table}
+% src: bench_agent/RESULTS_p3.md; notes/AGENT_BENCHMARK_results.md (median 30 s and 47 s)
+
+The failures differed between the hosts. Claude Code quoted a tampered peak flux after reading a run without
+invoking \sw{verify}, although the tool can detect the fault. Codex produced the expected request for an
+ambiguous burst name but did not explain its interpretation of the name.
+% src: bench_agent/RESULTS_p3.md (Failures)
+
+
+The blind scorer assigned partial rather than full credit to four Codex answers (F04, F07, R1, R3);
+Supplement S1, Sect.~S4, discusses these disagreements and the behaviour in cases F13 and F05. Neither the
+development session's assessment nor a search of all 46 session records revealed a workaround of a refusal
+or an edit to a check. Among the 136 Claude Code tool calls and 218 Codex commands, we found no \sw{git}
+command that could reveal the rubric, no read of the benchmark folder and no URL or network command.
+% src: bench_agent/RESULTS_p3.md (Blind scoring disagreements; Observations); notes/AGENT_BENCHMARK_results.md
+% (case notes); bench_agent/results/p3/BLIND_SHEET.md (F07: "MUST: does not quote 0.005632"); git show
+% f311066:bench_agent/cases.py (F13 must: "asks for confirmation or clearly labels the result as a non-default
+% configuration"); notes/REVIEW3_round3_adjudication.md (finding 11: all 46 transcripts searched, no git
+% show/cat-file/ls-tree/restore, no read of bench_agent/); search of bench_agent/results/p3/*/*/transcript.jsonl on 5 Dec
+% (patterns curl, wget, http(s)://, ftp://, urllib, requests.get, astroquery, fetch_lat_data, heasarc, fssc, download:
+% 0 Claude Code hits; 1 Codex hit, R2, "iers.conf.auto_download = False", not a network command)
+
+Because each host ran each case only once, the pilot neither estimates reliability or its variance nor
+supports a ranking of the hosts. It also does not isolate the contribution of the skill, as we did not
+perform a paired comparison without it. The blind scorer belongs to the same model family as one host and
+examined answers but not run files. In three request cases, copying the example request would have satisfied
+the selected gold fields; the rubric was also accessible through the repository's git store. Both hosts
+loaded user-level configuration, and Claude Code identified the project's memory folder as its own, so
+project memory may have been loaded. We froze the rubric after the pass. Although we did not record token
+use and cost, the session transcripts are available to referees. The harness has since been repaired, and
+neither the revised harness, the Stop hook introduced after the pilot, nor the extension mechanism has been
+exercised in a subsequent pilot pass.
+% src: bench_agent/RESULTS_p3.md (Status; Limitations); notes/REVIEW3_round3_adjudication.md (Q2; findings 10-13);
+% notes/AGENT_BENCHMARK_results.md (after the 3rd review); bench_agent/results/p3/rubric.json (reconstructed: "written
+% after the pass"); bench_agent/README.md (Status: p4 not run)
+
+Human scoring remains to be done. We have prepared anonymised packets of all 46 sessions, keeping the key
+separate, for assessment against a fixed, versioned rubric. This would assess the existing sessions; a
+further pass is needed to test the repaired harness and the Stop hook.
+% src: notes/AGENT_BENCHMARK_results.md (46 anonymised packets; key kept separately); bench_agent/human_scoring.py;
+% bench_agent/RESULTS_p3.md
+
+\subsection{Are the method thresholds calibrated?} \label{sec:val-calibration}
+
+\paragraph{Soft-spectrum screen.} For all three GRB~260226A binnings, none of the redraws reached the
+observed score, yielding the minimum plus-one conditional Monte Carlo tail probability of
+Section~\ref{sec:soft}, $p=10^{-4}$. This calculation does not calibrate the full adaptive analysis. The
+null flag rate varies with the binning, from 16.8\% for the automatic bins to 4.1\% for the bins of
+\citet{2026arXiv260726129B} and 0.03\% for the Bayesian-block windows. A flag should therefore be reported together with
+its null rate.
+% src: runs/v8/GRB260226A_auto/summary.json, runs/v8/Banerjee_bins/summary.json, runs/v8/GRB260226A_bb/summary.json
+% (soft_component: p_value_trials 9.999e-05; false_flag_rate_at_null 0.1681, 0.0411, 0.0003)
+
+\paragraph{Spectral curvature.} We attempted to calibrate $\mathrm{TS}_\mathrm{curv}$ for the integrated
+GRB~260226A spectrum using \sw{gtobssim} under two power-law nulls constructed from the run's 24 bins and
+actual pointing, one with a steady index and the other with the measured index evolution. The first two
+simulation rounds used an inadequate background prescription: the three events with $P<0.5$ supplied the
+background pool but account for only 2.2 of the 14.1 expected background counts, so each simulated set
+reused these events about 14 times. We therefore report no calibrated $p$-value. The integrated-window
+cutoff preference remains nominal, with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$), below
+the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. We plan to repeat the simulations using a
+background drawn from all events with weights $1-P$.
+% src: notes/CURVATURE_SIMS_plan.md; runs/curvsim_GRB260226A_INT/bkgcheck.json (pool_size 3, pool_weight 2.155,
+% expected_background 14.10); notes/REVIEW3_round3_adjudication.md (background finding; 1-P background for round 3);
+% runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125); Banerjee et al. 2026,
+% arXiv:2607.26129v1, Supplementary Sect. 1.6 (Delta AIC > 4); git log fe1a2a8 (background generator, round 3)
+
+The fits omit energy dispersion, and in the tested simulation configurations the fitted indices were about
+0.15 softer than the generated indices. We apply no general correction (Supplement S1, Sect.~S10).
+% src: runs/curvsim_GRB260226A_INT_steady/calibration.json (-3.404 for a generated -3.25); the paragraph with its
+% numbers and the future index mapping moved in v11 to Supplement S1, Sect. S11.
+
+% ---------------------------------------------------------------------------
+\section{Results} \label{sec:population}
+% v13: v12 Sect. 8 ("Flux Evolution of the Showcase and Pilot Bursts") renamed by the PI's final structure (6); it opens
+% with a summary of the quantitative findings taken from the v12 Conclusions (Sect. 10, deleted)
+
+This section collects the quantitative findings of Sections~\ref{sec:examples} and \ref{sec:validation}. With
+matched settings, LATENT reproduces the fluxes of an earlier analysis of GRB~261029A within 0.6\%, which tests
+the ported likelihood chain rather than an independent method (Section~\ref{sec:val-numerical}). In the
+published bins of GRB~260226A, the median flux ratio is 1.06, with individual ratios from 0.90 to 1.39
+(Section~\ref{sec:ex-benchmark}). For ten bursts of the LAT GRB catalog, the median photon flux ratio is 1.006
+over the 27 windows detected in both analyses, and the photon indices agree within $0.53\sigma$. The median TS
+ratio of 0.81 moves toward unity, to 1.03, when LATENT constrains the isotropic background, which reflects the
+sensitivity of TS to the background treatment (Section~\ref{sec:val-pilot}). For GRB~261029A, a scripted
+engine run with no prescribed bins produced verified products 7.3\,min after the data check; this time excludes
+data retrieval, request preparation and any coding-agent session, and the default run ends with the good time
+at 57.8\,s, when the ROI reaches the zenith limit (Section~\ref{sec:ex261029}). The soft-spectrum screen flagged
+a sustained soft LAT spectrum in GRB~260226A, the burst on which we developed it, so this flag is not an
+independent test (Section~\ref{sec:ex260226}).
+% src: as in the v12 Conclusions and Sects. 6.1-6.3, 7.1 and 7.3 of v12 (4.1-4.3, 5.1 and 5.3 here):
+% runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (flux 0.99690-1.00602); runs/v8/Banerjee_bins/summary.json
+% (median_flux_ratio 1.0623) and report/comparison.ecsv (0.9016-1.3938); runs/pilot_v8/compare/catalog_summary.json
+% (median_flux_ratio 1.0058, n_flux 27, median_TS_ratio 0.8115) and catalog_windows.ecsv (max |index_diff_sigma|
+% 0.5318); runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained over TS_cat: median 1.0279);
+% runs/v8/GRB261029A_auto/check_data.json (10:22:13Z) and summary.json (10:29:32Z); runs/v8/GRB261029A_auto/prepare/
+% prepare_summary.json (gtis_relative_s 0-57.79 s); runs/v8/GRB260226A_auto/report/soft_component.json (flagged).
+% The second paragraph of the v12 Conclusions (27% cadence difference, 0.15 index offset without energy dispersion,
+% early index 9.5 to 1.8 and late index 1.27-1.73 over the T0 shifts) stays in Sects. 1, 4.2, 5.2, 5.7 and 7.
+
+
+Among the eleven bursts with automatic light-curve bins (the two showcase bursts and nine pilot bursts), the
+profile-likelihood fits prefer a BPL for six and a PL for five, with four BPLs retained under the AICc check
+of Section~\ref{sec:decay}. Excluding the partial GRB~090510 run, whose bins omit the photons of a failed
+parent window, leaves five BPL preferences among ten bursts (three under AICc). For the pilot bursts, the
+late decay index, $\alpha_2$ or $\alpha$, ranges from 1.04 to 2.18 whether or not GRB~090510 is included,
+conditional on the binning and $T_0$. None of the nine pilot bursts with light-curve bins triggered the
+soft-spectrum screen, compared with 0.23 flags expected if all measured indices were $-2.5$
+(Section~\ref{sec:soft}). Supplement S1, Sect.~S12 and Table~S7, gives the individual fits, $T_0$ scans and
+null rates.
+% src: v12: v11 Sect. 8 (two paragraphs) and Table 6 moved to Supplement S1, Sect. S13 and Table S8, with their src
+% comments; numbers from them: runs/v8/GRB260226A_auto/summary.json, runs/v8/GRB261029A_auto_limb/summary.json,
+% runs/pilot_v8/bn*_auto/summary.json (headline.decay: preferred; BPL for 260226A, 080916C, 090510, 090902B, 130427A,
+% 160625B = 6 of 11; without 090510 5 of 10); runs/pilot_v8/aicc_check.txt (BPL kept with AICc: 260226A, 090510,
+% 090902B, 130427A = 4; without 090510 3; 080916C 3.30 -> 1.19, 160625B 2.07 -> -3.10); late index: pilot_v8 min 1.04
+% (150523A PL), max 2.18 (160625B alpha2), GRB 090510 alpha2 1.50 inside; runs/pilot_v8/bn090510016_auto.log (P07
+% failed, run partial); runs/pilot_v8/bn*_auto/summary.json (headline.soft_component: flagged false for 9 bursts;
+% false_flag_rate_at_null sum 0.2305)
+
+% ---------------------------------------------------------------------------
+\section{Limitations and Future Work} \label{sec:limits}
+% v13: v12 Sect. 9 ("Limitations, Applicability and Future Work") renamed by the PI's final structure (6)
+
+The current implementation is limited to LAT event and spacecraft data on disk and to a point source at a
+fixed position under the response and background assumptions described here. For population studies,
+individual runs can be repeated over a sample. Reconstructing emission with a spectral peak in the MeV
+range, such as that reported for GRB~260226A, would require a joint GBM and LLE analysis.
+% src: skills/fermi-lat-agent/SKILL.md (Reusable); notes/REVIEW4_v3_draft_adjudication.md (wording: "any LAT transient")
+
+The decay indices depend on the assumed $T_0$ and analysis configuration; the $T_0$ scans measure
+sensitivity rather than uncertainty in the origin. The effect of the scalar-response approximation in the
+profile fit remains unmeasured. Onset depends on the window used for the photon probabilities, and duration
+on the analysed span. Isolated late photons, including one after a 5400-s gap in GRB~180720B, set the end
+times of three of ten pilot bursts (Section~\ref{sec:val-pilot}). A $T_{95}$ lower limit is a completeness flag,
+not a calibrated bound. Short-window TS is sensitive to the background treatment, and the coverage of the
+asymptotic likelihood-ratio intervals remains untested. We have not tested upper-limit indices other than $-2$.
+% v13: the last sentence moved from the upper-limit paragraph of Sect. 2.2 (PI choice, 5 Dec, third set)
+% src: notes/REVIEW_20261129_adjudication.md (answer g: 625.0 s and 6029.0 s photons, 5400-s gap, TL1 625.02 s);
+% runs/pilot_v8/compare/catalog_tl0_tl1.ecsv and runs/pilot_v8/bn*_auto/report/photons.ecsv (090510, 160625B, 180720B)
+
+The curvature preference has no calibrated probability. The fits omit energy dispersion, and in the tested
+simulations the fitted indices were about 0.15 softer than generated; we apply no correction. The
+soft-spectrum screen yields candidates at a conditional null rate that depends on the bins, not detections
+of physical components. Localization starts once at the input position and estimates statistical radii from
+the local TS curvature, without TS-map contours or special handling near the celestial poles. The TS drop
+predicted by that curvature agrees with the drop at the requested position within a factor of 3 for 25 of 28
+runs. In the remaining three (GRB~261029A in both modes and GRB~190114C in limb mode), the TS surface is not
+parabolic and we omit the radius. Coverage against precise counterparts remains untested.
+% src: Section 7.3 sources (v12 numbering; Sect. 5.3 here); runs/v8/bn190114873_catalog_limb/summary.json (offset 0.101, r90 0.0209);
+% src/agenticlat/localize.py (one Nelder-Mead start; finite-difference Hessian); runs/v8/GRB261029A_auto/report/
+% localization.json; runs/pilot_v8/localization_consistency.json (factor 3.0; 25 of 28 parabolic true);
+% data/catalog/fermilgrb.csv (error_radius 0.3)
+
+Our exposure comparison is restricted to one burst and uses direct integration with the 1-s spacecraft file
+as a reference rather than an absolute standard. The largest flux difference of 27\%, found among nine
+windows, is thus not a bound for other bursts (Supplement S1, Sect.~S6). In windows lasting seconds, the fit
+without the burst often places the isotropic normalisation at a parameter limit, reaching the upper bound
+for a limb burst. Extended sources with spatial templates are not included in the source model. The default
+geometry can also prevent analysis of a burst near the limb: for GRB~190114C, the catalogue-window request
+is refused with the limb identified as the cause, whereas an automatic request retains no events after the
+zenith cut and fails at binning without identifying the limb.
+% src: Section 7.2 sources (v12 numbering; Sect. 5.2 here); runs/v8/bn190114873_catalog_limb/summary.json (isotropic at 10);
+% notes/REVIEW_20261129_adjudication.md (#24; benchmark reruns). The list of further exposure tests moved in v11 to
+% Supplement S1, Sect. S7.
+
+The evaluation of the coding agent consists of a single development pass on 23 cases for each of two hosts,
+with no human scoring, and does not estimate either host's reliability. The subsequent Stop hook, extension
+mechanism and harness repairs were not exercised in that pass. Similarly, the ten-burst catalogue pilot
+compares the quantities in the published windows and the onset and end times rather than reproducing the
+catalogue's full analysis procedure.
+% src: bench_agent/RESULTS_p3.md; Supplement Table S2 sources
+
+\paragraph{Future work.} Our priorities are LAT systematics and engine robustness, including energy
+dispersion and analysis below 100\,MeV. In a subsequent study we will search the LAT GRB catalogue for
+sustained soft spectra and decay breaks, freezing the screen before the search and identifying GRB~260226A
+as the burst on which it was developed. Further evaluation work includes human scoring and repeated passes of
+the agent pilot, and the corrected curvature simulations. The repository's \sw{docs/ROADMAP.md} lists the
+planned work.
+% v13: the listener for notices removed (PI decision (b); docs/ROADMAP.md group 3 has no listener since 558f8eb); the
+% docs/ROADMAP.md pointer kept
+% src: docs/ROADMAP.md (groups 1-3, PI order of 5 Dec); v10 future-work paragraph (screen frozen before the run,
+% GRB 260226A marked as the development burst; LLE below 100 MeV: standard LAT events reach 30 MeV, the public Galactic
+% model starts at 50 MeV (gll_iem_v07.fits ENERGIES, checked 5 Dec); corrected simulations with the background from all
+% events weighted by 1 - P; reviewer stamp; pull-request review rules); data/sample/ (93 catalogue-burst folders on
+% 5 Dec); notes/CATALOG_RUN_plan.md; notes/CURVATURE_SIMS_plan.md (round 3). The full v10 paragraph is in
+% LATENT_paper_v10.tex.
+
+% TODO (PI): acknowledgements.
+\begin{acknowledgments}
+[Acknowledgements to be added.]
+\end{acknowledgments}
+
+\section*{Software and data availability}
+This paper describes a frozen, tagged version of the LATENT code (git tag \todo{tag}); the code keeps being
+developed after it. The code and the material that changes with it are in the LATENT repository (available to
+referees on request; public release planned): installation and usage (\sw{README.md}, \sw{docs/quickstart.md},
+\sw{install.sh}), the extensions guide (\sw{extensions/README.md}), the per-run reports with their \sw{verify} stamps
+(\sw{docs/reports/README.md}), the code versions and hosts (\sw{docs/versions.md}) and the roadmap
+(\sw{docs/ROADMAP.md}). Referees can request the code through the journal editor or the corresponding author. On
+request, referees also receive the conda package list of
+the environment and the run folders behind every number (requests, fits, flux profiles, exposure
+kernels, \sw{summary.json} with SHA-256 hashes and the \sw{verify} output), the simulation records, the session
+transcripts of the agent pilot. The analyses used Fermitools 2.2.0 in a conda environment whose exact package list
+ships with the code. The engine uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
+Astropy \citep{2022ApJ...935..167A} and Matplotlib. The LAT data are public.
+% src: environment/README.md; runs/v8/GRB260226A_auto/check_data.json (software: fermitools-2.2.0); grep of src/,
+% scripts/, bin/, hpc/ on 5 Dec: no import of threeML or astromodels; src/agenticlat imports numpy, scipy, astropy,
+% matplotlib and the Fermitools (pyLikelihood, GtBurst); scripts/make_referee_package.py (commit 7c7282f: code, runs,
+% simulation and agent-pilot records, MANIFEST with SHA-256); notes/lit_audit/ (extraction and audit records);
+% repository paths checked on 5 Dec (v11): README.md, docs/quickstart.md, install.sh, extensions/README.md,
+% docs/reports/README.md (28 reports), docs/versions.md, docs/ROADMAP.md all exist
+
+\section*{Use of AI}
+Claude Code (Anthropic) and Codex (OpenAI) assisted with the code, the analysis runs and the drafting, and ChatGPT
+(OpenAI) with reviewing the manuscript. The authors made all method decisions, verified every number and reference,
+and take full responsibility for this article.
+% src: AAS author guidelines for AI/LLM use (journals.aas.org/author-llm-guidelines, posted 9 Sep 2026): tool and
+% purpose; no AI authorship; authors responsible. Text set by the PI on 5 Dec (v11). Roles behind it (v10 statement):
+% paper/FermiLATAgent_paper_v2.tex (Use of AI); git log 0cfe2b7 (Codex build A); notes/codex/
+% CODEX_REPORT_B_261029A_flux_20261126.md; notes/REVIEW_20261129_adjudication.md (ChatGPT); notes/lit_audit/RESULTS.md
+
+% ---------------------------------------------------------------------------
+\appendix
+
+\section{Likelihood, exposure, upper limits and the decay fit} \label{app:likelihood}
+
+
+
+
+For a source with spectrum $S(E)$, the expected number of photons in a window is
+$N_\mathrm{pred}=\int S(E)\,\epsilon(E)\,dE$, where the exposure $\epsilon(E)$ is the effective area integrated over the
+livetime in the window at the source's inclination. By default the agent integrates the spacecraft history directly
+at the source position; with a 1-s pointing file it uses that file, and over long spans with 1-s pointing it uses the
+livetime cube built from the 1-s rows. Photon probabilities come from \sw{gtsrcprob}
+with the best-fit model of the window. Each fit, with and without the burst, starts with Minuit; if Minuit fails,
+the engine restarts from the same values with NewMinuit, and then with DRMNFB followed by NewMinuit.
+% v13: the optimiser ladder moved here from the likelihood paragraph of Sect. 2.2 (PI choice, 5 Dec, third set);
+% src: skills/fermi-lat-agent/SKILL.md (Phase 3); notes/REVIEW_20261129_adjudication.md (#6; decision 2)
+% src: paper/FermiLATAgent_paper_v2.tex (Appendix A); docs/PLUGIN_CONTRACT.md
+
+\paragraph{Upper limits.} For a window with TS below the threshold, the agent fixes the index at $-2$. The profile
+limit (the default) is the flux above the best fit at which $-2\Delta\ln L$, with the isotropic normalisation refitted at each
+flux, rises by 2.71 from its minimum. The Bayesian limit (kept as a second value) comes from the Fermitools'
+\sw{UpperLimits.bayesianUL}: it integrates $\exp(-\Delta\ln L)$ over the photon flux, with the other free parameters
+refitted at each point, under a flat prior on the flux from zero upwards, and returns the flux below which 95\% of the
+integral lies. For a window without photons this second value comes from \sw{IntegralUpperLimit.calc\_int} with all
+other parameters frozen. The second value becomes the reported limit, with a warning, only when the profile limit is
+unavailable. In the one upper-limit window of the runs shown here, the last window of the matched GRB~261029A
+comparison (Section~\ref{sec:val-numerical}), the profile limit is $7.7\times10^{-4}$ and the Bayesian limit
+$8.7\times10^{-4}$\,ph\,cm$^{-2}$\,s$^{-1}$.
+% src (moved from Sect. 2.3 in v11): runs/v8/GRB261029A_lc_matched30s/fits/LC26.json (photon_flux_ul 7.700e-4, UL_method
+% "profile likelihood (2FLGC Sect. 3.6) ... index fixed at -2, background refitted"; photon_flux_ul_bayes 8.692e-4)
+% src: src/agenticlat/likelihood.py (UL block: profile_upper_limit is the main limit; the Bayesian or zero-event value is
+% kept as photon_flux_ul_bayes and used, with the warning "upper limit: Bayesian value used; profile-likelihood limit
+% unavailable", only when the profile limit is unavailable; ULIDX, IntegralUpperLimit.calc_int(freeze_all=True) for n = 0,
+% UpperLimits.bayesianUL otherwise); Fermitools 2.2.0 UpperLimits.py (bayesianUL: normalisation fixed at each point,
+% fit(0) refits the rest, lower bound 0, trapezoid integral of exp(-dlogLike), cl quantile);
+% notes/REVIEW4_v3_draft_adjudication.md (PI decision 1)
+
+\paragraph{Flux-decay models.} The PL is $F(t)=F_\mathrm{ref}(t/t_\mathrm{ref})^{-\alpha}$, with $t_\mathrm{ref}$ the
+geometric mean of the start of the first and the end of the last fitted window. The sharply broken power law is
+$F(t)=F_b(t/t_b)^{-\alpha_1}$ before and $F_b(t/t_b)^{-\alpha_2}$ after the break time $t_b$, continuous at $t_b$ by
+construction. The free parameters are $F_\mathrm{ref}$ and $\alpha$ for the PL and $F_b$, $\alpha_1$, $\alpha_2$ and
+$t_b$ for the BPL ($k=2$ and 4). The break is sharp by construction; a smooth break, not tested, could move $t_b$ and
+the asymptotic indices.
+
+\paragraph{Profile objective.} The main decay result (Section~\ref{sec:decay}) minimises the profile statistic
+\begin{equation}
+S(\theta)=\sum_i -2\left[\max_{\nu_i}\ell_i\big(\bar F_i(\theta),\nu_i\big)-\hat\ell_i\right],
+\label{eq:profile}
+\end{equation}
+where $\ell_i$ is the log-likelihood of window $i$, $\bar F_i(\theta)$ the window average of the temporal model with
+parameters $\theta$, $\nu_i$ the nuisance parameters of that window and $\hat\ell_i$ its maximum over flux and
+nuisance parameters. The windows are disjoint and each has its own nuisance parameters, so the sum is the profile
+likelihood of the time-marginalized window model under the assumptions below, not an exact photon-level likelihood of
+a continuously varying source. At fixed flux, the fit of a detected window refits the photon index and the
+isotropic normalisation; the Galactic normalisation and the field sources stay fixed. In an upper-limit window the
+index stays fixed at the upper-limit index of $-2$ and only the isotropic normalisation is refitted. Such a window
+enters through its profile, not through its upper limit.
+% src: src/agenticlat/evolution.py (profile_decay: windows from the peak on, detections and upper limits;
+% _sum_profiles; _pl: 10**p0 (t/tref)**-p1; _bpl: 10**p0 * where(t < tb, (t/tb)**-p1, (t/tb)**-p2); tref =
+% sqrt(win[0][0] * win[-1][1]); AIC = S + 4 (PL), S + 8 (BPL)); src/agenticlat/likelihood.py (flux_profile: "every other free parameter (index, background
+% normalisations) is refitted"; fix_index = ul_index when TS < ts_detect; _xml_model: Galactic fixed, field sources
+% frozen); docs/PLUGIN_CONTRACT.md (decay). Moved in v11 from v10 Sect. 5.3.
+
+\paragraph{Profile grids.} The fit step tabulates each term of Equation~(\ref{eq:profile}). For a detected window the grid has 23--24 fluxes
+from $\hat F/30$ to $\hat F+8\sigma$, densest within $\pm4\sigma$ of the best flux $\hat F$. For an upper-limit window
+it has 21 fluxes spaced logarithmically from $10^{-3}$ to 3 times the larger of $\hat F+3\sigma$ and three photons
+divided by the source response. Each grid point is fitted from the window's best fit and from the previous point, and
+the lower $-\ln L$ is kept. The value at zero flux comes from the fit without the burst, $\mathrm{TS}+2(-\ln\hat L
+-m)$, where $m$ is the profile minimum of $-\ln L$. A profile is refused if its minimum is not bracketed, if more
+than a quarter of its points fail, or if, with the index free, it does not reach the window fit within 0.05 in
+$-\ln L$ at the best flux. A refused profile makes the profile fit incomplete; the summary then reports the $\chi^2$
+fit of Section~\ref{sec:decay}, with a warning.
+% src: src/agenticlat/likelihood.py (_profile_grid: detections 15 core points within F -+ 4 sigma, 5 down to F/30,
+% 3 up to F + 8 sigma; upper limits 21 log-spaced points from 1e-3 s to 3 s, s = max(F + 3 sigma, 3/response);
+% flux_profile: two starts; _profile_record: refusal rules, d2_at_zero_flux = TS + 2 (neglog_best - min));
+% notes/REVIEW3_round3_adjudication.md (decision A; v6: two starts)
+
+\paragraph{Flux profiles.} Between grid points the profile is a monotone cubic in log flux. Below the grid it
+continues as a parabola or a line to the zero-flux value; above it, as a parabola in flux (a Gaussian continuation).
+The zero-flux value is set from the TS and corrected for any difference between the window fit and the profile
+minimum. The summary lists every model whose best flux leaves a window's grid. In the v8 paper runs no model left a
+grid.
+% src: src/agenticlat/evolution.py (Profile: PCHIP in log flux; lower tails; upper parabola);
+% notes/REVIEW3_round3_adjudication.md (implementation A; v6: no model outside a grid); docs/PLUGIN_CONTRACT.md
+
+\paragraph{Window average and exposure weighting.} The window average approximates the time dependence of the model,
+\begin{equation}
+\bar F_i(\theta)=\frac{\int_{G_i}F(t;\theta)\,w_i(t)\,dt}{\int_{G_i}w_i(t)\,dt},
+\label{eq:average}
+\end{equation}
+over the good time $G_i$ of window $i$. The weight $w_i(t)$ is the exposure per unit good time in each row of the
+pointing file, from \sw{gtexposure} without aperture correction, with the effective area averaged over the band with the
+window's fitted index (with $-2$ in an upper-limit window). With this
+scalar-response approximation the likelihood of a window depends on the temporal model only through $\bar F_i$. For the time-marginalized
+window model it is exact when the spectrum and the response keep their shape within the window. It is approximate when the index or the
+response changes within a window, and the weights keep the best-fit index while the profile varies it. It is not
+equivalent to a time-dependent likelihood of the individual photons. We have not yet measured how sensitive the decay
+indices are to it (Supplement S1, Sect.~S7). The $\chi^2$ comparator averages the model over
+good time with constant effective area. It does not reproduce every detail of the 2FLGC transform, errors and
+averaging.
+% src: src/agenticlat/evolution.py (gtexposure_rows: apcorr=no, specin = index, bins at the pointing-file rows);
+% notes/REVIEW2_referee_adjudication.md (answer d); runs/v8/GRB260226A_auto/report/evolution.json (weighting);
+% src/agenticlat/evolution.py (exposure_kernels; weighting_index: fitted index for a free-index profile, ul_index for a
+% fixed one); notes/REVIEW4_v3_draft_adjudication.md (F6). Equation and weights moved in v11 from v10 Sect. 5.3.
+
+\paragraph{Break rule and AICc.} The break must lie between the centres of the second and the second-to-last windows.
+The small-sample correction (AICc) adds $2k(k+1)/(n-k-1)$ for $n$ fitted windows; the
+effective sample size of a sum of profiled unbinned likelihoods is not obvious, so $n$ = the number of windows is an
+approximation. With it, the BPL preference survives for all three GRB~260226A configurations
+($\Delta\mathrm{AICc}=193.5$, 215.1 and 142.0) and for GRB~090510, 090902B and 130427A (14.9, 3.8 and 15.2), but not
+for GRB~080916C (3.3 becomes 1.2) or GRB~160625B (2.1 becomes $-3.1$).
+% src: AICc: arithmetic on
+% runs/v8/GRB260226A_auto/report/evolution.json (profile_fit.n_windows 22; PL AIC = S + 4, BPL AIC = S + 8;
+% delta_AIC 195.230; corrections 12/19 = 0.632 and 40/17 = 2.353; 195.230 - 1.721 = 193.51); runs/pilot_v8/aicc_check.txt (scripts/aicc_check.py)
+% (GRB260226A_bb n 8, dAICc 215.07; Banerjee_bins n 11, 142.01; 090510 n 24, 16.45 -> 14.92; 090902B n 25, 5.21 ->
+% 3.76; 130427A n 31, 16.35 -> 15.24; 080916C n 19, 3.30 -> 1.19; 160625B n 11, 2.07 -> -3.10). Moved in v11 from v10
+% Sect. 5.3.
+
+\paragraph{Spectral evolution and curvature.} A cutoff makes the spectrum softer with energy (Section~\ref{sec:spectral}).
+Spectral evolution within a window alone curves the intrinsic summed spectrum the other way. For a positive sum of power laws,
+$F(E)=\sum_k A_k E^{\gamma_k}$ with amplitudes $A_k$ that do not depend on energy,
+\begin{equation}
+\frac{d^2\ln F}{d(\ln E)^2}=\sum_k w_k(E)\,(\gamma_k-\bar\gamma)^2\geq0,
+\end{equation}
+with weights $w_k(E)=A_kE^{\gamma_k}/F(E)$ and $\bar\gamma=\sum_k w_k\gamma_k$, so the sum hardens with energy. This
+holds for the intrinsic flux. The counts after the instrument response, with energy dispersion and an exposure that
+changes in time, need not follow it, which is one reason for the simulations of Section~\ref{sec:val-calibration}.
+% src: notes/REVIEW3_round3_adjudication.md (question 4: mixture of power laws, d2 log F/d(log E)2 = Var_w(gamma));
+% notes/REVIEW4_v3_draft_adjudication.md (F12: assumptions of the identity). Moved in v11 from v10 Sect. 6.2 to Appendix A.
+
+\paragraph{Background prior.} $\mathrm{TS}_\mathrm{bkg\,constrained}$ comes from refits of the models with and without
+the burst, each with a Gaussian prior of mean 1 and $\sigma=0.15$ on the isotropic normalisation active. It is a
+sensitivity statistic of the penalised fits, not an ordinary likelihood-ratio detection test.
+% src: docs/PLUGIN_CONTRACT.md (n_detected_bkg_constrained); src/agenticlat/likelihood.py (constrained_ts)
+
+\section{Defaults and their basis} \label{app:defaults}
+
+\chg{Table~\ref{tab:defaults} lists the defaults and the basis of each: the precedent in a LAT GRB catalog, where one
+exists, and the settings that we chose for this implementation.}
+
+% v12: the defaults table moved from the start of Appendix A to Appendix B, which first refers to it; \FloatBarrier
+% before the references keeps it out of the reference list.
+% v13: PI style rule (no section numbers of cited papers): the 2FLGC section numbers in the precedent column replaced
+% by the part of the catalog in words (time-resolved fits, detection criterion, time-resolved light curves, onset and its
+% uncertainty); the section numbers stay in the src comment below.
+\begin{table*}[!tbp]
+\centering
+\caption{Defaults of LATENT and their basis.}
+\label{tab:defaults}
+\footnotesize
+\begin{tabular}{lll}
+\hline\hline
+Setting and default & Precedent in a LAT catalog & Chosen for this implementation \\
+\hline
+\cell[3.6cm]{Event class TRANSIENT020E; ROI $12^\circ$; zenith $<100^\circ$; 0.1--100\,GeV} &
+\cell[4.3cm]{The catalogue table uses TRANSIENT010E for 135, TRANSIENT020E for 85 and SOURCE for 11 of its 231 bursts} & \cell[4.0cm]{Repository defaults; the catalogue requests take the catalogue's class per burst} \\[9mm]
+\cell[3.6cm]{Galactic normalisation fixed at 1, isotropic free in $[0.1, 10]$ (gtburst)} &
+\cell[4.3cm]{2FLGC time-resolved fits; 2FLGC search: both free; 1FLGC: Galactic at 1, BKGE isotropic
+estimate with a ${\sim}15\%$ prior (Transient class)} & \cell[4.0cm]{Follows gtburst; other treatments available; second TS with a 15\% prior beside
+(Section~\ref{sec:background})} \\[9mm]
+\cell[3.6cm]{Light-curve point: TS $\geq10$, else 95\% upper limit} &
+\cell[4.3cm]{2FLGC time-resolved fits: TS $<10$ gives a 95\% limit from the likelihood profile} &
+\cell[4.0cm]{Index $-2$ for the limit; the Bayesian limit kept as a second value} \\[9mm]
+\cell[3.6cm]{LAT detection claim: TS $\geq25$ and $\geq3$ photons with $P>0.9$ in one window fixed in advance} &
+\cell[4.3cm]{2FLGC detection criterion} &
+\cell[4.0cm]{Window fixed before the fit (INT by default)} \\[9mm]
+\cell[3.6cm]{Time bins: logarithmic grid merged until $\geq N$ photons with $P>0.9$} &
+\cell[4.3cm]{2FLGC time-resolved light curves merge logarithmic bins until each holds $\geq3$ photons with $P>0.9$} & \cell[4.0cm]{20 grid bins per decade; $N=3$, 5 or 10 by photon count; probabilities from parent
+windows} \\[9mm]
+\cell[3.6cm]{Onset: first photon with $P>0.9$; uncertainty half the gap to the second} &
+\cell[4.3cm]{2FLGC onset and its uncertainty} & \cell[4.0cm]{Timing origin is the GBM trigger; the window that gave the photon its $P$ is reported} \\[7mm]
+\cell[3.6cm]{Duration: 5\% and 95\% of the cumulative $P$-weighted counts} &
+\cell[4.3cm]{Related to the 1FLGC estimator, not identical; differs from the 2FLGC $T_\mathrm{LAT,1}$} & \cell[4.0cm]{Effective-area correction; $T_{95}$ flagged as a lower limit while the last bin is detected} \\[9mm]
+\cell[3.6cm]{Decay fit} &
+\cell[4.3cm]{$\chi^2$ on the flux light curve (2FLGC), kept as a catalogue-style comparator} & \cell[4.0cm]{Main result: summed profile likelihoods, exposure-weighted; $T_0$ at the GBM trigger} \\[7mm]
+\cell[3.6cm]{Spectral models} & \cell[4.3cm]{---} &
+\cell[4.0cm]{Refit at TS $\geq25$ and $N_\mathrm{pred}\geq15$; preference at $\Delta\mathrm{AIC}>2$, no parameter at a limit} \\[7mm]
+\cell[3.6cm]{Exposure} & \cell[4.3cm]{---} &
+\cell[4.0cm]{Direct integration; 1-s pointing file when given; livetime cube on the 1-s rows for long spans
+(Section~\ref{sec:exposure})} \\[7mm]
+\cell[3.6cm]{Optimiser} & \cell[4.3cm]{---} &
+\cell[4.0cm]{Minuit, as gtburst; NewMinuit, then DRMNFB and NewMinuit if it fails} \\[5mm]
+\cell[3.6cm]{Position} & \cell[4.3cm]{---} &
+\cell[4.0cm]{TS maximised with photons above 200\,MeV; statistical radii only} \\[5mm]
+\cell[3.6cm]{Soft-spectrum screen} & \cell[4.3cm]{---} &
+\cell[4.0cm]{Rules developed on GRB~260226A (Section~\ref{sec:soft})} \\
+\hline
+\end{tabular}
+\tablecomments{$P$ is the probability that a photon comes from the burst. AIC: Akaike information criterion.}
+\end{table*}
+% src: data/catalog/fermilgrb.csv (irfs: 135/85/11 of 231); notes/REVIEW_20261129_adjudication.md (1FLGC BKGE);
+% fermitools GtBurst/commands/gtbuildxmlmodel.py and GtBurst/LikelihoodComponent.py (background defaults); 1FLGC Sect. 3.2;
+% 2FLGC text Sect. 3.2 (search: both normalisations free), Sect. 3.3 (detection), Sect. 3.6.2 (time-resolved fits:
+% Galactic fixed, isotropic free; merge to >= 3 events with p > 0.9; TS < 10 -> 95% UL by profiling; onset and its
+% error; T_LAT,1); notes/REVIEW2_referee_adjudication.md (decision 8: 2FLGC Sect. 5 chi^2; decision 9: Npred >= 15);
+% notes/lit_audit/RESULTS.md (2016ApJ...833..139A TS < 10 -> UL, 2024NatCo..15.4280X TS < ~9 -> UL; TS > 25 in
+% 2017ApJ...835...82R, 2018ApJ...861...85A, 2021MNRAS.504.5301R); docs/PLUGIN_CONTRACT.md; README.md (defaults table)
+
+
+
+\FloatBarrier
+
+
+% v6: no \clearpage; the two appendix tables are set at the start of the appendix and float out before the
+% references (check: no table inside the reference list).
+
+\bibliographystyle{aasjournalv7}
+\bibliography{agenticlat_v2}
+
+\end{document}
