@@ -1,6 +1,6 @@
 # LATENT: A Fermi-LAT AI Agent for Transient Events
 
-[arXiv link] [authors]
+[arXiv link] Vikas Chand et al.
 
 Read the paper for the analysis contract, the design of the agent, the methods and the validation against earlier
 analyses, a published light curve and the LAT GRB catalogue.
@@ -103,7 +103,7 @@ See the [terminal examples](docs/quickstart.md), the [data attribution](docs/dat
 
 ## Citation
 
-[authors], *LATENT: A Fermi-LAT AI Agent for Transient Events*, [arXiv link].
+Vikas Chand et al., *LATENT: A Fermi-LAT AI Agent for Transient Events*, [arXiv link].
 
 If you use LATENT in a publication, please cite this paper, together with the Fermitools (2019ascl.soft05011F) and
 Astropy (2022ApJ...935..167A) on which it is built.
