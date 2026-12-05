@@ -606,15 +606,12 @@ The three safeguards shown in Figure~\ref{fig:roles} differ in how they are enfo
 own execution (Section~\ref{sec:provenance}), and changes to it must pass the unit-test suite, which contained
 199 tests at commit 23e4c6a and runs without the Fermitools. Instructions on how
 to report results and when to consult the user are not enforced by the engine itself; the Stop hook provides
-a further check under specified conditions. We replaced the step-by-step human
-approvals in an earlier harness with executable checks, but did not measure which errors those approvals
-caught.
+a further check under specified conditions. 
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md; .claude/settings.json; .codex/hooks.json; bin/hooks/verify_before_report.py;
 % paper/FermiLATAgent_paper_v2.tex lines 161-162 (earlier approval design)
 
 A LAT expert approves changes to the skill files, and the researcher retains authority over method changes
-and over extensions (Section~\ref{sec:extensions}). We adjudicated five AI reviews (ChatGPT) of the code and drafts
-against the underlying files. The development pilot is our only direct test of the coding
+and over extensions (Section~\ref{sec:extensions}). The development pilot is our only direct test of the coding
 agent. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood code
 (1be86e0 and ef404e1) gave identical results to the last printed digit, from TS (3499.47) to the soft-screen
 probability. Supplement S1, Sect.~S5, lists defects found during development and review and the resulting
@@ -635,10 +632,9 @@ checks.
 
 The general agent instructions (\sw{AGENTS.md}) and the skill require the use of the Fermitools through the
 launcher, permission for downloads and deviations from method defaults, respect for refusals and finished
-runs, and reporting only quantities present in the run products. On 4 December we added to \sw{AGENTS.md}
-the requirement to run \sw{verify} before reporting results from a run the agent did not produce;
-previously, \sw{verify} appeared only in the skill's checklist. The distinction between instructions and
-enforced checks matters here: in the pilot, which preceded this change to \sw{AGENTS.md}, one session quoted
+runs, and reporting only quantities present in the run products. \chg{\sw{AGENTS.md} also requires running \sw{verify} before reporting results from a run the agent did not
+produce.} The distinction between instructions and
+enforced checks matters here: in the pilot, which preceded this addition, one session quoted
 a tampered quantity without invoking \sw{verify}.
 % src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md; git log 059eb27 (4 Dec: AGENTS.md rule);
 % notes/AGENT_BENCHMARK_results.md (F07: "the skill lists verify in its checklist, but nothing in the task prompts it")
