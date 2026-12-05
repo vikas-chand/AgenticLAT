@@ -369,7 +369,7 @@ default origin of the decay fit.\label{sec:origins}
 
 \paragraph{Photon probabilities and binning.} \sublabel{sec:binning}
 The source probability $P$ of each photon is estimated from a fitted model. In automatic mode, LATENT
-first fits INT over the entire requested span, but a model fitted to a long interval averages the burst with
+first fits \chg{the time-integrated window (INT)} over the entire requested span, but a model fitted to a long interval averages the burst with
 potentially hours of background. It therefore also fits logarithmically spaced
 parent windows, two per decade in time, and evaluates each photon's probability with \sw{gtsrcprob} using
 the model for its parent window. LATENT checks that \sw{gtsrcprob} produced a finite probability column,
