@@ -20,8 +20,6 @@ Planned work after the version described in the paper, in the order the PI set (
   Banerjee et al. (2026) did for GRB 260226A.
 - Calibration simulations for the curvature and break preferences (cluster).
 
-## 3. Operations and evaluation
-- A listener for LAT Transient Factory and GCN notices, so that new fixed-position LAT transients are analysed before any
-  person looks at them.
+## 3. Evaluation and governance
 - Human scoring of the agent behaviour pilot; repeated passes per host for a reliability estimate.
 - Repository governance for outside contributions (pull-request review, protection against automated contributions).
