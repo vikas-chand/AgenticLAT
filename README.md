@@ -102,7 +102,7 @@ and the
 | Automatic windows | `windows=auto` requires `binning.span`. `log_merge` merges a logarithmic grid until each bin contains at least N photons with source probability >0.9. The second catalogue motivates probability-based merging. |
 | Bin tuning | Grid density 20 per decade; time-local parents 2 per decade. Automatic N is 3 below 100 selected photons, 5 below 300, otherwise 10. These are implementation choices; an explicit positive N is retained. `photons` is the alternative scheme. |
 | Decay | Event T0 unless overridden; fit window averages from the peak onward. At least 3 detected windows for a decay fit (second-catalogue convention); at least 6 for a BPL. Prefer BPL for AIC(PL) − AIC(BPL) >2. The latter thresholds are implementation rules. |
-| Spectral alternatives | Refit windows with TS ≥25 and at least 15 events. Prefer curvature only with an AIC improvement >2 and no parameter at a fit limit. Implementation rules. |
+| Spectral alternatives | Refit windows with TS ≥25 and at least 15 predicted source counts (N_pred). Prefer curvature only with an AIC improvement >2 and no parameter at a fit limit. Implementation rules. |
 | Timing | First photon with probability >0.9 after the selected T0; T05/T95 from cumulative probability weights, also corrected using per-window effective area. This adapts the first catalogue's section 3.3.2 procedure. T95 is flagged as a lower limit if the final window is detected. |
 | Localization | Minimum energy 200 MeV; statistical radii only. The skill notes bias near 100 MeV; [localize.py](src/agenticlat/localize.py) cites [2012ApJS..203....4A](https://ui.adsabs.harvard.edu/abs/2012ApJS..203....4A/abstract). |
 
