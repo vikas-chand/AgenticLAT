@@ -1,4 +1,12 @@
 % ===========================================================================
+% LATENT: draft v13, restructure of 2026-12-05 (three PI decisions; the committed v13 is git 92efed4). (1) Only
+% published bursts: the automatic example is GRB 130427A (runs/pilot_v8/bn130427324_auto, verify 14 bound, 0 drifted,
+% 0 missing), its numbers in \tbu until a final rerun replaces them; the matched-settings comparison is GRB 260226A
+% (runs/v9/GRB260226A_matched, engine 2c8420c, verify 18 bound, 0 drifted, 0 missing). (2) Example Analyses moved into
+% Validation as its last subsection (4.5), one subsubsection per burst; the organisation paragraph follows. (3) Small
+% fixes (Appendix C.1 first sentence, "example bursts", Appendix C.3 first sentence, Summary). Curvature: round-3
+% simulations (runs/curvsim_GRB260226A_INT_r3_{steady,evolving}) stated as a calibrated preference (PI). New and
+% rewritten text in \chg.
 % LATENT: draft v13 for ApJ, 2026-12-05 (PI decision): no separate supplement. AAS journals publish appendices inside
 % the article, so the scientific sections of Supplement S1 (paper/LATENT_supplement_v13.tex, now obsolete and left
 % untouched) are Appendices C and D, verbatim apart from the cross-references, with their floats, labels and src
@@ -37,8 +45,8 @@
 % AICc and localization checks, the Banerjee decay check and the tracker leftovers; change list paper/CHANGES_v7_to_v8.md.
 % Earlier versions are unchanged. Every number comes from a file in the repository; the file behind it is named in a
 % "% src:" comment after the paragraph, table or figure that holds it. Paper runs: runs/v8/<run>/ (runs/v8/COMMIT.txt,
-% runs/v8/STATUS.txt); the GRB 261029A limb-mode check: runs/v8/GRB261029A_auto_limb; catalogue pilot: runs/pilot_v8/.
-% No \tbu value remains; \finaltrue below prints any that a later pass adds in black.
+% runs/v8/STATUS.txt); catalogue pilot: runs/pilot_v8/.
+% \tbu marks the GRB 130427A numbers (restructure above); \finaltrue below prints them in black.
 % ===========================================================================
 \documentclass[twocolumn]{aastex701}
 \usepackage{placeins}  % v12: \FloatBarrier before the references
@@ -90,25 +98,27 @@ spacecraft files. A Python engine built on the Fermitools performs the standard 
 LAT gamma-ray burst (GRB) catalogs guide scientific decisions. Executable checks reject inconsistent requests and bind
 products to their inputs with checksums. The engine bins light curves by fitted photon source probabilities,
 reports spectral curvature as a model preference, fits flux decay with summed profile likelihoods and screens
-for sustained soft spectra. We demonstrate it on GRBs. For GRB~261029A, a scripted engine run with no prescribed time
-bins produced verified products 7.3 minutes after the data check; the time excludes data retrieval (the data were on
-disk), request writing and any coding-agent session. In GRB~260226A the screen, developed on this burst, flagged a
+for sustained soft spectra. We demonstrate it on GRBs. \chg{For GRB~130427A, a scripted engine run from the trigger
+time and position, with no prescribed time bins, produced verified products \tbu{25.2} minutes after the data check;
+the time excludes data retrieval (the data were on disk), request writing and any coding-agent session.} In
+GRB~260226A the screen, developed on this burst, flagged a
 sustained soft spectrum. Across 28 windows of ten bursts in the second LAT GRB catalog, the median photon flux ratio
 is 1.006 (27 windows detected in both) and the indices agree within $0.53\sigma$. The median test statistic (TS) ratio
-is 0.81 and moves toward unity when LATENT constrains the isotropic background. With the settings of an earlier
-analysis, LATENT reproduces its fluxes within 0.6\%. We aim to analyse new fixed-position LAT transients before human
-examination.
+is 0.81 and moves toward unity when LATENT constrains the isotropic background. We aim to analyse new fixed-position
+LAT transients before human examination.
 \end{abstract}
 % Abstract word count: see the report (counted with LaTeX commands removed; $...$ counted as one word).
-% src: runs/v8/GRB261029A_auto/check_data.json (utc 10:22:13Z) and summary.json (made_utc 10:29:32Z; verify in
-% runs/v8/GRB261029A_auto.log, file time 10:29:32Z): 7.3 min; runs/v8/GRB260226A_auto/report/soft_component.json (flagged); runs/pilot_v8/compare/
+% v13 restructure (PI decision 1(e)): the automatic example is GRB 130427A; the matched-settings sentence ("reproduces
+% its fluxes within 0.6%") is removed with the burst it came from; the PI rewrites the abstract last (the GRB 260226A
+% matched result, fluxes within 1.9%, is in Sect. 4.1).
+% src: runs/pilot_v8/bn130427324_auto/check_data.json (utc 2026-12-05T10:48:45Z) and summary.json (made_utc
+% 11:13:58Z; verify in runs/pilot_v8/bn130427324_auto.log: 14 bound, 0 drifted, 0 missing): 25.2 min;
+% runs/pilot_v8/requests/bn130427324_auto.json (FERMILGRB trigger_met and ra/dec; windows auto);
+% runs/v8/GRB260226A_auto/report/soft_component.json (flagged); runs/pilot_v8/compare/
 % catalog_summary.json (n_windows 28, n_bursts 10, median_flux_ratio 1.0058, n_flux 27, median_TS_ratio 0.8115);
 % runs/pilot_v8/compare/catalog_windows.ecsv (max |index_diff_sigma| 0.5318, GRB 130427A LAT);
-% runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained);
-% runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (flux ratios 0.9969-1.0060 in the five windows detected in
-% both); pilot: runs/pilot_v8/compare/catalog_summary.json (median_flux_ratio 1.0058, n_flux 27, median_TS_ratio
-% 0.8115), catalog_windows.ecsv (max |index_diff_sigma| 0.532); TS offset with the prior: runs/pilot_v8/bn*_catalog/
-% report/lightcurve.ecsv (median 1.03, Sect. 7.3 of v11; Sect. 7.4 of v10)
+% runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained); TS offset with the prior:
+% runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (median 1.03, Sect. 7.3 of v11; Sect. 7.4 of v10)
 
 \keywords{Gamma-ray bursts (629) --- Gamma-ray astronomy (628) --- Astronomy data analysis (1858) ---
 Astronomy software (1855)}
@@ -177,10 +187,11 @@ published results LATENT reproduces, which failures it catches and how its resul
 
 \chg{Section~\ref{sec:design} gives an overview of LATENT: its architecture, the analysis it performs and the
 workflow from the request to the report. Section~\ref{sec:reliability} describes the safeguards that make its results
-reliable and the tests of those safeguards. Section~\ref{sec:examples} presents three example analyses and
-Section~\ref{sec:validation} the validation against earlier analyses and the LAT GRB catalog. We discuss the
-results, the limitations and future work in Section~\ref{sec:population} and summarise the paper in
-Section~\ref{sec:summary}.}
+reliable and the tests of those safeguards. Section~\ref{sec:validation} compares LATENT with earlier analyses and
+the LAT GRB catalog, tests the decay fit and the thresholds, and presents example analyses of GRB~260226A and
+GRB~130427A. Section~\ref{sec:population} discusses the results, the limitations and future work.
+Section~\ref{sec:summary} summarises the paper.}
+% v13 restructure (PI decision 2): one sentence per section, Example Analyses now inside Validation (4.5)
 % v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
 % v13 (ApJ, no supplement): the PI's \chg sentence "Supplement S1 holds the cadence and convergence tests, the
 % experiments and their settings, and the records of development." removed; the appendices are referred to where used
@@ -288,7 +299,8 @@ limit is the profile limit; the Bayesian limit is kept beside it.}
 \end{table}
 % src: docs/PLUGIN_CONTRACT.md (analysis defaults: irf_key, roi_deg, zmax_deg, emin/emax, evtype 3, ts_detect 10,
 % ul_cl 0.95, ul_index -2, diffuse galactic_fixed, exposure direct, gti_filter, roicut, catalog_radius_deg);
-% examples/GRB261029A/request_auto.json and src/agenticlat/catalog.py at ef404e1 (exposure cube with the weekly 1-s rows);
+% runs/pilot_v8/requests/bn130427324_auto.json and src/agenticlat/catalog.py at ef404e1 (exposure cube with the weekly
+% 1-s rows);
 % src/agenticlat/likelihood.py (_xml_model: index bounds -6..0.01, isotropic bounds 0.1..10; ISO_PRIOR);
 % runs/v8/GRB260226A_auto/prepare/prepare_summary.json (gtselect evclass=8 evtype=3; gtmktime filter, roicut=yes);
 % runs/v8/GRB260226A_auto/fits/A05.json (galactic_template gll_iem_v07.fits; isotropic_template
@@ -338,9 +350,8 @@ TS by factors of 2--4. LATENT therefore also reports \sw{TS\_bkg\_constrained}, 
 a Gaussian prior (mean 1, $\sigma=0.15$) on the isotropic normalisation (Appendix~\ref{app:likelihood}); it was
 1.2--2.1 times TS in the tested windows. This statistic is not used for detections or upper limits, and the
 report flags windows in which the two disagree about $\mathrm{TS}\geq10$.
-% v13: wording set by the PI (5 Dec, second set): the example (TS 245 -> 69 in a 4.6-s window of GRB 261029A) and the
-% control-interval clause dropped; the numbers stay in the src comment below
-% src: notes/REVIEW_20261129_adjudication.md (isotropic-bound table: A06 245.4 -> 68.5, 4.6 s; decisions of 30 Nov;
+% v13: wording set by the PI (5 Dec, second set): the example window and the control-interval clause dropped
+% src: notes/REVIEW_20261129_adjudication.md (isotropic-bound table; decisions of 30 Nov;
 % TS_bkg_constrained 1.2-2.1x); notes/REVIEW2_referee_adjudication.md (item 6 decision: control interval named as
 % an alternative not adopted); src/agenticlat/likelihood.py (constrained_ts: addGaussianPrior on the isotropic
 % normalisation, robust_fit and explicit_ts refit both models under it; reported beside TS, not used for detections);
@@ -385,7 +396,7 @@ parent windows, two per decade in time, and evaluates each photon's probability 
 the model for its parent window. LATENT checks that \sw{gtsrcprob} produced a finite probability column,
 and a failed parent makes the run partial. The probabilities thus depend on the fitted model and event
 selection.
-% src: runs/v8/GRB261029A_auto/summary.json (lat_detection.n_P_gt_0p9 5; binning.n_photons_P_gt_pmin 71);
+% src: runs/pilot_v8/bn090510016_auto.log (P07 failed, "run: partial");
 % docs/PLUGIN_CONTRACT.md (parents_per_decade 2); notes/REVIEW_20261129_adjudication.md (#1)
 
 \chg{The light-curve bins come from one of two methods. The first is Bayesian blocks on the photon arrival
@@ -413,13 +424,15 @@ For windows with $\mathrm{TS}\geq25$ and at least 15 predicted burst photons, LA
 no parameter at a limit of its range. If both the alternative and the \sw{PowerLaw2} fits are valid, we prefer the
 alternative when it improves the Akaike information criterion (AIC) by more than 2. This is a model
 preference, not a curvature detection. We report $\mathrm{TS}_\mathrm{curv}$, twice the gain in $\ln L$, but
-the nominal significance relies on Wilks' theorem, which need not hold at the boundary where the alternative reduces to \sw{PowerLaw2} and has not
-been calibrated here. In window A24 of GRB~260226A \sw{PLSuperExpCutoff} gave $\mathrm{TS}_\mathrm{curv}=7.4$, but its
+the nominal significance relies on Wilks' theorem, which need not hold at the boundary where the alternative reduces to
+\sw{PowerLaw2}\chg{; we calibrated it by simulation for one window only}. In window A24 of GRB~260226A \sw{PLSuperExpCutoff} gave $\mathrm{TS}_\mathrm{curv}=7.4$, but its
 low-energy index reached the limit of $+1$, so LATENT retained \sw{PowerLaw2}. A cutoff softens the spectrum
 with energy; evolution of the power-law index within a window alone curves the summed intrinsic spectrum in
 the opposite direction (Appendix~\ref{app:likelihood}).
 % src: runs/v8/GRB260226A_auto/fits/INT_spectra.json (rule, preference_note); docs/PLUGIN_CONTRACT.md (spectral_models);
-% runs/v8/GRB260226A_auto/fits/A24_spectra.json; runs/v8/GRB260226A_auto/report/spectral_models.ecsv
+% runs/v8/GRB260226A_auto/fits/A24_spectra.json; runs/v8/GRB260226A_auto/report/spectral_models.ecsv;
+% calibration of one window (PI, 5 Dec): runs/curvsim_GRB260226A_INT_r3_steady/calibration.json and
+% runs/curvsim_GRB260226A_INT_r3_evolving/calibration.json (window INT)
 
 \paragraph{Flux decay.} \sublabel{sec:decay}
 We model the decay of the photon flux with a power law (PL) of index $\alpha$ and a sharply broken power law
@@ -516,8 +529,8 @@ but no detection window, LATENT reports the burst detection as ``not evaluated''
 
 \paragraph{Exposure.} \sublabel{sec:exposure}
 By default, LATENT integrates the spacecraft history directly at the burst position, using the 1-s pointing
-file when specified. For long spans of weekly 1-s data, including the automatic GRB~261029A run (30\,339
-rows) and the catalogue pilot, direct integration takes hours per run. For these requests we construct the
+file when specified. \chg{For long spans of weekly 1-s data, as in the catalogue pilot, direct integration takes
+hours per run.} For these requests we construct the
 livetime cube from the 1-s rows with \sw{gtltcube} for all windows. When a 1-s file is absent, LATENT warns
 about windows shorter than a 30-s spacecraft row: in our cadence experiment (Appendix~\ref{sup:exposure}), such windows gave fluxes up to
 27\% below the 1-s reference. This is the largest observed difference for one burst, not an error bound.
@@ -525,12 +538,12 @@ Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burs
 % src: docs/PLUGIN_CONTRACT.md (exposure = direct); skills/fermi-lat-agent/SKILL.md;
 % review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (0.7277);
 % notes/REVIEW4_v3_draft_adjudication.md (F3: weekly 1-s files cover the mission; PI decision 2)
-% commit ef404e1 message ("direct FT2 integration over 30 339 one-second rows was hours per run"); runs/v7/
-% GRB261029A_auto.log ("ft2 rows: 30339 rows, cadence 1 s"); examples/GRB261029A/request_auto.json (exposure cube);
+% commit ef404e1 message ("direct FT2 integration over 30 339 one-second rows was hours per run");
+% runs/pilot_v8/bn130427324_auto.log ("ft2 rows: 35097 rows, cadence 1 s");
 % src/agenticlat/catalog.py (exposure cube with the weekly 1-s files); review/FermiLATAgent_review_20261129/evidence/
-% exposure_test_GRB260226A.csv (cube_1s / direct_1s 0.9908-1.0039); examples/GRB260226A/request*.json and
-% examples/Banerjee2026_GRB260226A/request.json and examples/GRB261029A/request_matched_30s.json (no exposure key:
-% direct); runs/pilot_v8/requests/*.json (exposure cube with gll_1s_weekly_<bn>.fits); src/agenticlat/report.py (warning since
+% exposure_test_GRB260226A.csv (cube_1s / direct_1s 0.9908-1.0039); examples/GRB260226A/request.json, request_auto.json
+% and examples/Banerjee2026_GRB260226A/request.json (no exposure key: direct);
+% runs/pilot_v8/requests/*.json (exposure cube with gll_1s_weekly_<bn>.fits); src/agenticlat/report.py (warning since
 % ef404e1: "fluxes are sensitive to the spacecraft-file cadence ... differed by up to 27% from the 1-s reference")
 
 \subsection{Workflow} \label{sec:journey}
@@ -550,14 +563,16 @@ download or a change to a method default; the resulting request is checked again
 automatic analysis from the trigger time and position, specified windows (e.g., to reproduce published
 results), or catalogue windows. LATENT checks and prepares the data, fits the full span, constructs bins
 in automatic mode, and performs the light-curve fits, spectral comparisons, photon-probability calculation,
-decay fit, timing, soft-spectrum screen and localization. \chg{It writes the report without further approval.} With three parallel fit jobs per run and four
-concurrent runs on the development machine, GRB~260226A and GRB~261029A took 37\,min and 7.3\,min,
-respectively, from data check to report; these times exclude data retrieval, request preparation and any
-coding-agent session.
+decay fit, timing, soft-spectrum screen and localization. \chg{It writes the report without further approval.}
+\chg{With three parallel fit jobs per run and four concurrent runs on the development machine, the automatic
+analysis of GRB~260226A took 37\,min from data check to report; that of GRB~130427A, with two parallel fit jobs on the
+same shared machine, took \tbu{25.2}\,min. These times exclude data retrieval, request preparation and any
+coding-agent session.}
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md (run chain; exit codes; no human approval gates);
 % runs/v8/GRB260226A_auto/summary.json (stages); runs/v8/run_all.sh (--jobs 3, four runs at a time);
 % runs/v8/GRB260226A_auto/check_data.json (utc 10:22:13Z) and summary.json (made_utc 10:59:30Z): 37.3 min;
-% runs/v8/GRB261029A_auto/check_data.json (10:22:13Z) and summary.json (10:29:32Z): 7.3 min
+% runs/pilot_v8/bn130427324_auto/check_data.json (utc 10:48:45Z) and summary.json (made_utc 11:13:58Z): 25.2 min;
+% runs/pilot_v8/run_all.sh (--jobs 2, two pilot runs at a time, while the runs/v8 runs were running)
 
 \paragraph{After the analysis.} \sublabel{sec:after}
 
@@ -637,285 +652,6 @@ models rather than a person, the pilot shows which failures occur, not how often
 cases, the scores and the limits for the tagged version.}
 % src: bench_agent/RESULTS_p3.md (the record of the pilot, kept in the repository; PI 5 Dec 2026)
 
-\section{Example Analyses} \label{sec:examples}
-
-The following examples illustrate three uses of LATENT: reproducing a published analysis, identifying a
-sustained soft spectrum in an automatic analysis of the same burst, and analysing a new burst without
-prescribing time bins. Appendix~\ref{sup:settings} gives the adopted settings, and the repository contains the
-28 reports underlying this paper, each recording the outcome of \sw{verify}.
-% src: docs/reports/README.md (28 report PDFs, scripts/report_card.py, engine ef404e1, verify stamp in each;
-% pilot_v8_bn090510016_auto.pdf stamped NOT VERIFIED, the partial run); v10 Sect. 6.3 (the example report) is replaced
-% by this pointer.
-
-% v12: Figure 2 defined here, before Sect. 6.1 that refers to it, so that it prints on the page where 6.1 starts.
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/v10/fig_banerjee_comparison.pdf}
-\caption{GRB~260226A in the 14 bins of \citet{2026arXiv260726129B} (their Table~S1), with their band, event class and $T_0$. Left: TS
-from LATENT against TS from the paper; the dashed line marks equality. Middle: ratio of the 0.1--1\,GeV energy fluxes,
-LATENT over Banerjee et al., with the relative errors of the two added in quadrature; the dashed line marks a ratio of
-one. Right: index difference over the combined error; the grey band marks $\pm1\sigma$. The open circle is the bin
-whose LATENT index reaches the fit limit of $-6$; the index comparison leaves it out. The first bin has its index fixed
-at $-2$ in both analyses and has no point. $T_0$ is the GBM trigger time, MET 793795080.958. The two analyses share
-photons, so the combined errors overstate their independence; the short bins show differences that the median ratio
-hides.}
-\label{fig:banerjee}
-\end{figure*}
-% src: runs/v8/Banerjee_bins/report/fig_agent_vs_reference.pdf; examples/Banerjee2026_GRB260226A/reference.ecsv
-% src (v10): paper/scripts/fig_banerjee_comparison.py (reads runs/v8/Banerjee_bins/report/comparison.ecsv and
-% summary.json: index_fixed S1_00, index_at_bound S1_09); value check PASS, 14 bins, median plotted flux ratio = summary
-% median_flux_ratio 1.0623, max |index difference| of the 12 filled points = max_abs_index_diff_sigma 0.3682
-
-\subsection{Benchmark: GRB 260226A in published bins} \label{sec:ex-benchmark}
-
-GRB~260226A is among the brightest LAT bursts, with GBM trigger time MET 793795080.958. \citet{2026arXiv260726129B}
-report the 0.1--1\,GeV energy flux, photon index and TS in 14 LAT bins; we analyse the burst using their
-bins, energy band, event class and $T_0$. The median flux ratio is 1.06, with individual ratios from 0.90 to
-1.39 (Figure~\ref{fig:banerjee}). The 12 freely fitted indices away from a parameter limit agree within
-$0.37\sigma$; we exclude the bin for which LATENT reaches the index limit of $-6$ ($0.40\sigma$). The
-largest flux difference relative to its uncertainty is 30\% ($1.9\sigma$) in the 2-s window at 23--25\,s.
-This window is shorter than a spacecraft row, and the published table does not identify the spacecraft file.
-The light curves also have similar shapes: a $\chi^2$ fit of the published fluxes from the peak onward gives
-a steep decay followed by a break at 30.3\,s to $\alpha_2=1.84\pm0.10$, compared with $\alpha_2=1.76\pm0.10$
-and the same break for LATENT. The 0.1--1\,GeV decay is distinct from the bolometric $t^{-1.5}$ to
-$t^{-2.8}$ evolution found using the MeV data.
-% src: (moved in v11 from v10 Sect. 7.3) runs/v8/Banerjee_bins/summary.json (comparison; index_fixed S1_00; index_at_bound S1_09);
-% skills/fermi-lat-agent/SKILL.md (T0 pitfall: GBM trigger MET 793795080.958); Banerjee et al. 2026, arXiv:2607.26129v1
-% (2026arXiv260726129B);
-% scripts/banerjee_decay_check.py (commit b4109dc) on runs/v8/Banerjee_bins: "reference from bin 3 (11 bins): ... BPL
-% alpha1 8.98, alpha2 1.84 +- 0.10, t_b 30.3 s"; "agent from bin 3 (11 bins): ... BPL alpha1 10.36, alpha2 1.76 +- 0.10,
-% t_b 30.3 s" (run 5 Dec);
-% runs/v8/Banerjee_bins/report/comparison.ecsv (flux ratios 0.9016-1.3938; index_diff_sigma: 13 free fits, max 0.3989
-% at S1_09 (index_at_bound); 12 free interior fits, max 0.3682; S1_03 flux ratio 1.2993); examples/Banerjee2026_GRB260226A/reference.ecsv (meta: isotropic + 4FGL
-% fixed; P8R3 TRANSIENT020; bin 0 index fixed)
-
-The median TS is 11\% below the published value. \chg{Their analysis included the isotropic background and catalogue sources ``with fixed normalization'',
-whereas ours fits the isotropic normalisation. When we varied only our background prescription,} the median TS ratio changed from 0.90 with the isotropic normalisation free to 1.35 with both
-diffuse templates fixed. TS is therefore sensitive to the background by tens of percent in these windows,
-although the full cause of the difference remains unknown.
-% src: runs/v8/Banerjee_bins/summary.json (median_TS_ratio 0.8872); examples/Banerjee2026_GRB260226A/reference.ecsv
-% (meta); runs/Banerjee2026_GRB260226A_galfixed/summary.json (median_TS_ratio 0.8984, diffuse galactic_fixed) and
-% runs/Banerjee2026_GRB260226A_bkgfixed/summary.json (1.3472, diffuse fixed), both made 2026-11-26, products pass
-% bin/agenticlat verify (run_status None); examples/Banerjee2026_GRB260226A/request_galfixed.json, request_bkgfixed.json
-
-
-\subsection{A sustained soft spectrum in GRB 260226A} \label{sec:ex260226}
-
-For the automatic analysis of GRB~260226A, the request specified a span of 0--2500\,s without prescribing
-the bins. The window and photon times are measured from the rounded trigger in the event file, MET
-793795080.000. The INT fit contains 721 photons and gives $\mathrm{TS}=3499$ (4853 with the background
-prior) and an index of $-3.25\pm0.08$. From five parent windows LATENT identified 687 photons with
-$P>0.9$ and constructed 24 bins containing at least 10 such photons apiece (Figure~\ref{fig:260226}(a)--(b));
-all bins are detections.
-% src: runs/v8/GRB260226A_auto/summary.json (time_integrated; lat_detection; binning; n_detected 24);
-% runs/v8/GRB260226A_auto/prepare/binning.json (5 parents); examples/GRB260226A/request_auto.json;
-% skills/fermi-lat-agent/SKILL.md (T0 pitfall)
-
-% v12: Figs. 3 and 4 of v11 merged into this figure*; the two captions merged with every number kept.
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/v12/fig_260226A_lightcurve_decay.pdf}
-\caption{Light curve and flux decay of GRB~260226A from the automatic run, against time since the GBM trigger, the
-origin of the decay fit. The window times quoted in this caption and in the text count from MET 793795080.000, the
-rounded trigger time of the event file, 0.958\,s before the GBM trigger, so on this axis each window lies 0.958\,s
-earlier. In (a) and (b), each circle is one of the 24 bins of at least 10 photons with $P>0.9$: filled for the 22
-windows from the peak on, and open grey for the two earlier windows, which the decay fit leaves out; the horizontal bar
-spans the bin, and the vertical bars are $1\sigma$ errors. Every bin is a detection. (a) Photon flux in
-0.1--100\,GeV. The thick red curve is the profile-likelihood broken power law, the main result
-(Section~\ref{sec:decay}). The dashed red curve and the grey dash-dotted line are the $\chi^2$ comparator fits of a
-broken power law and a power law. (b) Photon index. It lies between $-2.6$ and $-5.5$ from 23.6 to 103\,s and between
-$-2.4$ and $-2.6$ in the last three bins. The grey band in (a) and (b) marks the nine bins from 23.6 to 65.5\,s that
-the soft-spectrum screen flagged (Section~\ref{sec:soft}). (c) Residuals of the $\chi^2$ broken power law in units of
-the flux error; they assess the comparator, not the profile fit. (d) The decay indices $\alpha_1$ (squares),
-$\alpha_2$ (diamonds) and the power-law $\alpha$ (circles) as the assumed decay origin $T_0$ shifts, from the profile
-fits (filled, solid lines) and the $\chi^2$ comparator (open, dashed lines). The dotted line marks the GBM trigger and
-the dash-dotted line the first LAT photon with $P>0.9$. Over the shifts, from $-11.3$ to $+20.4$\,s, the profile
-$\alpha_1$ falls from 9.5 to 1.8, while $\alpha_2$ stays between 1.27 and 1.73.}
-\label{fig:260226}
-\end{figure*}
-% src (v12): paper/scripts/fig_260226A_lightcurve_decay.py (merges paper/scripts/fig_260226A_auto_lightcurve.py and
-% fig_260226A_auto_decay.py; PlotHelper plot_style.py through latent_figstyle.py); reads runs/v8/GRB260226A_auto/
-% summary.json (T0_MET 793795080.0; n_windows 24, n_detected 24), report/lightcurve.ecsv (24 windows), report/
-% evolution.json (T0_decay_MET 793795080.95811, GBM trigger; T0_windows_MET 793795080.0; shift 0.958110 s; n_points
-% 22; PL, BPL and profile_fit parameters; both t0_scan blocks), report/soft_component.json (longest_soft_run A03-A11,
-% 23.60-65.45 s in the window frame, plotted at 22.65-64.50 s), report/photons_summary.json, prepare/prepare_summary.json;
-% value check PASS (paper/figures/v12/value_checks.txt): 24 flux and 24 index points equal lightcurve.ecsv, curves
-% equal the evolution.json parameters, chi^2 31.8745 rebuilt from the plotted residuals equals evolution.json BPL chi2,
-% band edges equal the flagged bins; profile t0_scan alpha1 9.502 -> 1.764, alpha2 1.271-1.730, shifts -11.32 to
-% +20.38 s
-% src (v11 Fig. 3): runs/v8/GRB260226A_auto/report/figA_lightcurve.pdf; runs/v8/GRB260226A_auto/summary.json;
-% paper/scripts/fig_260226A_auto_lightcurve.py (value check PASS, 24 of 24 bins, paper/figures/v10/value_checks.txt)
-% src (v11 Fig. 4): runs/v8/GRB260226A_auto/report/figC_decay.pdf; paper/scripts/fig_260226A_auto_decay.py (value
-% check PASS: 22 + 2 points, chi^2 31.8745, paper/figures/v10/value_checks.txt)
-
-% v12: Table 2 defined after Figure 3 so that both print at the top of the page after Sect. 6.2 starts.
-\begin{table*}[t]
-\centering
-\caption{Decay of GRB~260226A in three analysis configurations (profile-likelihood fits). The configurations differ in
-bins, band, event class, detection threshold and decay origin.}
-\label{tab:decay}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{lccccccc}
-\hline\hline
-Configuration & Windows & $\alpha_1$ & $T_\mathrm{b}$ (s) & $\alpha_2$ & $\alpha_2$, $T_0$ scan & $\alpha_2$ ($\chi^2$) &
-$\Delta\mathrm{AIC}$ \\
-\hline
-\cell[5.2cm]{24 automatic bins; 0.1--100\,GeV, TRANSIENT020E, TS $\geq10$; $T_0$ GBM trigger} & 22 &
-$7.61\pmud{0.92}{1.19}$ & $32.9\pmud{2.9}{1.4}$ & $1.633\pmud{0.078}{0.101}$ & 1.27--1.73 & 1.544 & 195 \\[4mm]
-\cell[5.2cm]{9 Bayesian blocks; 0.1--100\,GeV, TRANSIENT020E, TS $\geq25$; $T_0$ GBM trigger} &
-8 & $9.63\pmud{0.95}{0.85}$ & $31.1\pmud{1.0}{0.8}$ & $1.654\pmud{0.070}{0.084}$ & 1.26--1.81 & 1.604 & 226 \\[4mm]
-\cell[5.2cm]{14 bins of \citet{2026arXiv260726129B}; 0.1--1\,GeV, TRANSIENT020, TS $\geq9$; $T_0$ GBM trigger} & 11 &
-$8.15\pmud{1.32}{0.94}$ & $31.9\pmud{1.6}{1.5}$ & $1.770\pm0.089$ & 1.29--1.97 & 1.774 & 147 \\
-\hline
-\end{tabular}
-\tablecomments{Windows: the windows fitted from the peak on; none is an upper limit. Errors are likelihood-ratio
-intervals ($\Delta S=1$), conditional on $T_0$ and the configuration. The $T_0$ scan covers 15 shifts from
-$-0.5\,t_1$ to $+0.9\,t_1$: $-11.3$ to $+20.4$\,s (automatic), $-11.6$ to $+20.8$\,s (Bayesian blocks) and
-$-11.5$ to $+20.7$\,s (Banerjee et al.\ bins). $\Delta\mathrm{AIC}$ is AIC(PL) $-$ AIC(BPL).}
-\end{table*}
-% src: runs/v8/GRB260226A_auto/summary.json; runs/v8/GRB260226A_bb/summary.json (alpha1 9.631 +0.947/-0.848, t_break
-% 31.12 +1.05/-0.81, alpha2 1.6542 +0.0695/-0.0844, T0 scan 1.255-1.809 over -11.55..+20.80 s, chi2 alpha2 1.604, delta
-% AIC 226.0); runs/v8/Banerjee_bins/summary.json
-% (decay; T0_scan_range shift_range_s; n_upper_limit_windows 0); windows fitted: runs/v8/*/report/evolution.json
-% (fitted_windows); examples/*/request.json (band, class, ts_detect); notes/REVIEW4_v3_draft_adjudication.md (Plan B:
-% decay origin of the by-hand-bins request = GBM trigger)
-
-The photon index varies between $-2.6$ and $-5.5$ from 23.6 to 103\,s, before returning to values between
-$-2.4$ and $-2.6$ in the last three bins after 358\,s. Applied automatically, the soft-spectrum screen
-flagged nine bins between 23.6 and 65.5\,s, with a mean index of $-3.18\pm0.10$. None of the 10\,000
-conditional redraws reached the observed score, giving the minimum plus-one tail probability of $p=10^{-4}$
-and a one-sided 95\% upper bound of $3\times10^{-4}$ on the underlying exceedance probability. The flag
-fires in 16.8\% of redraws for these bins, while the observed score is 7.1 compared with the threshold of 2
-(Section~\ref{sec:soft}). Neither the tail probability nor the score is a Gaussian significance. As we
-developed the screen on this burst, the result is not an independent test.
-% src: runs/v8/GRB260226A_auto/report/lightcurve.ecsv (A03-A15 indices -2.57 .. -5.49; A22-A24 -2.45 .. -2.59);
-% runs/v8/GRB260226A_auto/report/soft_component.json (longest_soft_run: 9 bins, softer_than_threshold_sigma 7.10;
-% trials n_exceed 0 of 10000; false_flag_rate_at_null 0.1681); notes/REVIEW3_round3_adjudication.md (question 3:
-% p = 1e-4 plus-one, 95% UL 3e-4)
-
-The profile fit prefers a broken power law for the flux evolution after the peak (Figure~\ref{fig:260226}(a),
-Table~\ref{tab:decay}). Taking the GBM trigger as $T_0$, the profile fit gives
-$\alpha_1=7.61\pmud{0.92}{1.19}$, a break at $32.9\pmud{2.9}{1.4}$\,s and
-$\alpha_2=1.633\pmud{0.078}{0.101}$, with an AIC improvement of 195 over the PL. The early index is
-particularly sensitive to the assumed origin: when it is shifted from $-11.3$ to $+20.4$\,s, $\alpha_2$
-remains between 1.27 and 1.73 whereas $\alpha_1$ falls from 9.5 to 1.8 (Figure~\ref{fig:260226}(d)). The
-other two configurations in Table~\ref{tab:decay} also differ in energy band, event class or detection
-threshold, so their values of $\alpha_1$ (9.63 and 8.15) reflect these differences as well as the binning.
-In the automatic run, shifting $T_0$ by $-2.3$\,s increases $\alpha_1$ only from 7.61 to 7.81. The $\chi^2$
-comparator gives $\alpha_2=1.544$, a difference of 0.09 from the profile fit, comparable to its statistical
-error. Its BPL has a $\chi^2$ of 31.9 for 18 degrees of freedom; the AIC preference alone does not establish
-an adequate fit.
-% src: runs/v8/GRB260226A_auto/summary.json (decay; T0_scan_range; chi2_fit);
-% runs/v8/GRB260226A_auto/report/evolution.json (t0_scan alpha1 9.50 .. 1.76; adequacy chi2 31.87, dof 18;
-% t0_scan: alpha1 7.81 at shift -2.26 s); runs/v8/GRB260226A_bb/summary.json (alpha1 9.631; T0_decay_MET
-% 793795080.958, GBM trigger); examples/GRB260226A/request.json (ts_detect 25); examples/Banerjee2026_GRB260226A/request.json
-% (0.1-1 GeV, p8_transient020, ts_detect 9); runs/v8/Banerjee_bins/summary.json
-
-
-All 17 bins refitted with curved models prefer \sw{PowerLaw2}. The integrated spectrum instead prefers \sw{PLSuperExpCutoff}
-with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$, nominally $2.0\sigma$), index $-2.6\pm0.9$
-and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. \sw{BrokenPowerLaw2} gives
-$-3.09$ below and $-3.79$ above 339\,MeV, with $\Delta\mathrm{AIC}=0.4$. In the Bayesian-block windows of
-our earlier analysis \citep{2013ApJ...764..167S}, two of eight refitted windows prefer cutoffs at $329\pm212$\,MeV
-($\Delta\mathrm{AIC}=2.2$) and $211\pm115$\,MeV ($\Delta\mathrm{AIC}=4.7$), nominally $2.1\sigma$ and
-$2.6\sigma$, respectively. Only the second meets the $\Delta\mathrm{AIC}>4$ criterion. These nominal
-significances are uncalibrated.
-% src: runs/v8/GRB260226A_auto/summary.json (spectral_models: 17 windows, all PL);
-% runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125, sigma 2.03, Index1 -2.558 +- 0.854,
-% Cutoff 387 +- 443; BPL -3.086, -3.795, break 339.2, delta_AIC 0.420);
-% Banerjee et al. 2026, arXiv:2607.26129v1, Supplementary Sect. 1.6 ("statistically preferred ... whenever DeltaAIC > 4");
-% runs/v8/GRB260226A_bb/report/spectral_models.ecsv and fits/BB2_spectra.json, fits/BB5_spectra.json
-
-\citet{2026arXiv260726129B} reported an afterglow spectral peak at about 15--60\,MeV and found that the bolometric flux
-steepens from $t^{-1.5}$ to $t^{-2.8}$ after a break at 65\,s only when the MeV data are included. By
-contrast, the light curve above 100\,MeV flattens after the break (Table~\ref{tab:decay}). A spectrum
-peaking below the LAT band could account for the soft index, but other spectral shapes could yield the same
-index. Our LAT-only analysis therefore cannot establish an association with the component they reported.
-% src: Banerjee et al. 2026, arXiv:2607.26129v1 (abstract; "spectral peak at ~15-60 MeV"; "After a break at T0 + 65 s,
-% the decline steepens to an ultra-fast t^-2.8 decay"; "revealed only when the MeV data are included")
-
-
-
-The onset, duration, highest-energy photon and position are reported in Appendix~\ref{sup:photons}.
-% src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
-% localization); v13 ApJ: now Appendix D.2 (label sup:photons)
-
-\subsection{GRB 261029A from its trigger time and position} \label{sec:ex261029}
-
-We specified the GBM trigger time (mission elapsed time, MET, 814930028.806\,s), the position, the event
-file and weekly 1-s pointing file, a span of 0--30\,ks and an ROI of $10^\circ$, leaving the choice of bins
-to LATENT. The scripted engine run took 7.3\,min from data check to products that passed \sw{verify}.
-The interval includes the LATENT analysis chain and its 15 window fits and verification, \chg{using three parallel fit jobs on a shared machine.} It excludes data
-retrieval (the files were already on disk), request preparation and any coding-agent session, and is not a
-timing comparison with an expert or another package.
-% src: runs/v8/run_all.sh (four runs at a time, --jobs 3); runs/v8/*.log and runs/pilot_v8/*.log (file creation
-% 10:22:11Z for GRB261029A_auto, Banerjee_bins, GRB260226A_bb, GRB260226A_auto; pilot runs from 10:22:35Z, two at a
-% time, runs/pilot_v8/run_all.sh); runs/v8/GRB261029A_auto/check_data.json (utc 2026-12-05T10:22:13Z);
-% runs/v8/GRB261029A_auto/summary.json (made_utc 10:29:32Z); runs/v8/GRB261029A_auto.log (file time 10:29:32Z; last
-% line from verify: 14 bound, 0 drifted, 0 missing; fits: INT, 6 parents, 8 bins); examples/GRB261029A/request_auto.json
-
-% v13: the paragraph on the notice listener ("LATENT is intended for initial analyses of new events...") deleted by
-% PI decision (b): LATENT is request-driven (docs/ROADMAP.md, commit 558f8eb)
-
-The INT fit gives $\mathrm{TS}=53.0$ (83.1 with the background prior) and 5 photons with $P>0.9$, meeting
-the LAT detection criterion. From six parent windows LATENT identified 71 photons with $P>0.9$ and, with
-$N=3$, constructed 8 bins spanning 6.2 to 54.5\,s (Figure~\ref{fig:261029lc}). All eight are detections with or
-without the background prior, and the indices are fitted freely. The good time ends at 57.8\,s because the
-source zenith angle then exceeds $90^\circ$: the $10^\circ$ ROI reaches the $100^\circ$ zenith limit,
-triggering the ROI-based cut of gtburst. Within this interval the light curve exhibits two episodes, peaking
-at 8.7--11.0\,s and 30.7--43.4\,s.
-% src: runs/v8/GRB261029A_auto/summary.json (lat_detection TS 52.99, TS_bkg_constrained 83.13, n_P_gt_0p9 5; binning
-% n_bins 8, n_photons_P_gt_pmin 71; n_detected 8, n_detected_bkg_constrained 8; index_fixed []);
-% runs/v8/GRB261029A_auto/report/lightcurve.ecsv (A01 6.177 s to A08 54.522 s; flux peaks A02 8.71-10.96 s and A05-A06
-% 30.74-43.35 s); runs/v8/GRB261029A_auto/prepare/prepare_summary.json (gtis_relative_s: first interval 0-57.79 s);
-% runs/v8/GRB261029A_lc.log (limb: "source zenith > 90 deg" for the window after 57.8 s)
-
-The onset occurs $6.18\pm1.02$\,s after the trigger, and the highest-energy photon with $P>0.9$ has an
-energy of 2.55\,GeV at 43.7\,s. The duration estimates are $T_{05}=8.3$\,s and $T_{95}\geq50.0$\,s, the
-latter a lower limit because the bins end at the last photon with $P>0.9$ and the final bin is still a
-detection. Localization with photons above 200\,MeV gives a position $0.61^\circ$ from the requested
-position, where TS is lower by 8.0. The radius inferred from the local TS curvature would instead predict a
-TS drop of 432 at this offset, indicating a non-parabolic surface and an underestimated uncertainty. We
-therefore omit the radius.
-% src: runs/v8/GRB261029A_auto/summary.json (timing: onset 6.178 +- 1.018 s, T05 8.32, T95 49.98 lower limit;
-% max_energy_photon 2547 MeV at 43.73 s); runs/v8/GRB261029A_auto/report/localization.json (offset 0.607 deg;
-% delta_TS_request 8.01); runs/pilot_v8/localization_consistency.json (GRB261029A_auto: delta_TS_if_parabolic 432.2,
-% parabolic false; GRB261029A_auto_limb: 9.22 vs 1298, parabolic false); src/agenticlat/localize.py (one
-% Nelder-Mead start at the input position; Hessian of TS by finite differences, step 0.03 deg)
-
-The default analysis does not yield a decay index because the flux rises again after the first peak and most
-of the second episode's decay occurs beyond the good-time cutoff at 57.8\,s. To examine the decay we ran the
-limb option (Section~\ref{sec:data}) as a separate check; the agent did not choose it by itself. This gives 10 bins between 6.2 and 103.7\,s, all detected; from the peak window
-(37.6--42.0\,s) onward, the flux decays with $\alpha=5.06\pmud{0.84}{0.80}$ over five windows, too few for a
-BPL. The index $\alpha$ varies between 1.5 and 6.9 as $T_0$ shifts from $-18.8$ to $+33.8$\,s, much more
-than its statistical error. Earlier analyses with the 30-s spacecraft file yielded a similar index only
-because the 30-s rows kept the good time open beyond the limb crossing.
-% src: runs/v8/GRB261029A_auto/summary.json (decay: the preferred BPL turns into a rise, alpha2 < 0, after t_b 16.4 s);
-% examples/GRB261029A/request_auto_limb.json (roicut false, exposure cube); runs/v8/GRB261029A_auto_limb/summary.json
-% (run_status complete; verify in runs/v8/GRB261029A_auto_limb.log; binning n_bins 10; n_detected 10; lat_detection TS
-% 59.10; decay preferred PL, PL_alpha 5.059 +0.838/-0.801, BPL null; T0_scan_range 1.546-6.867, shifts -18.78..+33.80);
-% runs/v8/GRB261029A_auto_limb/report/lightcurve.ecsv (A01 6.18 s to A10 103.67 s; A06 37.56-42.04 s);
-% runs/v8/GRB261029A_auto_limb/report/evolution.json (fitted_windows A06-A10); runs/v6/GRB261029A_auto (30-s file, bins
-% to 67.2 s)
-
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=\columnwidth]{figures/v10/fig_261029A_auto_lightcurve.pdf}
-\caption{Light curve of GRB~261029A from the automatic run in default mode. Its request named the trigger time, the
-position, the data files, a span of 0--30\,ks and an ROI of $10^\circ$, and no windows. Top: photon flux in
-0.1--100\,GeV. Bottom: photon index. Each circle is one of the eight automatic bins; the horizontal bar spans the bin,
-and the vertical bars are $1\sigma$ errors. All eight bins are detections, and every index was fitted freely. The
-light curve shows two episodes, with flux peaks at 8.7--11.0\,s and 30.7--43.4\,s. The grey band marks the time after
-the good time ends at 57.8\,s, when the ROI reaches the zenith limit. $T_0$ is the GBM trigger time, MET
-814930028.806.}
-\label{fig:261029lc}
-\end{figure}
-% src: runs/v8/GRB261029A_auto/report/figA_lightcurve.pdf (copied to paper/figures/v7/)
-% src (v10): paper/scripts/fig_261029A_auto_lightcurve.py (reads runs/v8/GRB261029A_auto/report/lightcurve.ecsv, T0_MET
-% 814930028.806162, and prepare/prepare_summary.json gtis_relative_s [0, 57.79]); value check PASS, 8 of 8 bins
-% (paper/figures/v10/value_checks.txt)
-
 % ---------------------------------------------------------------------------
 \section{Validation} \label{sec:validation}
 
@@ -971,39 +707,26 @@ run partial (one parent window failed).}
 
 \subsection{Matched settings} \label{sec:val-numerical}
 
-We first compare the analysis of GRB~261029A with an earlier analysis under the same nominal settings,
-including its windows and 30-s spacecraft file; this does not test the effect of the
-spacecraft-file cadence. In the five windows detected in both analyses, TS agrees within 0.03\%, flux within
-0.6\% and index within $0.005\sigma$. We exclude from the flux statistics the sixth window, which is an
-upper limit in both analyses (Table~\ref{tab:validation}, note $a$). This outlying window (63.1--79.4\,s)
-occurs after the ROI reaches the zenith limit at 57.8\,s: because each 30-s spacecraft row is judged once,
-the 30-s file extends the good time to 73.8\,s rather than the 57.8\,s obtained with 1-s pointing. A rerun
-with the 1-s file thus stopped at the report stage when LATENT encountered the requested window without
-exposure; we plan to complete such runs with a flag instead. As the likelihood tool was ported from the
-earlier analysis scripts, this comparison tests the port and the surrounding analysis chain, not an
-independent method.
-% src: runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (LC29-LC25: TS ratios 1.00016-1.00030; flux 0.99690-1.00602;
-% index_diff_sigma <= 0.0049; LC26 TS 13.68 vs 9.97, index_ref -2, upper limit on both sides: ts_detect 25 and the
-% reference's flux_ul); examples/GRB261029A/request.json (ts_detect 25); HANDOFF_20261126.md (likelihood.py ported
-% from the GRB 261029A fit script); examples/GRB261029A/request_matched_30s.json (30-s spacecraft file);
-% runs/v8/GRB261029A_lc_matched30s/prepare/prepare_summary.json (gtis_relative_s [0, 73.79]) and
-% runs/v8/GRB261029A_lc/prepare/prepare_summary.json (gtis_relative_s [0, 57.79]; LC26 good_time_s 0, no_exposure);
-% runs/v8/GRB261029A_lc.log ("LC26: no exposure"; "run: required step report failed (exit 1)"); runs/v8/STATUS.txt
-
-The comparison also illustrates the dependence of the onset on the binning. In the six windows of the
-earlier analysis of GRB~261029A, the first photon with $P>0.9$ arrives at 3.00\,s ($P=0.993$ from the
-0--10\,s model). In the automatic analysis the parent window around 3\,s gives $\mathrm{TS}=0.8$, shifting
-the inferred onset to 6.18\,s.
-% src: runs/v8/GRB261029A_lc_matched30s/summary.json (onset 2.999, LC29) and report/photons.ecsv (P 0.9929);
-% notes/REVIEW2_referee_adjudication.md (decision 5); runs/v8/GRB261029A_auto/fits/P02.json (TS 0.822). Moved in v11
-% from v10 Sect. 6.1.
-
-For GRB~260226A we also reproduced our earlier analysis in nine Bayesian-block windows using its settings. A
-run on 26~November reproduced TS to within 0.7\% in eight windows and 2.7\% in the remaining window, with
-flux agreement within 1.8\%. The products from that version of the code still pass \sw{verify}, although the
-run predates the run-status record.
-% src: runs/GRB260226A/report/comparison.ecsv (TS ratios 0.9727-1.0009; flux ratios 0.9829-1.0083);
-% runs/GRB260226A/summary.json (made 2026-11-26); bin/agenticlat verify on runs/GRB260226A (13 bound, run_status None)
+\chg{We first compare LATENT with our earlier analysis of GRB~260226A, a by-hand gtburst analysis in nine
+Bayesian-block windows, using its windows, event class, TS threshold, livetime-cube exposure and 30-s spacecraft file;
+this does not test the effect of the spacecraft-file cadence. TS agrees within 0.7\% in eight windows and differs by
+2.7\% in the ninth, the fluxes agree within 1.9\% and the indices within $0.01\sigma$. Because both analyses use the
+gtburst chain of the Fermitools, this comparison tests LATENT's implementation of that chain and the surrounding
+analysis, not an independent method.}
+% v13 restructure (PI decision 1): the matched-settings comparison of the unpublished burst and its onset example are
+% removed; the GRB 260226A comparison now comes from the v9 run below (the 26 Nov run, runs/GRB260226A, gave TS ratios
+% 0.9727-1.0009 and flux ratios 0.9829-1.0083 and also passes verify)
+% src: runs/v9/GRB260226A_matched/report/comparison.ecsv (9 windows BB1-BB9: TS ratios 0.99384-1.00027 in BB1-BB8 and
+% 0.97306 in BB9; flux ratios 0.98192-1.00648, all detected in both; |index_diff_sigma| <= 0.0093);
+% runs/v9/GRB260226A_matched/summary.json (run_status complete, made 2026-12-05T19:33:36Z; comparison: median_TS_ratio
+% 0.9978, median_flux_ratio 1.0012, max_abs_index_diff_sigma 0.0093, n_flux 9); runs/v9/COMMIT.txt (engine 2c8420c);
+% bin/agenticlat verify --out runs/v9/GRB260226A_matched rerun on 5 Dec for this draft: 18 bound, 0 drifted, 0 missing;
+% examples/GRB260226A/request_exposure_cube_ft2_30s.json (9 BB windows, p8_transient020e, ts_detect 25, exposure cube,
+% ft2 gll_ft2_tr_bn260226443_v00.fit); runs/v9/GRB260226A_matched.log ("ft2 rows: 85 rows, cadence 30 s");
+% examples/GRB260226A/reference.ecsv (label 'by-hand gtburst analysis (LATBright s01j, canonical)'; note: 4FGL v17 in
+% the original, LATENT used gll_psc_v32.xml); src/agenticlat/likelihood.py (gtburst chain);
+% notes/codex/CODEX_BRIEF_C_exposure_20261126.md (the by-hand analyses used the gtburst livetime cube) and
+% runs/GRB260226A/check_data.json (the 26 Nov matched run: 30-s spacecraft file, 85 rows)
 
 Adopting LATENT's defaults, direct exposure and the 1-s pointing file instead produces differences in the
 short windows consistent with the effect of the spacecraft-file cadence (Appendix~\ref{sup:exposure}).
@@ -1132,67 +855,385 @@ its null rate.
 % src: runs/v8/GRB260226A_auto/summary.json, runs/v8/Banerjee_bins/summary.json, runs/v8/GRB260226A_bb/summary.json
 % (soft_component: p_value_trials 9.999e-05; false_flag_rate_at_null 0.1681, 0.0411, 0.0003)
 
-\paragraph{Spectral curvature.} We attempted to calibrate $\mathrm{TS}_\mathrm{curv}$ for the integrated
-GRB~260226A spectrum using \sw{gtobssim} under two power-law nulls constructed from the run's 24 bins and
-actual pointing, one with a steady index and the other with the measured index evolution. The first two
-simulation rounds used an inadequate background prescription: the three events with $P<0.5$ supplied the
-background pool but account for only 2.2 of the 14.1 expected background counts, so each simulated set
-reused these events about 14 times. We therefore report no calibrated $p$-value. The integrated-window
-preference for \sw{PLSuperExpCutoff} remains nominal, with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$), below
-the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. We plan to repeat the simulations using a
-background drawn from all events with weights $1-P$.
-% src: notes/CURVATURE_SIMS_plan.md; runs/curvsim_GRB260226A_INT/bkgcheck.json (pool_size 3, pool_weight 2.155,
-% expected_background 14.10); notes/REVIEW3_round3_adjudication.md (background finding; 1-P background for round 3);
-% runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125); Banerjee et al. 2026,
-% arXiv:2607.26129v1, Supplementary Sect. 1.6 (Delta AIC > 4); git log fe1a2a8 (background generator, round 3)
+\paragraph{Spectral curvature.} \chg{We calibrated $\mathrm{TS}_\mathrm{curv}$ for the integrated GRB~260226A spectrum
+with \sw{gtobssim}, simulating 100 data sets under each of two power-law nulls built from the run's 24 bins and the
+actual pointing: one with a steady index and one with the measured index evolution. The simulations include energy
+dispersion, draw the background from all events weighted by $1-P$, and harden the generated indices by 0.15 to offset
+the softening of the fitted indices (Appendix~\ref{sup:index}). No simulated set reached the observed
+$\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a tail probability of $p\approx0.01$, the
+smallest resolvable with 100 simulations (95\% upper bound 0.03). \sw{BrokenPowerLaw2} reached its observed value of
+4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index: index evolution
+within the window readily mimics a broken power law, but not a cutoff. The cutoff therefore remains a preference
+rather than a detection, and it lies below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
+% v13 restructure: paragraph replaced by the PI's wording of 5 Dec on the round-3 simulations (calibrated preference)
+% src: runs/curvsim_GRB260226A_INT_r3_steady/calibration.json and runs/curvsim_GRB260226A_INT_r3_evolving/calibration.json
+% (configuration: edisp true, bkg all_weighted, index_shift 0.15, n_sims 100; PLEC TS_curv_observed 4.125: n_exceed 0 of
+% n_valid 100 under each null, p_value 0.0099, tail_upper95 0.0295; BPL TS_curv_observed 4.420: steady n_exceed 14 of
+% n_valid 96, n_failed 4, p_value 0.155; evolving n_exceed 62 of n_valid 97, n_failed 3, p_value 0.643);
+% notes/HPC_JOBS.md (jobs 1356187 steady and 1356188 evolving, COMPLETED 100/100 each; code fe1a2a8)
+% src (earlier rounds, superseded): notes/CURVATURE_SIMS_plan.md; runs/curvsim_GRB260226A_INT/bkgcheck.json (pool_size
+% 3, pool_weight 2.155, expected_background 14.10); notes/REVIEW3_round3_adjudication.md (background finding; 1-P
+% background for round 3); runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125; BPL
+% TS_curv 4.42); Banerjee et al. 2026, arXiv:2607.26129v1, Supplementary Sect. 1.6 (Delta AIC > 4); git log fe1a2a8
+% (background generator, round 3)
 
 The fits omit energy dispersion, and in the tested simulation configurations the fitted indices were about
 0.15 softer than the generated indices. We apply no general correction (Appendix~\ref{sup:index}).
 % src: runs/curvsim_GRB260226A_INT_steady/calibration.json (-3.404 for a generated -3.25); the paragraph with its
 % numbers and the future index mapping moved in v11 to Supplement S1, Sect. S11 (v13 ApJ: Appendix C.3, label sup:index).
 
+\subsection{Example analyses} \label{sec:examples}
+% v13 restructure (PI decision 2): v13 Sect. 4 ("Example Analyses") moved here as the last subsection of Validation,
+% one subsubsection per burst: 4.5.1 merges "Benchmark: GRB 260226A in published bins" and "A sustained soft spectrum
+% in GRB 260226A" (label sec:ex260226; references to sec:ex-benchmark repointed); 4.5.2 is GRB 130427A (sec:ex130427)
+
+\chg{The following examples illustrate three uses of LATENT: reproducing a published analysis of GRB~260226A,
+identifying a sustained soft spectrum in an automatic analysis of the same burst, and analysing GRB~130427A from its
+trigger time and position without prescribing time bins.} Appendix~\ref{sup:settings} gives the adopted settings, and
+the repository contains \chg{the reports of the runs} underlying this paper, each recording the outcome of \sw{verify}.
+% src: docs/reports/README.md (report PDFs, scripts/report_card.py, engine ef404e1, verify stamp in each;
+% pilot_v8_bn090510016_auto.pdf stamped NOT VERIFIED, the partial run; pilot_v8_bn130427324_auto.pdf for GRB 130427A);
+% v10 Sect. 6.3 (the example report) is replaced by this pointer. v13 restructure: the count (28) dropped; docs/reports
+% has no report yet for runs/v9/GRB260226A_matched (Sect. 4.1)
+
+% v12: Figure 2 defined here, before Sect. 6.1 that refers to it, so that it prints on the page where 6.1 starts.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/v10/fig_banerjee_comparison.pdf}
+\caption{GRB~260226A in the 14 bins of \citet{2026arXiv260726129B} (their Table~S1), with their band, event class and $T_0$. Left: TS
+from LATENT against TS from the paper; the dashed line marks equality. Middle: ratio of the 0.1--1\,GeV energy fluxes,
+LATENT over Banerjee et al., with the relative errors of the two added in quadrature; the dashed line marks a ratio of
+one. Right: index difference over the combined error; the grey band marks $\pm1\sigma$. The open circle is the bin
+whose LATENT index reaches the fit limit of $-6$; the index comparison leaves it out. The first bin has its index fixed
+at $-2$ in both analyses and has no point. $T_0$ is the GBM trigger time, MET 793795080.958. The two analyses share
+photons, so the combined errors overstate their independence; the short bins show differences that the median ratio
+hides.}
+\label{fig:banerjee}
+\end{figure*}
+% src: runs/v8/Banerjee_bins/report/fig_agent_vs_reference.pdf; examples/Banerjee2026_GRB260226A/reference.ecsv
+% src (v10): paper/scripts/fig_banerjee_comparison.py (reads runs/v8/Banerjee_bins/report/comparison.ecsv and
+% summary.json: index_fixed S1_00, index_at_bound S1_09); value check PASS, 14 bins, median plotted flux ratio = summary
+% median_flux_ratio 1.0623, max |index difference| of the 12 filled points = max_abs_index_diff_sigma 0.3682
+
+\subsubsection{GRB 260226A} \label{sec:ex260226}
+
+GRB~260226A is among the brightest LAT bursts, with GBM trigger time MET 793795080.958. \citet{2026arXiv260726129B}
+report the 0.1--1\,GeV energy flux, photon index and TS in 14 LAT bins; we analyse the burst using their
+bins, energy band, event class and $T_0$. The median flux ratio is 1.06, with individual ratios from 0.90 to
+1.39 (Figure~\ref{fig:banerjee}). The 12 freely fitted indices away from a parameter limit agree within
+$0.37\sigma$; we exclude the bin for which LATENT reaches the index limit of $-6$ ($0.40\sigma$). The
+largest flux difference relative to its uncertainty is 30\% ($1.9\sigma$) in the 2-s window at 23--25\,s.
+This window is shorter than a spacecraft row, and the published table does not identify the spacecraft file.
+The light curves also have similar shapes: a $\chi^2$ fit of the published fluxes from the peak onward gives
+a steep decay followed by a break at 30.3\,s to $\alpha_2=1.84\pm0.10$, compared with $\alpha_2=1.76\pm0.10$
+and the same break for LATENT.
+% v13 restructure: the sentence "The 0.1--1 GeV decay is distinct from the bolometric t^-1.5 to t^-2.8 evolution found
+% using the MeV data." dropped as a repetition of the last paragraph of this subsubsection (merge of 6.1 and 6.2)
+% src: (moved in v11 from v10 Sect. 7.3) runs/v8/Banerjee_bins/summary.json (comparison; index_fixed S1_00; index_at_bound S1_09);
+% skills/fermi-lat-agent/SKILL.md (T0 pitfall: GBM trigger MET 793795080.958); Banerjee et al. 2026, arXiv:2607.26129v1
+% (2026arXiv260726129B);
+% scripts/banerjee_decay_check.py (commit b4109dc) on runs/v8/Banerjee_bins: "reference from bin 3 (11 bins): ... BPL
+% alpha1 8.98, alpha2 1.84 +- 0.10, t_b 30.3 s"; "agent from bin 3 (11 bins): ... BPL alpha1 10.36, alpha2 1.76 +- 0.10,
+% t_b 30.3 s" (run 5 Dec);
+% runs/v8/Banerjee_bins/report/comparison.ecsv (flux ratios 0.9016-1.3938; index_diff_sigma: 13 free fits, max 0.3989
+% at S1_09 (index_at_bound); 12 free interior fits, max 0.3682; S1_03 flux ratio 1.2993); examples/Banerjee2026_GRB260226A/reference.ecsv (meta: isotropic + 4FGL
+% fixed; P8R3 TRANSIENT020; bin 0 index fixed)
+
+The median TS is 11\% below the published value. \chg{Their analysis included the isotropic background and catalogue sources ``with fixed normalization'',
+whereas ours fits the isotropic normalisation. When we varied only our background prescription,} the median TS ratio changed from 0.90 with the isotropic normalisation free to 1.35 with both
+diffuse templates fixed. TS is therefore sensitive to the background by tens of percent in these windows,
+although the full cause of the difference remains unknown.
+% src: runs/v8/Banerjee_bins/summary.json (median_TS_ratio 0.8872); examples/Banerjee2026_GRB260226A/reference.ecsv
+% (meta); runs/Banerjee2026_GRB260226A_galfixed/summary.json (median_TS_ratio 0.8984, diffuse galactic_fixed) and
+% runs/Banerjee2026_GRB260226A_bkgfixed/summary.json (1.3472, diffuse fixed), both made 2026-11-26, products pass
+% bin/agenticlat verify (run_status None); examples/Banerjee2026_GRB260226A/request_galfixed.json, request_bkgfixed.json
+
+
+\chg{For the automatic analysis,} the request specified a span of 0--2500\,s without prescribing
+the bins. The window and photon times are measured from the rounded trigger in the event file, MET
+793795080.000. The INT fit contains 721 photons and gives $\mathrm{TS}=3499$ (4853 with the background
+prior) and an index of $-3.25\pm0.08$. From five parent windows LATENT identified 687 photons with
+$P>0.9$ and constructed 24 bins containing at least 10 such photons apiece (Figure~\ref{fig:260226}(a)--(b));
+all bins are detections.
+% src: runs/v8/GRB260226A_auto/summary.json (time_integrated; lat_detection; binning; n_detected 24);
+% runs/v8/GRB260226A_auto/prepare/binning.json (5 parents); examples/GRB260226A/request_auto.json;
+% skills/fermi-lat-agent/SKILL.md (T0 pitfall)
+
+% v12: Figs. 3 and 4 of v11 merged into this figure*; the two captions merged with every number kept.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/v12/fig_260226A_lightcurve_decay.pdf}
+\caption{Light curve and flux decay of GRB~260226A from the automatic run, against time since the GBM trigger, the
+origin of the decay fit. The window times quoted in this caption and in the text count from MET 793795080.000, the
+rounded trigger time of the event file, 0.958\,s before the GBM trigger, so on this axis each window lies 0.958\,s
+earlier. In (a) and (b), each circle is one of the 24 bins of at least 10 photons with $P>0.9$: filled for the 22
+windows from the peak on, and open grey for the two earlier windows, which the decay fit leaves out; the horizontal bar
+spans the bin, and the vertical bars are $1\sigma$ errors. Every bin is a detection. (a) Photon flux in
+0.1--100\,GeV. The thick red curve is the profile-likelihood broken power law, the main result
+(Section~\ref{sec:decay}). The dashed red curve and the grey dash-dotted line are the $\chi^2$ comparator fits of a
+broken power law and a power law. (b) Photon index. It lies between $-2.6$ and $-5.5$ from 23.6 to 103\,s and between
+$-2.4$ and $-2.6$ in the last three bins. The grey band in (a) and (b) marks the nine bins from 23.6 to 65.5\,s that
+the soft-spectrum screen flagged (Section~\ref{sec:soft}). (c) Residuals of the $\chi^2$ broken power law in units of
+the flux error; they assess the comparator, not the profile fit. (d) The decay indices $\alpha_1$ (squares),
+$\alpha_2$ (diamonds) and the power-law $\alpha$ (circles) as the assumed decay origin $T_0$ shifts, from the profile
+fits (filled, solid lines) and the $\chi^2$ comparator (open, dashed lines). The dotted line marks the GBM trigger and
+the dash-dotted line the first LAT photon with $P>0.9$. Over the shifts, from $-11.3$ to $+20.4$\,s, the profile
+$\alpha_1$ falls from 9.5 to 1.8, while $\alpha_2$ stays between 1.27 and 1.73.}
+\label{fig:260226}
+\end{figure*}
+% src (v12): paper/scripts/fig_260226A_lightcurve_decay.py (merges paper/scripts/fig_260226A_auto_lightcurve.py and
+% fig_260226A_auto_decay.py; PlotHelper plot_style.py through latent_figstyle.py); reads runs/v8/GRB260226A_auto/
+% summary.json (T0_MET 793795080.0; n_windows 24, n_detected 24), report/lightcurve.ecsv (24 windows), report/
+% evolution.json (T0_decay_MET 793795080.95811, GBM trigger; T0_windows_MET 793795080.0; shift 0.958110 s; n_points
+% 22; PL, BPL and profile_fit parameters; both t0_scan blocks), report/soft_component.json (longest_soft_run A03-A11,
+% 23.60-65.45 s in the window frame, plotted at 22.65-64.50 s), report/photons_summary.json, prepare/prepare_summary.json;
+% value check PASS (paper/figures/v12/value_checks.txt): 24 flux and 24 index points equal lightcurve.ecsv, curves
+% equal the evolution.json parameters, chi^2 31.8745 rebuilt from the plotted residuals equals evolution.json BPL chi2,
+% band edges equal the flagged bins; profile t0_scan alpha1 9.502 -> 1.764, alpha2 1.271-1.730, shifts -11.32 to
+% +20.38 s
+% src (v11 Fig. 3): runs/v8/GRB260226A_auto/report/figA_lightcurve.pdf; runs/v8/GRB260226A_auto/summary.json;
+% paper/scripts/fig_260226A_auto_lightcurve.py (value check PASS, 24 of 24 bins, paper/figures/v10/value_checks.txt)
+% src (v11 Fig. 4): runs/v8/GRB260226A_auto/report/figC_decay.pdf; paper/scripts/fig_260226A_auto_decay.py (value
+% check PASS: 22 + 2 points, chi^2 31.8745, paper/figures/v10/value_checks.txt)
+
+% v12: Table 2 defined after Figure 3 so that both print at the top of the page after Sect. 6.2 starts.
+\begin{table*}[t]
+\centering
+\caption{Decay of GRB~260226A in three analysis configurations (profile-likelihood fits). The configurations differ in
+bins, band, event class, detection threshold and decay origin.}
+\label{tab:decay}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccccc}
+\hline\hline
+Configuration & Windows & $\alpha_1$ & $T_\mathrm{b}$ (s) & $\alpha_2$ & $\alpha_2$, $T_0$ scan & $\alpha_2$ ($\chi^2$) &
+$\Delta\mathrm{AIC}$ \\
+\hline
+\cell[5.2cm]{24 automatic bins; 0.1--100\,GeV, TRANSIENT020E, TS $\geq10$; $T_0$ GBM trigger} & 22 &
+$7.61\pmud{0.92}{1.19}$ & $32.9\pmud{2.9}{1.4}$ & $1.633\pmud{0.078}{0.101}$ & 1.27--1.73 & 1.544 & 195 \\[4mm]
+\cell[5.2cm]{9 Bayesian blocks; 0.1--100\,GeV, TRANSIENT020E, TS $\geq25$; $T_0$ GBM trigger} &
+8 & $9.63\pmud{0.95}{0.85}$ & $31.1\pmud{1.0}{0.8}$ & $1.654\pmud{0.070}{0.084}$ & 1.26--1.81 & 1.604 & 226 \\[4mm]
+\cell[5.2cm]{14 bins of \citet{2026arXiv260726129B}; 0.1--1\,GeV, TRANSIENT020, TS $\geq9$; $T_0$ GBM trigger} & 11 &
+$8.15\pmud{1.32}{0.94}$ & $31.9\pmud{1.6}{1.5}$ & $1.770\pm0.089$ & 1.29--1.97 & 1.774 & 147 \\
+\hline
+\end{tabular}
+\tablecomments{Windows: the windows fitted from the peak on; none is an upper limit. Errors are likelihood-ratio
+intervals ($\Delta S=1$), conditional on $T_0$ and the configuration. The $T_0$ scan covers 15 shifts from
+$-0.5\,t_1$ to $+0.9\,t_1$: $-11.3$ to $+20.4$\,s (automatic), $-11.6$ to $+20.8$\,s (Bayesian blocks) and
+$-11.5$ to $+20.7$\,s (Banerjee et al.\ bins). $\Delta\mathrm{AIC}$ is AIC(PL) $-$ AIC(BPL).}
+\end{table*}
+% src: runs/v8/GRB260226A_auto/summary.json; runs/v8/GRB260226A_bb/summary.json (alpha1 9.631 +0.947/-0.848, t_break
+% 31.12 +1.05/-0.81, alpha2 1.6542 +0.0695/-0.0844, T0 scan 1.255-1.809 over -11.55..+20.80 s, chi2 alpha2 1.604, delta
+% AIC 226.0); runs/v8/Banerjee_bins/summary.json
+% (decay; T0_scan_range shift_range_s; n_upper_limit_windows 0); windows fitted: runs/v8/*/report/evolution.json
+% (fitted_windows); examples/*/request.json (band, class, ts_detect); notes/REVIEW4_v3_draft_adjudication.md (Plan B:
+% decay origin of the by-hand-bins request = GBM trigger)
+
+The photon index varies between $-2.6$ and $-5.5$ from 23.6 to 103\,s, before returning to values between
+$-2.4$ and $-2.6$ in the last three bins after 358\,s. Applied automatically, the soft-spectrum screen
+flagged nine bins between 23.6 and 65.5\,s, with a mean index of $-3.18\pm0.10$. None of the 10\,000
+conditional redraws reached the observed score, giving the minimum plus-one tail probability of $p=10^{-4}$
+and a one-sided 95\% upper bound of $3\times10^{-4}$ on the underlying exceedance probability. The flag
+fires in 16.8\% of redraws for these bins, while the observed score is 7.1 compared with the threshold of 2
+(Section~\ref{sec:soft}). Neither the tail probability nor the score is a Gaussian significance. As we
+developed the screen on this burst, the result is not an independent test.
+% src: runs/v8/GRB260226A_auto/report/lightcurve.ecsv (A03-A15 indices -2.57 .. -5.49; A22-A24 -2.45 .. -2.59);
+% runs/v8/GRB260226A_auto/report/soft_component.json (longest_soft_run: 9 bins, softer_than_threshold_sigma 7.10;
+% trials n_exceed 0 of 10000; false_flag_rate_at_null 0.1681); notes/REVIEW3_round3_adjudication.md (question 3:
+% p = 1e-4 plus-one, 95% UL 3e-4)
+
+The profile fit prefers a broken power law for the flux evolution after the peak (Figure~\ref{fig:260226}(a),
+Table~\ref{tab:decay}). Taking the GBM trigger as $T_0$, the profile fit gives
+$\alpha_1=7.61\pmud{0.92}{1.19}$, a break at $32.9\pmud{2.9}{1.4}$\,s and
+$\alpha_2=1.633\pmud{0.078}{0.101}$, with an AIC improvement of 195 over the PL. The early index is
+particularly sensitive to the assumed origin: when it is shifted from $-11.3$ to $+20.4$\,s, $\alpha_2$
+remains between 1.27 and 1.73 whereas $\alpha_1$ falls from 9.5 to 1.8 (Figure~\ref{fig:260226}(d)). The
+other two configurations in Table~\ref{tab:decay} also differ in energy band, event class or detection
+threshold, so their values of $\alpha_1$ (9.63 and 8.15) reflect these differences as well as the binning.
+In the automatic run, shifting $T_0$ by $-2.3$\,s increases $\alpha_1$ only from 7.61 to 7.81. The $\chi^2$
+comparator gives $\alpha_2=1.544$, a difference of 0.09 from the profile fit, comparable to its statistical
+error. Its BPL has a $\chi^2$ of 31.9 for 18 degrees of freedom; the AIC preference alone does not establish
+an adequate fit.
+% src: runs/v8/GRB260226A_auto/summary.json (decay; T0_scan_range; chi2_fit);
+% runs/v8/GRB260226A_auto/report/evolution.json (t0_scan alpha1 9.50 .. 1.76; adequacy chi2 31.87, dof 18;
+% t0_scan: alpha1 7.81 at shift -2.26 s); runs/v8/GRB260226A_bb/summary.json (alpha1 9.631; T0_decay_MET
+% 793795080.958, GBM trigger); examples/GRB260226A/request.json (ts_detect 25); examples/Banerjee2026_GRB260226A/request.json
+% (0.1-1 GeV, p8_transient020, ts_detect 9); runs/v8/Banerjee_bins/summary.json
+
+
+All 17 bins refitted with curved models prefer \sw{PowerLaw2}. The integrated spectrum instead prefers \sw{PLSuperExpCutoff}
+with $\Delta\mathrm{AIC}=2.1$ ($\mathrm{TS}_\mathrm{curv}=4.1$, nominally $2.0\sigma$), index $-2.6\pm0.9$
+and cutoff $387\pm443$\,MeV, below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}. \sw{BrokenPowerLaw2} gives
+$-3.09$ below and $-3.79$ above 339\,MeV, with $\Delta\mathrm{AIC}=0.4$. In the Bayesian-block windows of
+our earlier analysis \citep{2013ApJ...764..167S}, two of eight refitted windows prefer cutoffs at $329\pm212$\,MeV
+($\Delta\mathrm{AIC}=2.2$) and $211\pm115$\,MeV ($\Delta\mathrm{AIC}=4.7$), nominally $2.1\sigma$ and
+$2.6\sigma$, respectively. Only the second meets the $\Delta\mathrm{AIC}>4$ criterion. \chg{The simulations of
+Section~\ref{sec:val-calibration} give the integrated-window preference a tail probability of about 0.01; the
+significances of the Bayesian-block windows remain nominal.}
+% src: runs/v8/GRB260226A_auto/summary.json (spectral_models: 17 windows, all PL);
+% runs/curvsim_GRB260226A_INT_r3_steady/calibration.json and runs/curvsim_GRB260226A_INT_r3_evolving/calibration.json
+% (PLEC: 0 of 100 exceed, p_value 0.0099 under each null; PI decision of 5 Dec on the round-3 wording);
+% runs/v8/GRB260226A_auto/fits/INT_spectra.json (PLEC delta_AIC 2.125, TS_curv 4.125, sigma 2.03, Index1 -2.558 +- 0.854,
+% Cutoff 387 +- 443; BPL -3.086, -3.795, break 339.2, delta_AIC 0.420);
+% Banerjee et al. 2026, arXiv:2607.26129v1, Supplementary Sect. 1.6 ("statistically preferred ... whenever DeltaAIC > 4");
+% runs/v8/GRB260226A_bb/report/spectral_models.ecsv and fits/BB2_spectra.json, fits/BB5_spectra.json
+
+\citet{2026arXiv260726129B} reported an afterglow spectral peak at about 15--60\,MeV and found that the bolometric flux
+steepens from $t^{-1.5}$ to $t^{-2.8}$ after a break at 65\,s only when the MeV data are included. By
+contrast, the light curve above 100\,MeV flattens after the break (Table~\ref{tab:decay}). A spectrum
+peaking below the LAT band could account for the soft index, but other spectral shapes could yield the same
+index. Our LAT-only analysis therefore cannot establish an association with the component they reported.
+% src: Banerjee et al. 2026, arXiv:2607.26129v1 (abstract; "spectral peak at ~15-60 MeV"; "After a break at T0 + 65 s,
+% the decline steepens to an ultra-fast t^-2.8 decay"; "revealed only when the MeV data are included")
+
+
+
+The onset, duration, highest-energy photon and position are reported in Appendix~\ref{sup:photons}.
+% src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
+% localization); v13 ApJ: now Appendix D.2 (label sup:photons)
+
+\subsubsection{GRB 130427A} \label{sec:ex130427}
+
+\chg{The automatic run of GRB~130427A in the catalogue pilot (Section~\ref{sec:val-pilot}) analyses the burst from its
+trigger time and position. Its request named the trigger time (MET \tbu{388741629.420}) and position listed in the
+LAT GRB catalog, the event file and weekly 1-s pointing file, the catalogue's event class TRANSIENT010E, the
+livetime-cube exposure and a span of \tbu{0--42.2}\,ks, the extent of the event file, and left the choice of bins to
+LATENT. The scripted engine run took \tbu{25.2}\,min from data check to products that passed \sw{verify}, using two
+parallel fit jobs on a shared machine. The interval includes the analysis chain with its \tbu{44} window fits and
+\tbu{22} spectral refits. It excludes data retrieval (the files were already on disk), request preparation and any
+coding-agent session, and is not a timing comparison with an expert or another package.}
+% src: runs/pilot_v8/requests/bn130427324_auto.json (event.t0_met 388741629.42, t0_source FERMILGRB trigger_met;
+% ra/dec 173.14, 27.73 from FERMILGRB; irf_key p8_transient010e; exposure cube; windows auto; span 0-42239.39 s; ft2
+% gll_1s_weekly_bn130427324.fits); runs/pilot_v8/bn130427324_auto.log (check-data: ft1 covers -100.0 to 42239.4 s; ft2
+% 35097 rows, cadence 1 s; fits: INT, 10 parents, 33 bins = 44; "spectra: 22 windows to refit"; last line from verify:
+% 14 bound, 0 drifted, 0 missing); runs/pilot_v8/bn130427324_auto/check_data.json (utc 2026-12-05T10:48:45Z) and
+% summary.json (made_utc 11:13:58Z, run_status complete): 25.2 min; runs/pilot_v8/run_all.sh (--jobs 2, two runs at a
+% time; the runs/v8 runs ran at the same time); bin/agenticlat verify --out runs/pilot_v8/bn130427324_auto rerun on
+% 5 Dec for this draft: 14 bound, 0 drifted, 0 missing
+
+\chg{The INT fit gives \tbu{$\mathrm{TS}=2619$} (\tbu{3207} with the background prior), an index of
+\tbu{$-1.95\pm0.04$} and \tbu{418} photons with $P>0.9$, meeting the LAT detection criterion. From \tbu{ten} parent
+windows LATENT identified \tbu{503} photons with $P>0.9$ and, with \tbu{$N=10$}, constructed \tbu{33} bins spanning
+\tbu{0.14}\,s to \tbu{34.4}\,ks (Figure~\ref{fig:130427lc}). All \tbu{33} are detections with or without the
+background prior, and every index was fitted freely. The onset, \tbu{$0.14\pm0.01$}\,s after the trigger, and the last
+photon with $P>0.9$, at \tbu{34.4}\,ks, coincide with the catalogue's $T_\mathrm{LAT,0}$ and $T_\mathrm{LAT,1}$
+(Table~\ref{tab:pilot}). The duration estimates are $T_{05}=\tbu{11.0}$\,s and $T_{95}\geq\tbu{10.9}$\,ks, the latter
+a lower limit because the final bin is still a detection.}
+% src: runs/pilot_v8/bn130427324_auto/summary.json (time_integrated TS 2619.44, index -1.952 +- 0.040; lat_detection
+% established, TS_bkg_constrained 3207.18, n_P_gt_0p9 418; binning log_merge, n_min 10, n_bins 33,
+% n_photons_P_gt_pmin 503; n_detected 33, n_detected_bkg_constrained 33; index_fixed [], index_at_bound []; timing onset
+% 0.1444 +- 0.0069 s (window A01), T05 10.99, T95 10924.1 s aeff_corrected, T95_is_lower_limit true);
+% runs/pilot_v8/bn130427324_auto.log ("503 photons with P>0.9 from 10 parent windows -> 33 bins"); report/lightcurve.ecsv
+% (A01 t0 0.143 s to A33 t1 34366.16 s); runs/pilot_v8/compare/catalog_tl0_tl1.ecsv (130427A: tl0 and tl1 equal to the
+% catalogue's, Table 2: 0.14 / 0.14 and 34366.2 / 34366.2)
+
+\chg{The highest-energy photon with $P>0.9$ has \tbu{94.1}\,GeV and arrived at \tbu{243.1}\,s (window \tbu{A24},
+\tbu{$P=0.999999$}). \citet{2014Sci...343...42A} reported for GRB~130427A the highest-energy photon (95\,GeV) and the
+longest $\gamma$-ray duration (20\,hours) ever observed from a GRB; our span ends with the event file and cannot test
+that duration. Localization with photons above 200\,MeV gives a position \tbu{$0.017^\circ$} from the catalogue
+position, inside the statistical 90\% radius of \tbu{$0.027^\circ$}; at the catalogue position TS is lower by
+\tbu{1.9}, as the local curvature of TS predicts.}
+% src: runs/pilot_v8/bn130427324_auto/summary.json (max_energy_photon: t 243.130 s, energy 94116.4 MeV, P_GRB
+% 0.9999991, window A24) and report/photons_summary.json (max_energy, the highest energy among the photons with P > 0.9);
+% report/localization.json (INT, emin 200 MeV, 444 events; offset_from_request_deg 0.0172; stat_radii_deg 0.9: 0.0268;
+% delta_TS_request 1.875); runs/pilot_v8/localization_consistency.json (bn130427324_auto: delta_TS_if_parabolic 1.90,
+% parabolic true); Ackermann et al. 2014, Science 343, 42 (2014Sci...343...42A, arXiv:1311.5623), ADS abstract fetched
+% 5 Dec: "GRB 130427A had the largest fluence, highest-energy photon (95 GeV), longest gamma-ray duration (20 hours),
+% and one of the largest isotropic energy releases ever observed from a GRB."
+% VERIFY (not in the ADS abstract): the arrival time of the 95 GeV photon in Ackermann et al. (2014), reported as about
+% 244 s after the GBM trigger, and whether it is the 94.1 GeV photon here (Pass 8 against their event reconstruction);
+% check the paper before stating that the two are the same photon.
+
+\chg{From the peak window (\tbu{11.2--14.1}\,s) onward, the profile fit over \tbu{31} windows prefers a BPL, with
+\tbu{$\alpha_1=0.88\pm0.05$}, a break at \tbu{$365\pmud{765}{89}$}\,s and \tbu{$\alpha_2=1.27\pmud{0.24}{0.07}$}, an
+AIC improvement of \tbu{16.3} over the PL (\tbu{$\alpha=1.06\pm0.02$}); the AICc check keeps the preference
+(Appendix~\ref{app:likelihood}). When $T_0$ is shifted from \tbu{$-5.6$} to \tbu{$+10.1$}\,s, $\alpha_2$ stays between
+\tbu{1.26} and \tbu{1.32}, and the $\chi^2$ comparator gives \tbu{$\alpha_2=1.27$} with a break at \tbu{361}\,s.}
+% src: runs/pilot_v8/bn130427324_auto/summary.json (decay: T0_decay_source FERMILGRB trigger_met; preferred BPL;
+% alpha1 0.8819 -0.0476/+0.0513; t_break 364.80 -88.92/+764.83; alpha2 1.2708 -0.0654/+0.2397; delta_AIC_PL_minus_BPL
+% 16.348; PL_alpha 1.0634 -0.0228/+0.0235; n_upper_limit_windows 0; T0_scan_range alpha2 1.2622-1.3165 over shifts
+% -5.602..+10.084 s; chi2_fit BPL alpha2 1.2664, t_break 361.46); report/evolution.json (profile_fit.fitted_windows
+% A03-A33, 31; A03 11.204-14.093 s in report/lightcurve.ecsv, the highest photon flux); runs/pilot_v8/aicc_check.txt
+% (130427A n 31, 16.35 -> 15.24)
+% VERIFY (not in the ADS abstract): the temporal decay of the >100 MeV flux reported by Ackermann et al. (2014) (index
+% and any break); compare with the indices above only after checking the paper.
+
+\chg{\sw{PowerLaw2} is preferred in all \tbu{21} bins refitted with curved models. The INT window prefers
+\sw{BrokenPowerLaw2} (\tbu{$\Delta\mathrm{AIC}=7.3$}), with the index hardening from \tbu{$-2.07\pm0.06$} to
+\tbu{$-1.55\pm0.12$} above \tbu{$2.5\pm0.9$}\,GeV; over a window of \tbu{42}\,ks, evolution of the index alone can
+harden the summed spectrum (Appendix~\ref{app:likelihood}), so we do not interpret this preference. The soft-spectrum
+screen did not flag the burst: no span reaches a mean index of $-3$, the softest (\tbu{278--392}\,s) having
+\tbu{$\mu=-2.24\pm0.13$}, and the null flag rate is \tbu{0.08\%}.}
+% src: runs/pilot_v8/bn130427324_auto/summary.json (spectral_models: n_windows 21, preferred_counts PL 21);
+% report/spectral_models.ecsv (21 bins, all PL); fits/INT_spectra.json (preferred BPL; BPL Index1 -2.071 +- 0.057, Index2
+% -1.551 +- 0.117, BreakValue 2477 +- 860 MeV, valid, delta_AIC_vs_PL 7.30, TS_curv 11.30; PLEC cutoff at its bound,
+% not valid); report/soft_component.json (status tested, flagged false; longest_soft_run A26-A28, 278.02-392.20 s,
+% mean_index -2.236 +- 0.134; trials: "no span with mean index <= gamma_mean"; false_flag_rate_at_null 0.0008)
+% VERIFY (not in the ADS abstract): any spectral hardening or extra component reported by Ackermann et al. (2014).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/v13/fig_130427A_auto_lightcurve.pdf}
+\caption{\chg{Light curve of GRB~130427A from the automatic run. Its request named the trigger time and position
+listed in the LAT GRB catalog, the data files, the catalogue's event class and a span of \tbu{0--42.2}\,ks, and no
+windows. Top: photon flux in 0.1--100\,GeV. Bottom: photon index. Each circle is one of the \tbu{33} automatic bins of
+at least \tbu{10} photons with $P>0.9$; the horizontal bar spans the bin, and the vertical bars are $1\sigma$ errors.
+All \tbu{33} bins are detections, and every index was fitted freely. The grey bands mark the intervals without good
+time, which some of the long bins from \tbu{440}\,s on include. The arrow marks the arrival of the highest-energy photon
+with $P>0.9$, \tbu{94.1}\,GeV at \tbu{243.1}\,s. $T_0$ is the catalogue's trigger time, MET \tbu{388741629.420}.}}
+\label{fig:130427lc}
+\end{figure}
+% src: paper/scripts/fig_130427A_auto_lightcurve.py (adapted from fig_v10 light-curve script of the old example; PlotHelper
+% plot_style.py through latent_figstyle.py and lightcurve_panels.py); reads runs/pilot_v8/bn130427324_auto/report/
+% lightcurve.ecsv (33 windows, T0_MET 388741629.42), summary.json (n_windows 33, n_detected 33; max_energy_photon),
+% report/photons_summary.json, prepare/prepare_summary.json (gtis_relative_s: 10 intervals, the first 0-454.18 s) and
+% runs/pilot_v8/requests/bn130427324_auto.json (span end 42239.39 s); value check PASS, 33 of 33 bins, 10 shaded gaps
+% equal to the gtis_relative_s gaps, photon marker at 243.130 s (A24) labelled 94.1 GeV (run on 5 Dec; output
+% paper/figures/v13/fig_130427A_auto_lightcurve.pdf/.png); report/lightcurve.ecsv (A30 starts at 439.87 s; A30, A31
+% and A33 overlap intervals without good time, A32 does not)
+
 % ---------------------------------------------------------------------------
 \section{Discussion} \label{sec:population}
 % v13: v12 Sect. 8 ("Flux Evolution of the Showcase and Pilot Bursts") renamed by the PI's final structure (6); it opens
 % with a summary of the quantitative findings taken from the v12 Conclusions (Sect. 10, deleted)
 
-This section collects the quantitative findings of Sections~\ref{sec:examples} and \ref{sec:validation}. With
-matched settings, LATENT reproduces the fluxes of an earlier analysis of GRB~261029A within 0.6\%, which tests
-the ported likelihood chain rather than an independent method (Section~\ref{sec:val-numerical}). In the
+\chg{This section collects the quantitative findings of Section~\ref{sec:validation}. With matched settings,
+LATENT reproduces the fluxes of our earlier analysis of GRB~260226A within 1.9\%, which tests its implementation of
+the gtburst chain rather than an independent method (Section~\ref{sec:val-numerical}).} In the
 published bins of GRB~260226A, the median flux ratio is 1.06, with individual ratios from 0.90 to 1.39
-(Section~\ref{sec:ex-benchmark}). For ten bursts of the LAT GRB catalog, the median photon flux ratio is 1.006
+(Section~\ref{sec:ex260226}). For ten bursts of the LAT GRB catalog, the median photon flux ratio is 1.006
 over the 27 windows detected in both analyses, and the photon indices agree within $0.53\sigma$. The median TS
 ratio of 0.81 moves toward unity, to 1.03, when LATENT constrains the isotropic background, which reflects the
-sensitivity of TS to the background treatment (Section~\ref{sec:val-pilot}). For GRB~261029A, a scripted
-engine run with no prescribed bins produced verified products 7.3\,min after the data check; this time excludes
-data retrieval, request preparation and any coding-agent session, and the default run ends with the good time
-at 57.8\,s, when the ROI reaches the zenith limit (Section~\ref{sec:ex261029}). The soft-spectrum screen flagged
+sensitivity of TS to the background treatment (Section~\ref{sec:val-pilot}). \chg{For GRB~130427A, a scripted
+engine run from the trigger time and position, with no prescribed bins, produced verified products \tbu{25.2}\,min
+after the data check and recovered the \tbu{94.1}\,GeV photon; this time excludes data retrieval, request preparation
+and any coding-agent session (Section~\ref{sec:ex130427}).} The soft-spectrum screen flagged
 a sustained soft LAT spectrum in GRB~260226A, the burst on which we developed it, so this flag is not an
 independent test (Section~\ref{sec:ex260226}).
 % src: as in the v12 Conclusions and Sects. 6.1-6.3, 7.1 and 7.3 of v12 (4.1-4.3, 5.1 and 5.3 here):
-% runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv (flux 0.99690-1.00602); runs/v8/Banerjee_bins/summary.json
+% runs/v9/GRB260226A_matched/report/comparison.ecsv (flux 0.98192-1.00648); runs/v8/Banerjee_bins/summary.json
 % (median_flux_ratio 1.0623) and report/comparison.ecsv (0.9016-1.3938); runs/pilot_v8/compare/catalog_summary.json
 % (median_flux_ratio 1.0058, n_flux 27, median_TS_ratio 0.8115) and catalog_windows.ecsv (max |index_diff_sigma|
 % 0.5318); runs/pilot_v8/bn*_catalog/report/lightcurve.ecsv (TS_bkg_constrained over TS_cat: median 1.0279);
-% runs/v8/GRB261029A_auto/check_data.json (10:22:13Z) and summary.json (10:29:32Z); runs/v8/GRB261029A_auto/prepare/
-% prepare_summary.json (gtis_relative_s 0-57.79 s); runs/v8/GRB260226A_auto/report/soft_component.json (flagged).
+% runs/pilot_v8/bn130427324_auto/check_data.json (10:48:45Z) and summary.json (11:13:58Z; max_energy_photon 94116 MeV);
+% runs/v8/GRB260226A_auto/report/soft_component.json (flagged).
 % The second paragraph of the v12 Conclusions (27% cadence difference, 0.15 index offset without energy dispersion,
 % early index 9.5 to 1.8 and late index 1.27-1.73 over the T0 shifts) stays in Sects. 1, 4.2, 5.2, 5.7 and 7.
 
 
-Among the eleven bursts with automatic light-curve bins (the two example bursts and the nine catalogue bursts), the
-profile-likelihood fits prefer a BPL for six and a PL for five, with four BPLs retained under the AICc check
-of Section~\ref{sec:decay}. Excluding the partial GRB~090510 run, whose bins omit the photons of a failed
-parent window, leaves five BPL preferences among ten bursts (three under AICc). For the pilot bursts, the
+\chg{Among the ten bursts with automatic light-curve bins (GRB~260226A and the nine catalogue bursts with bins, among
+them GRB~130427A), the profile-likelihood fits prefer a BPL for six and a PL for four}, with four BPLs retained under
+the AICc check of Section~\ref{sec:decay}. Excluding the partial GRB~090510 run, whose bins omit the photons of a
+failed parent window, leaves five BPL preferences among \chg{nine} bursts (three under AICc). For the pilot bursts, the
 late decay index, $\alpha_2$ or $\alpha$, ranges from 1.04 to 2.18 whether or not GRB~090510 is included,
 conditional on the binning and $T_0$. None of the nine pilot bursts with light-curve bins triggered the
 soft-spectrum screen, compared with 0.23 flags expected if all measured indices were $-2.5$
 (Section~\ref{sec:soft}). Appendix~\ref{sup:population} (Table~\ref{tab:decayall}) gives the individual fits, $T_0$
 scans and null rates.
 % src: v12: v11 Sect. 8 (two paragraphs) and Table 6 moved to Supplement S1, Sect. S13 and Table S8, with their src
-% comments (v13 ApJ: Appendix D.5 and Table 7, labels sup:population, tab:decayall); numbers from them: runs/v8/GRB260226A_auto/summary.json, runs/v8/GRB261029A_auto_limb/summary.json,
+% comments (v13 ApJ: Appendix D.5 and Table 7, labels sup:population, tab:decayall); numbers from them: runs/v8/GRB260226A_auto/summary.json,
 % runs/pilot_v8/bn*_auto/summary.json (headline.decay: preferred; BPL for 260226A, 080916C, 090510, 090902B, 130427A,
-% 160625B = 6 of 11; without 090510 5 of 10); runs/pilot_v8/aicc_check.txt (BPL kept with AICc: 260226A, 090510,
+% 160625B = 6 of 10; PL for 140402A, 150523A, 150627A, 180720B = 4; without 090510 5 of 9); runs/pilot_v8/aicc_check.txt (BPL kept with AICc: 260226A, 090510,
 % 090902B, 130427A = 4; without 090510 3; 080916C 3.30 -> 1.19, 160625B 2.07 -> -3.10); late index: pilot_v8 min 1.04
 % (150523A PL), max 2.18 (160625B alpha2), GRB 090510 alpha2 1.50 inside; runs/pilot_v8/bn090510016_auto.log (P07
 % failed, run partial); runs/pilot_v8/bn*_auto/summary.json (headline.soft_component: flagged false for 9 bursts;
@@ -1219,17 +1260,19 @@ asymptotic likelihood-ratio intervals remains untested. We have not tested upper
 % src: notes/REVIEW_20261129_adjudication.md (answer g: 625.0 s and 6029.0 s photons, 5400-s gap, TL1 625.02 s);
 % runs/pilot_v8/compare/catalog_tl0_tl1.ecsv and runs/pilot_v8/bn*_auto/report/photons.ecsv (090510, 160625B, 180720B)
 
-The curvature preference has no calibrated probability. The fits omit energy dispersion, and in the tested
+\chg{The curvature calibration rests on 100 simulations per null for a single window of one burst.} The fits omit energy dispersion, and in the tested
 simulations the fitted indices were about 0.15 softer than generated; we apply no correction. The
 soft-spectrum screen yields candidates at a conditional null rate that depends on the bins, not detections
 of physical components. Localization starts once at the input position and estimates statistical radii from
 the local TS curvature, without TS-map contours or special handling near the celestial poles. The TS drop
-predicted by that curvature agrees with the drop at the requested position within a factor of 3 for 25 of 28
-runs. In the remaining three (GRB~261029A in both modes and GRB~190114C in limb mode), the TS surface is not
+predicted by that curvature agrees with the drop at the requested position within a factor of 3 for \chg{24 of 25
+runs. In the remaining one, GRB~190114C in limb mode,} the TS surface is not
 parabolic and we omit the radius. Coverage against precise counterparts remains untested.
 % src: Section 7.3 sources (v12 numbering; Sect. 5.3 here); runs/v8/bn190114873_catalog_limb/summary.json (offset 0.101, r90 0.0209);
-% src/agenticlat/localize.py (one Nelder-Mead start; finite-difference Hessian); runs/v8/GRB261029A_auto/report/
-% localization.json; runs/pilot_v8/localization_consistency.json (factor 3.0; 25 of 28 parabolic true);
+% src/agenticlat/localize.py (one Nelder-Mead start; finite-difference Hessian);
+% runs/pilot_v8/localization_consistency.json (factor 3.0; parabolic true for 24 of the 25 rows of the runs cited in this
+% paper, false for bn190114873_catalog_limb); runs/curvsim_GRB260226A_INT_r3_steady/calibration.json and
+% runs/curvsim_GRB260226A_INT_r3_evolving/calibration.json (n_sims 100 each, window INT of GRB 260226A);
 % data/catalog/fermilgrb.csv (error_radius 0.3)
 
 Our exposure comparison is restricted to one burst and uses direct integration with the 1-s spacecraft file
@@ -1254,9 +1297,10 @@ catalogue's full analysis procedure.
 \paragraph{Future work.} Our priorities are LAT systematics and engine robustness, including energy
 dispersion and analysis below 100\,MeV. In a subsequent study we will search the LAT GRB catalogue for
 sustained soft spectra and decay breaks, freezing the screen before the search and identifying GRB~260226A
-as the burst on which it was developed. Further evaluation work includes human scoring and repeated passes of
-the agent pilot, and the corrected curvature simulations. The repository's \sw{docs/ROADMAP.md} lists the
+as the burst on which it was developed. \chg{Further evaluation work includes human scoring and repeated passes of
+the agent pilot.} The repository's \sw{docs/ROADMAP.md} lists the
 planned work.
+% v13 restructure: "and the corrected curvature simulations" dropped; the round-3 simulations are done (Sect. 4.4)
 % v13: the listener for notices removed (PI decision (b); docs/ROADMAP.md group 3 has no listener since 558f8eb); the
 % docs/ROADMAP.md pointer kept
 % src: docs/ROADMAP.md (groups 1-3, PI order of 5 Dec); v10 future-work paragraph (screen frozen before the run,
@@ -1277,11 +1321,13 @@ We have presented LATENT, a Fermi-LAT AI agent for transient events that lets co
 standard LAT analysis of a burst through a deterministic engine, skill files approved by a LAT expert and executable
 checks. On request it analyses new or archival fixed-position transients and reports results that are bound to their
 inputs. It reproduces the published LAT analysis of GRB~260226A in its bins, flags the burst's sustained soft
-spectrum automatically, analyses GRB~261029A from its trigger time and position in 7.3\,min, and agrees with the
+spectrum automatically, \chg{analyses GRB~130427A from its trigger time and position, recovering its
+\tbu{94.1}\,GeV photon,} and agrees with the
 second LAT GRB catalog for ten bursts (median flux ratio 1.006, indices within $0.53\sigma$). The next steps are the
 LAT systematics, a search of the LAT GRB catalog for further bursts like GRB~260226A, and an independent
 regeneration of the analyses by other agents and researchers.
-% src: as in Sects. 4-5 (runs/v8, runs/pilot_v8/compare/catalog_summary.json); PI decision (24), 5 Dec 2026
+% src: as in Sects. 4-5 (runs/v8, runs/pilot_v8/compare/catalog_summary.json); PI decision (24), 5 Dec 2026;
+% runs/pilot_v8/bn130427324_auto/summary.json (max_energy_photon 94116.4 MeV at 243.1 s, P 0.9999991); PI decision 3(d)
 
 \section*{Software and data availability}
 \chg{The LATENT code is public at \todo{repository URL} under the BSD-3-Clause licence; this paper describes the
@@ -1306,8 +1352,8 @@ Claude Code (Anthropic) and Codex (OpenAI) assisted with the code, the analysis 
 and take full responsibility for this article.
 % src: AAS author guidelines for AI/LLM use (journals.aas.org/author-llm-guidelines, posted 9 Sep 2026): tool and
 % purpose; no AI authorship; authors responsible. Text set by the PI on 5 Dec (v11). Roles behind it (v10 statement):
-% paper/FermiLATAgent_paper_v2.tex (Use of AI); git log 0cfe2b7 (Codex build A); notes/codex/
-% CODEX_REPORT_B_261029A_flux_20261126.md; notes/REVIEW_20261129_adjudication.md (ChatGPT); notes/lit_audit/RESULTS.md
+% paper/FermiLATAgent_paper_v2.tex (Use of AI); git log 0cfe2b7 (Codex build A); notes/codex/ (Codex reports);
+% notes/REVIEW_20261129_adjudication.md (ChatGPT); notes/lit_audit/RESULTS.md
 
 % ---------------------------------------------------------------------------
 \appendix
@@ -1335,11 +1381,15 @@ flux, rises by 2.71 from its minimum. The Bayesian limit (kept as a second value
 refitted at each point, under a flat prior on the flux from zero upwards, and returns the flux below which 95\% of the
 integral lies. For a window without photons this second value comes from \sw{IntegralUpperLimit.calc\_int} with all
 other parameters frozen. The second value becomes the reported limit, with a warning, only when the profile limit is
-unavailable. In the one upper-limit window of the runs shown here, the last window of the matched GRB~261029A
-comparison (Section~\ref{sec:val-numerical}), the profile limit is $7.7\times10^{-4}$ and the Bayesian limit
-$8.7\times10^{-4}$\,ph\,cm$^{-2}$\,s$^{-1}$.
-% src (moved from Sect. 2.3 in v11): runs/v8/GRB261029A_lc_matched30s/fits/LC26.json (photon_flux_ul 7.700e-4, UL_method
-% "profile likelihood (2FLGC Sect. 3.6) ... index fixed at -2, background refitted"; photon_flux_ul_bayes 8.692e-4)
+unavailable. \chg{In the one upper-limit window of the runs shown here, the LAT window of GRB~140323A in the
+catalogue comparison (Section~\ref{sec:val-pilot}), the profile limit is $6.5\times10^{-6}$ and the Bayesian limit
+$7.3\times10^{-6}$\,ph\,cm$^{-2}$\,s$^{-1}$.}
+% v13 restructure (PI decision 1): the example window of the unpublished burst replaced by the only other upper-limit
+% window of the paper runs (upper_limit true in runs/v8/*, runs/pilot_v8/* and runs/v9/GRB260226A_matched lightcurve.ecsv)
+% src: runs/pilot_v8/bn140323433_catalog/fits/LAT.json (TS 7.27; photon_flux_ul 6.515e-6, UL_method "profile likelihood
+% (2FLGC Sect. 3.6): -2 Delta lnL rises by 2.706 above the profile minimum, index fixed at -2, background refitted";
+% photon_flux_ul_bayes 7.297e-6, UL_method_bayes pyLikelihood UpperLimits.bayesianUL); bin/agenticlat verify --out
+% runs/pilot_v8/bn140323433_catalog on 5 Dec: 14 bound, 0 drifted, 0 missing
 % src: src/agenticlat/likelihood.py (UL block: profile_upper_limit is the main limit; the Bayesian or zero-event value is
 % kept as photon_flux_ul_bayes and used, with the warning "upper limit: Bayesian value used; profile-likelihood limit
 % unavailable", only when the profile limit is unavailable; ULIDX, IntegralUpperLimit.calc_int(freeze_all=True) for n = 0,
@@ -1519,11 +1569,9 @@ windows} \\[9mm]
 % Moved in v11 from Section 7.2 of the main paper (v10 lines 1139-1176), with its figure; cross-references made plain.
 \subsection{Spacecraft-file cadence and exposure} \label{sup:exposure}
 
-Section~\ref{sec:exposure} answers this question in one sentence; this section gives the experiment.
+\chg{Section~\ref{sec:exposure} gives the result in one sentence; this appendix gives the experiment.}
 Exposure relates the detected photons to the source flux. The Fermitools compute it from a livetime cube binned in
-inclination or by integrating the spacecraft history at the source position. In the five detected windows of an
-earlier GRB~261029A analysis using direct integration, the agent's fluxes with the cube were 2.7--22.9\% lower.
-We fitted the nine Bayesian-block windows of GRB~260226A (1.3--481\,s) with both methods and with the 30-s and 1-s
+inclination or by integrating the spacecraft history at the source position. We fitted the nine Bayesian-block windows of GRB~260226A (1.3--481\,s) with both methods and with the 30-s and 1-s
 spacecraft files. We used direct integration with the 1-s file as the reference (Figure~\ref{fig:exposure}). With
 the 1-s file the two methods agree within 1\% in every window. With the 30-s file they differ by similar amounts
 from the reference in windows shorter than one row. The flux ratio is 0.73 in a 1.3-s window, 0.80 at 2.0\,s and
@@ -1532,8 +1580,9 @@ $1/0.73\approx1.37$. In long windows the cube alone departs from the reference, 
 differences in this burst depend mainly on the spacecraft cadence. The 27\% is the largest difference from the
 chosen reference in nine windows of one burst. The differences take both signs, so we flag short windows rather
 than assign an error bound (Section~\ref{sec:exposure}).
-% src: notes/codex/CODEX_REPORT_B_261029A_flux_20261126.md (deficits 17.49, 6.84, 2.65, 15.42, 22.91%);
-% review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (durations 1.34-480.53 s; cube_1s
+% v13 restructure: PI decision 3(a) (first sentence); the sentence on the unpublished burst's cube deficits removed
+% (PI decision 1)
+% src: review/FermiLATAgent_review_20261129/evidence/exposure_test_GRB260226A.csv (durations 1.34-480.53 s; cube_1s
 % 0.9908-1.0039; BB2 0.7277/0.7301; BB3 0.8040/0.8064; BB1 0.8792/0.8805; BB4 1.0519/1.0544; BB5 1.0564/1.0547;
 % direct_30s long windows 0.9963-1.0002; cube_30s BB9 0.9324); paper/scripts/fig_exposure_referee.py; runs/exposure_test/;
 % notes/REVIEW3_round3_adjudication.md (question a: ~37%); notes/REVIEW_20261129_adjudication.md (answer a);
@@ -1611,17 +1660,22 @@ This checks internal consistency rather than the adequacy of the source model.
 % Moved in v11 from Section 7.7 of the main paper (v10 lines 1524-1541), verbatim.
 \subsection{Fitted indices in the curvature simulations} \label{sup:index}
 
-We also measured the fitted index in these runs. The agent's fits omit energy dispersion. For a steady generated
-index of $-3.25$, simulations with dispersion and an incident spectrum starting at 30\,MeV returned $-3.40$ (standard
+\chg{We measured the fitted index in the earlier rounds of the curvature simulations of
+Section~\ref{sec:val-calibration}, which generated the measured indices without a shift.} The agent's fits omit energy
+dispersion. For a steady generated index of $-3.25$, simulations with dispersion and an incident spectrum starting at 30\,MeV returned $-3.40$ (standard
 deviation 0.09 over 56 sets). Simulations with the measured, evolving indices returned $-3.39$ under the same
 conditions. They returned $-3.24$ without dispersion and with an incident spectrum starting at 100\,MeV. The
-steady-index fit is about 0.15 softer than the generated spectrum. The evolving-index comparison also gives a
+steady-index fit is about 0.15 softer than the generated spectrum. \chg{With the steady generated index hardened by
+0.15, to $-3.10$, the simulations of Section~\ref{sec:val-calibration} returned $-3.24$ (standard deviation 0.08 over
+100 sets), close to the observed $-3.25$.} The evolving-index comparison also gives a
 difference of about 0.15. It changes dispersion and the lower edge of the incident spectrum together, so the
 contrast is conditional: it cannot separate dispersion within the band from migration into the band from below
 100\,MeV. We apply no general index correction.
 % src: runs/curvsim_GRB260226A_INT_steady/calibration.json (PL_index_sims_mean -3.404, sd 0.087, n 56; null: incident
 % from 30 MeV, energy dispersion on); runs/curvsim_GRB260226A_INT/calibration.json (-3.391; incident from 30 MeV,
 % edisp on); runs/curvsim_GRB260226A_INT_evolving_noedisp/calibration.json (-3.237; incident from 100 MeV, edisp off);
+% runs/curvsim_GRB260226A_INT_r3_steady/calibration.json (round 3: null one index -3.1006 = -3.2506 + 0.15; edisp on;
+% PL_index_sims_mean -3.2445, sd 0.0836, n 100; PL_index_observed -3.2506); PI decision 3(c) (name the runs);
 % runs/curvsim_*/count_scale.json (incident_min_MeV 30, 30, 100); notes/REVIEW3_round3_adjudication.md (energy-dispersion
 % bias); runs/curvsim_GRB260226A_INT/bkgcheck.json (14.1 of 721 events)
 
@@ -1654,12 +1708,9 @@ from the GBM trigger} & \cell[6.4cm]{1-s pointing file} \\[5mm]
 793795080.000; decay and timing from the GBM trigger} & \cell[6.4cm]{1-s pointing file; TS threshold 25} \\[7mm]
 \cell[3.6cm]{GRB 260226A, bins of \citet{2026arXiv260726129B}} & \cell[5.6cm]{14 windows of their Table S1, from MET 793795080.958}
 & \cell[6.4cm]{0.1--1\,GeV; P8R3\_TRANSIENT020; TS threshold 9; 1-s pointing file} \\[5mm]
-\cell[3.6cm]{GRB 261029A, automatic} & \cell[5.6cm]{automatic, span 0--30\,ks; GBM trigger} &
-\cell[6.4cm]{ROI $10^\circ$; catalogue sources within $15^\circ$; weekly 1-s pointing file; livetime-cube exposure;
-limb-mode check with a zenith cut on each photon} \\[7mm]
-\cell[3.6cm]{GRB 261029A, earlier windows} & \cell[5.6cm]{6 windows of the earlier analysis; GBM trigger} &
-\cell[6.4cm]{ROI $10^\circ$; catalogue sources within $15^\circ$; TS threshold 25; 30-s spacecraft file (the run with
-the weekly 1-s file stopped, Section~\ref{sec:val-numerical})} \\[7mm]
+\cell[3.6cm]{\chg{GRB 260226A, Bayesian blocks, matched}} & \cell[5.6cm]{\chg{9 windows of the analysis by hand;
+windows from MET 793795080.000}} & \cell[6.4cm]{\chg{TS threshold 25; 30-s spacecraft file; livetime-cube exposure
+(Section~\ref{sec:val-numerical})}} \\[5mm]
 \cell[3.6cm]{GRB 180720B, catalogue} & \cell[5.6cm]{catalogue GBM, LAT and BEST windows; catalogue trigger time} &
 \cell[6.4cm]{P8R3\_TRANSIENT010E (the catalogue's class)} \\[5mm]
 \cell[3.6cm]{GRB 190114C, catalogue, limb} & \cell[5.6cm]{catalogue GBM, LAT and BEST windows; catalogue trigger time} &
@@ -1671,9 +1722,11 @@ class; weekly 1-s pointing file with livetime-cube exposure; limb mode for GRB~1
 \end{tabular}
 \tablecomments{All runs use the 4FGL-DR4 catalogue file \sw{gll\_psc\_v32.xml} for the field sources.}
 \end{table*}
-% src: examples/GRB260226A/request_auto.json; examples/GRB260226A/request.json; examples/GRB261029A/request_auto_limb.json;
-% examples/GRB261029A/request_matched_30s.json;
-% examples/Banerjee2026_GRB260226A/request.json; examples/GRB261029A/request_auto.json; examples/GRB261029A/request.json;
+% v13 restructure: the two rows of the unpublished burst removed (PI decision 1); the matched GRB 260226A row added
+% (examples/GRB260226A/request_exposure_cube_ft2_30s.json: windows BB1-BB9, t0_met 793795080.0, ts_detect 25, exposure
+% cube, ft2 gll_ft2_tr_bn260226443_v00.fit, 30-s cadence; run runs/v9/GRB260226A_matched)
+% src: examples/GRB260226A/request_auto.json; examples/GRB260226A/request.json;
+% examples/Banerjee2026_GRB260226A/request.json; runs/pilot_v8/requests/bn130427324_auto.json (pilot row);
 % runs/bench/requests/bn180720598_catalog.json; runs/bench_limb/requests/bn190114873_catalog.json;
 % runs/v8/*/summary.json (T0_decay_source, timing.T0_source); notes/REVIEW4_v3_draft_adjudication.md (PI decision 2; Plan B);
 % runs/pilot_v8/requests/*.json and runs/pilot_v8/*_catalog.log (pilot settings, spacecraft cadence)
@@ -1719,7 +1772,8 @@ $T_0$ is MET 793795080.000, the window origin of the automatic run (Section~\ref
 % Moved in v12 from Section 7 of the main paper (Table 3 of v11), verbatim except the plain cross-reference in note a.
 \subsection{Comparisons with other analyses} \label{sup:validation}
 
-Table~\ref{tab:validation} lists the comparisons of Sections~\ref{sec:ex-benchmark}, \ref{sec:val-numerical} and \ref{sec:val-pilot} with other
+Table~\ref{tab:validation} lists the comparisons of Sections~\chg{\ref{sec:val-numerical}, \ref{sec:val-pilot} and
+\ref{sec:ex260226}} with other
 analyses, with the windows entering each statistic.
 % src: main paper v12, Sect. 7 (pointer sentence); the table and its src comment below as in v11
 
@@ -1733,17 +1787,15 @@ analyses, with the windows entering each statistic.
 \hline\hline
 Reference & Settings & Code & Pairs & TS ratio & Flux ratio & \cell[2.2cm]{Max $|\Delta\Gamma|/\sigma$ (windows)} \\
 \hline
-\cell[2.9cm]{GRB 261029A, earlier analysis} & \cell[2.5cm]{matched (30-s file)} & v8 & 6$^a$ &
-1.0002 (1.0002--1.371) & 1.0011 (0.997--1.006) [5] & 0.005 (5) \\[1mm]
-\cell[2.9cm]{GRB 260226A, analysis by hand} & \cell[2.5cm]{matched} & 26 Nov & 9 & 0.996 (0.973--1.001) &
-1.001 (0.983--1.008) & 0.013 (9) \\[1mm]
+\cell[2.9cm]{GRB 260226A, analysis by hand} & \cell[2.5cm]{\chg{matched (30-s file)}} & \chg{v9} & 9 &
+\chg{0.998 (0.973--1.000)} & \chg{1.001 (0.982--1.006)} & \chg{0.009 (9)} \\[1mm]
 \cell[2.9cm]{GRB 260226A, analysis by hand} & \cell[2.5cm]{agent defaults} & v8 & 9 & 0.994 (0.986--1.043) &
 1.007 (0.947--1.376) & 0.24 (9) \\[1mm]
 \cell[2.9cm]{GRB 260226A, \citet{2026arXiv260726129B}, Table S1} & \cell[2.5cm]{their band, class and $T_0$} & v8 & 14 &
-0.887 (0.791--1.137) & 1.062 (0.902--1.394) & 0.37 (12)$^b$ \\[1mm]
+0.887 (0.791--1.137) & 1.062 (0.902--1.394) & 0.37 (12)$^a$ \\[1mm]
 \cell[2.9cm]{GRB 180720B, LAT GRB catalogue} & \cell[2.5cm]{catalogue windows and class} & v8 & 3 &
 0.647, 0.711, 0.729 & 0.970, 0.993, 0.989 & 0.11 (3) \\[1mm]
-\cell[2.9cm]{GRB 190114C, LAT GRB catalogue} & \cell[2.5cm]{catalogue windows, limb mode} & v8 & 2$^c$ &
+\cell[2.9cm]{GRB 190114C, LAT GRB catalogue} & \cell[2.5cm]{catalogue windows, limb mode} & v8 & 2$^b$ &
 0.972, 0.741 & 0.412, 0.993 & 0.46 (2) \\[3.5mm]
 \hline
 \end{tabular}
@@ -1754,20 +1806,21 @@ column uses the windows whose index the agent fitted freely, away from a limit, 
 their number.
 $\Delta\Gamma/\sigma$ is the index difference over the errors added in quadrature. A median ratio near one is an
 offset, not a measure of accuracy, and the analyses share photons, so the errors are not those of independent
-analyses. $^a$The sixth window is an upper limit in both analyses and lies after the ROI reached the zenith limit
-(Section~\ref{sec:val-numerical}); the reference fixed its index at $-2$ and the agent did not (TS 13.7 against 10.0;
-best-fit flux ratio 2.06). $^b$Window S1\_00 has its index fixed at $-2$ in both analyses, and S1\_09 has its index at
-the agent's limit of $-6$ (0.40); neither enters. $^c$The catalogue's LAT and BEST windows are identical (2.18--33.0\,s); the
+analyses. $^a$Window S1\_00 has its index fixed at $-2$ in both analyses, and S1\_09 has its index at
+the agent's limit of $-6$ (0.40); neither enters. $^b$The catalogue's LAT and BEST windows are identical (2.18--33.0\,s); the
 values are for the GBM and LAT windows.}
 \end{table*}
-% src: runs/v8/GRB261029A_lc_matched30s/report/comparison.ecsv; runs/GRB260226A/report/comparison.ecsv;
+% v13 restructure: the row of the unpublished burst and its note a removed (notes b, c are now a, b); the matched GRB
+% 260226A row now from the v9 run (engine 2c8420c): runs/v9/GRB260226A_matched/report/comparison.ecsv (TS median
+% 0.99781, range 0.97306-1.00027 over 9; flux median 1.00119, range 0.98192-1.00648 over 9; max |index_diff_sigma|
+% 0.00932, 9 free fits) and summary.json (comparison block, same values); verify 18 bound, 0 drifted, 0 missing
+% src: runs/v9/GRB260226A_matched/report/comparison.ecsv;
 % runs/v8/GRB260226A_bb/report/comparison.ecsv; runs/v8/Banerjee_bins/report/comparison.ecsv;
 % runs/v8/bn180720598_catalog/report/comparison.ecsv; runs/v8/bn190114873_catalog_limb/report/comparison.ecsv;
 % medians, ranges and counts recomputed from these files on 5 Dec with upper-limit windows (agent lightcurve.ecsv
 % upper_limit; reference flux_ul) masked for the flux statistic; convention of src/agenticlat/report.py
 % _comparison_block at 1be86e0 (TS over all pairs; flux where both detect; index where the agent fitted it freely).
-% GRB 261029A: TS median over 6 pairs 1.000230, range 1.000162-1.371279; flux median over 5 windows 1.001070, range
-% 0.996915-1.006023 (the v6 summary's all-row flux median 1.001647); Banerjee: index over 13 free fits max 0.3989
+% Banerjee: index over 13 free fits max 0.3989
 % (S1_09 at bound), over 12 free interior fits max 0.3682; runs/v8/Banerjee_bins/summary.json (comparison:
 % max_abs_index_diff_sigma 0.3682, n_index 12; ef404e1 leaves fits at a limit out); runs/*/summary.json (comparison blocks)
 
@@ -1798,21 +1851,23 @@ at the catalogue position TS drops by 27.8, against 108 predicted by that radius
 % v13 ApJ: moved from Supplement S1, Sect. S12, verbatim apart from the cross-references (now Appendix D.5).
 % Moved in v12 from Section 8 of the main paper (v11 lines 1295-1361: two paragraphs and Table 6), verbatim except the
 % plain cross-references to the main paper.
-\subsection{Flux evolution of the showcase and pilot bursts} \label{sup:population}
+\subsection{Flux evolution of the example and pilot bursts} \label{sup:population}
 
-Table~\ref{tab:decayall} lists profile-likelihood decay fits for the two showcase bursts and nine pilot bursts with
-light-curve bins, all automatic runs with the trigger as the decay origin; for GRB~261029A it is the limb-mode check of
-Section~\ref{sec:ex261029}. The rows include the partial GRB~090510 run, whose bins lack the photons of its failed
+\chg{Table~\ref{tab:decayall} lists profile-likelihood decay fits for GRB~260226A and the nine pilot bursts with
+light-curve bins, among them GRB~130427A, all automatic runs with the trigger as the decay origin.} The rows include the partial GRB~090510 run, whose bins lack the photons of its failed
 parent window (316--1000\,s); we keep it as a diagnostic row and do not treat its light curve as representative of
-the whole burst. The BPL is preferred for six of the eleven bursts (four with the AICc check of
-Section~\ref{sec:decay}) and the PL for five; without GRB~090510, for five of ten (three with the AICc check). For
-GRB~261029A and GRB~140402A, with five fitted windows each, the rule of Section~\ref{sec:decay} admits only the PL. No
+the whole burst. \chg{The BPL is preferred for six of the ten bursts (four with the AICc check of
+Section~\ref{sec:decay}) and the PL for four; without GRB~090510, for five of nine (three with the AICc check). For
+GRB~140402A, with five fitted windows, the rule of Section~\ref{sec:decay} admits only the PL.} No
 fitted window is an upper limit, and no best-fit model leaves a window's grid. In the pilot rows the late index,
 $\alpha_2$ or $\alpha$, lies between 1.04 and 2.18, with or without GRB~090510. The $T_0$ scan for GRB~160625B spans
 indices from 1.48 to 2.64 over shifts from $-102$ to $+184$\,s. These indices are conditional on the bins and $T_0$. We
 do not compare them with the catalogue's decay fits, which use a $\chi^2$ fit to the catalogue's own light curves.
 Such a comparison requires matching energy bands and the $\chi^2$ comparator.
-% src: runs/v8/GRB260226A_auto/summary.json, runs/v8/GRB261029A_auto_limb/summary.json, runs/pilot_v8/bn*_auto/summary.json
+% v13 restructure (PI decisions 1 and 3(b)): the unpublished burst's row and its limb-mode note removed; "showcase"
+% -> "example"; counts 6 BPL of 10 (260226A, 080916C, 090510, 090902B, 130427A, 160625B), 4 PL (140402A, 150523A,
+% 150627A, 180720B); without 090510 5 of 9
+% src: runs/v8/GRB260226A_auto/summary.json, runs/pilot_v8/bn*_auto/summary.json
 % (headline.decay: preferred, PL_alpha, BPL, delta_AIC_PL_minus_BPL, T0_scan_range, n_upper_limit_windows 0,
 % outside_grid [] in all; T0_decay_source GBM trigger or FERMILGRB trigger_met); runs/*/report/evolution.json
 % (profile_fit.fitted_windows); src/agenticlat/evolution.py (BPL needs n >= 6); 2FLGC Sect. 5 (chi^2 decay fits);
@@ -1831,7 +1886,7 @@ GRB~090510). This is a conditional calculation, not a calibration of the screen,
 
 \begin{table*}[t]
 \centering
-\caption{Decay of the showcase and pilot bursts (automatic runs, profile-likelihood fits).}
+\caption{Decay of the example and pilot bursts (automatic runs, profile-likelihood fits).}
 \label{tab:decayall}
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
@@ -1840,15 +1895,14 @@ GRB~090510). This is a conditional calculation, not a calibration of the screen,
 GRB & Bins & Fitted & Preferred & Indices & $\Delta\mathrm{AIC}$ & $T_0$-scan range & Shifts (s) & Code \\
 \hline
 260226A & 24 & 22 & BPL & $\alpha_1=7.61$, $T_\mathrm{b}=32.9$\,s, $\alpha_2=1.63\pmud{0.08}{0.10}$ & 195 & 1.27--1.73 ($\alpha_2$) & $-11.3$ to $+20.4$ & v8 \\
-261029A$^b$ & 10 & 5 & PL & $\alpha=5.06\pmud{0.84}{0.80}$ & --- & 1.55--6.87 ($\alpha$) & $-18.8$ to $+33.8$ & v8 \\
-080916C$^c$ & 20 & 19 & BPL & $\alpha_1=4.42$, $T_\mathrm{b}=7.0$\,s, $\alpha_2=1.35\pmud{0.04}{0.05}$ & 3.3 & 1.14--1.54 ($\alpha_2$) & $-2.7$ to $+4.8$ & pilot \\
+080916C$^b$ & 20 & 19 & BPL & $\alpha_1=4.42$, $T_\mathrm{b}=7.0$\,s, $\alpha_2=1.35\pmud{0.04}{0.05}$ & 3.3 & 1.14--1.54 ($\alpha_2$) & $-2.7$ to $+4.8$ & pilot \\
 090510$^a$ & 26 & 24 & BPL & $\alpha_1=2.75$, $T_\mathrm{b}=2.0$\,s, $\alpha_2=1.50\pmud{0.08}{0.21}$ & 16.4 & 1.36--1.56 ($\alpha_2$) & $-0.39$ to $+0.70$ & pilot \\
 090902B & 28 & 25 & BPL & $\alpha_1=1.76$, $T_\mathrm{b}=155.7$\,s, $\alpha_2=1.06\pmud{0.30}{0.26}$ & 5.2 & 1.04--1.73 ($\alpha_2$) & $-4.1$ to $+7.3$ & pilot \\
 130427A & 33 & 31 & BPL & $\alpha_1=0.88$, $T_\mathrm{b}=364.8$\,s, $\alpha_2=1.27\pmud{0.24}{0.07}$ & 16.3 & 1.26--1.32 ($\alpha_2$) & $-5.6$ to $+10.1$ & pilot \\
 140402A & 5 & 5 & PL & $\alpha=1.11\pmud{0.14}{0.12}$ & --- & 0.95--1.16 ($\alpha$) & $-0.03$ to $+0.05$ & pilot \\
 150523A & 11 & 10 & PL & $\alpha=1.04\pmud{0.11}{0.10}$ & $-3.1$ & 0.83--1.11 ($\alpha$) & $-3.5$ to $+6.2$ & pilot \\
 150627A & 9 & 9 & PL & $\alpha=1.16\pmud{0.17}{0.17}$ & 1.2 & 0.97--1.22 ($\alpha$) & $-11.4$ to $+20.6$ & pilot \\
-160625B$^c$ & 12 & 11 & BPL & $\alpha_1=5.22$, $T_\mathrm{b}=274.4$\,s, $\alpha_2=2.18\pmud{0.34}{0.32}$ & 2.1 & 1.48--2.64 ($\alpha_2$) & $-102.2$ to $+184.0$ & pilot \\
+160625B$^b$ & 12 & 11 & BPL & $\alpha_1=5.22$, $T_\mathrm{b}=274.4$\,s, $\alpha_2=2.18\pmud{0.34}{0.32}$ & 2.1 & 1.48--2.64 ($\alpha_2$) & $-102.2$ to $+184.0$ & pilot \\
 180720B & 17 & 13 & PL & $\alpha=1.87\pmud{0.15}{0.14}$ & $-1.2$ & 1.04--2.20 ($\alpha$) & $-28.8$ to $+51.8$ & pilot \\
 \hline
 \end{tabular}
@@ -1856,14 +1910,12 @@ GRB & Bins & Fitted & Preferred & Indices & $\Delta\mathrm{AIC}$ & $T_0$-scan ra
 $\Delta\mathrm{AIC}$ is AIC(PL) $-$ AIC(BPL); --- where the BPL is not fitted (fewer than six windows). Errors are
 likelihood-ratio intervals ($\Delta S=1$), conditional on $T_0$ and the bins; the $T_0$-scan range is the range of
 the reported index over 15 shifts of the origin (Section~\ref{sec:decay}) and is not an error. Decay origin: the GBM
-trigger (showcase bursts) or the catalogue's trigger time (pilot). Code: ef404e1 for all rows.
+trigger (GRB~260226A) or the catalogue's trigger time (pilot). Code: ef404e1 for all rows.
 GRB~140323A had no light-curve bins. $^a$Partial run: the photons of parent window 316--1000\,s are not in the bins.
-$^b$Limb mode (zenith cut on each photon, the same cut in the livetime cube); the default run ends at 57.8\,s and
-gives no decay index (Section~\ref{sec:ex261029}). $^c$BPL preference not kept with the AICc ($\Delta\mathrm{AICc}=1.2$
+$^b$BPL preference not kept with the AICc ($\Delta\mathrm{AICc}=1.2$
 and $-3.1$; Section~\ref{sec:decay}).}
 \end{table*}
-% src: runs/v8/GRB260226A_auto/summary.json; runs/v8/GRB261029A_auto_limb/summary.json (n_bins 10; decay PL_alpha
-% 5.059 +0.838/-0.801; T0 scan 1.546-6.867 over -18.78..+33.80 s; fitted A06-A10); runs/pilot_v8/bn*_auto/summary.json
+% src: runs/v8/GRB260226A_auto/summary.json; runs/pilot_v8/bn*_auto/summary.json
 % (headline.binning.n_bins; headline.decay); runs/*/report/evolution.json (profile_fit.fitted_windows);
 % runs/pilot_v8/bn140402007_auto/summary.json (shift_range_s); runs/pilot_v8/bn090510016_auto.log (P07);
 % runs/pilot_v8/aicc_check.txt (scripts/aicc_check.py) (080916C 3.30 -> 1.19; 160625B 2.07 -> -3.10)
