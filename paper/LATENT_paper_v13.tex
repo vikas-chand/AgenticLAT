@@ -522,28 +522,6 @@ Weekly 1-s files cover the mission, so a 1-s file can be supplied for every burs
 % direct); runs/pilot_v8/requests/*.json (exposure cube with gll_1s_weekly_<bn>.fits); src/agenticlat/report.py (warning since
 % ef404e1: "fluxes are sensitive to the spacecraft-file cadence ... differed by up to 27% from the 1-s reference")
 
-\subsection{Provenance} \label{sec:provenance}
-
-The engine checks the consistency of a request with its input data before performing the analysis, returning
-exit code 2 and a reason if the check fails. It rejects, for example, requests for windows or an ROI not
-covered by the files, or for an event class absent from them. In default mode it also refuses a burst near
-the limb when the geometry leaves no good time, identifying limb mode as an alternative. Subsequent stages
-require the earlier stages to have passed for the same request, and the fit stage rejects cached results
-from a different request or with a stale identity. A run is \emph{complete} only if all steps finish for all
-windows. If a window fails, for example because the fit to a parent window used to assign photon
-probabilities does not converge (Section~\ref{sec:binning}), the run is \emph{partial}.
-% src: paper/FermiLATAgent_paper_v2.tex lines 162-165; skills/fermi-lat-agent/SKILL.md (Phase 1, limb pitfall);
-% notes/REVIEW_20261129_adjudication.md (#1, #3: run status running, complete or partial)
-
-To link a fit to the conditions under which it was performed, the engine assigns each window an identity
-based on SHA-256 checksums of all engine modules, the Fermitools packages (including responses and diffuse
-templates), the request, resolved settings, input files and selected events. It preserves finished windows
-and refuses cached ones with a different identity. The run summary records the products and their checksums,
-allowing \sw{verify} to re-hash the products, reject empty or incomplete runs and verify copied runs against
-their own files. These checks establish file integrity relative to the recorded identity.
-% src: notes/REVIEW2_referee_adjudication.md (status of item 1); notes/REVIEW_20261129_adjudication.md (#2, #20);
-% notes/REVIEW2_referee_adjudication.md (implementation status: verify on copied runs)
-
 \subsection{The user journey} \label{sec:journey}
 % v13: v12 Sects. 3.4-3.6 now 2.5.1-2.5.3; 2.5.4 is the last paragraph of v12 Sect. 3.1 (use without a coding agent)
 
@@ -626,6 +604,29 @@ checks.
 % evolution.json, soft_component.json, photons_summary.json, spectral_models.ecsv, timing.json, localization.json,
 % fits/INT_spectra.json identical apart from times, paths and hashes; checked 5 Dec); git diff 1be86e0 ef404e1 (no
 % change to likelihood.py or prepare.py; one line in evolution.py)
+
+\subsection{Provenance} \label{sec:provenance}
+
+The engine checks the consistency of a request with its input data before performing the analysis, returning
+exit code 2 and a reason if the check fails. It rejects, for example, requests for windows or an ROI not
+covered by the files, or for an event class absent from them. In default mode it also refuses a burst near
+the limb when the geometry leaves no good time, identifying limb mode as an alternative. Subsequent stages
+require the earlier stages to have passed for the same request, and the fit stage rejects cached results
+from a different request or with a stale identity. A run is \emph{complete} only if all steps finish for all
+windows. If a window fails, for example because the fit to a parent window used to assign photon
+probabilities does not converge (Section~\ref{sec:binning}), the run is \emph{partial}.
+% src: paper/FermiLATAgent_paper_v2.tex lines 162-165; skills/fermi-lat-agent/SKILL.md (Phase 1, limb pitfall);
+% notes/REVIEW_20261129_adjudication.md (#1, #3: run status running, complete or partial)
+
+To link a fit to the conditions under which it was performed, the engine assigns each window an identity
+based on SHA-256 checksums of all engine modules, the Fermitools packages (including responses and diffuse
+templates), the request, resolved settings, input files and selected events. It preserves finished windows
+and refuses cached ones with a different identity. The run summary records the products and their checksums,
+allowing \sw{verify} to re-hash the products, reject empty or incomplete runs and verify copied runs against
+their own files. These checks establish file integrity relative to the recorded identity. \chg{A related pipeline for high-energy astrophysics likewise enforces provenance and verifies extensions
+of itself \citep{2026arXiv261105251Z}.}
+% src: notes/REVIEW2_referee_adjudication.md (status of item 1); notes/REVIEW_20261129_adjudication.md (#2, #20);
+% notes/REVIEW2_referee_adjudication.md (implementation status: verify on copied runs)
 
 \subsection{Written instructions and the Stop hook} \label{sec:instructions}\label{sec:hook}
 
