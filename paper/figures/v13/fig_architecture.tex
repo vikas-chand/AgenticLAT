@@ -16,6 +16,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{fontawesome5}
+\usepackage{graphicx}
 \usetikzlibrary{arrows.meta,calc}
 
 \definecolor{cA}{HTML}{0F766E}  % teal
@@ -144,11 +145,13 @@
 \foreach \col/\ic/\txt/\yy in {
   cA/\faFileCode/{\sw{summary.json}\\products,\\checksums}/-18.6,
   cB/\faTable/{tables: light\\curve and\\photons}/-33.6,
-  cC/\faChartLine/{figures of\\the report}/-47.8,
+  cC/\faChartLine/{figures of\\the report}/-45.4,
   cG/\faPuzzlePiece/{extension\\results, own\\folder}/-77.3}{
   \node[inner sep=0pt,font=\fic,text=\col] at (\oL+3.3,\yy) {\ic};
   \node[anchor=west,inner sep=0pt,align=left,font=\fl,text=ink] at (\oL+6.3,\yy) {\txt};
 }
+% light-curve thumbnail under "figures of the report" (PI, 5 Dec 2026; paper/scripts/fig_arch_thumbnail.py)
+\node[inner sep=0pt] at ({(\oL+\oR)/2+0.9},-55.9) {\includegraphics[width=20mm]{thumb_lightcurve.pdf}};
 \foreach \yy in {-26.6,-40.7,-62.4}{
   \draw[black!18,line width=0.4pt,dash pattern=on 0.8pt off 0.8pt] (\oL+1.4,\yy) -- (\oR-1.4,\yy);}
 
