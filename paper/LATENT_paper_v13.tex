@@ -169,8 +169,7 @@ published results LATENT reproduces, which failures it catches and how its resul
 In Section~\ref{sec:design} we describe the design of LATENT: its three layers and the division of
 responsibility, the analysis method, the measurements, the provenance checks and the course of an analysis
 from the request to the report. Section~\ref{sec:reliability} explains the safeguards. Section~\ref{sec:examples}
-presents the benchmark, the automatic identification of a sustained soft spectrum and the rapid-response
-example, and Section~\ref{sec:validation} the validation. We summarise the results in
+presents the benchmark, the automatic identification of a sustained soft spectrum and the analysis from the trigger time and position, and Section~\ref{sec:validation} the validation. We summarise the results in
 Section~\ref{sec:population} and discuss the limitations and future work in Section~\ref{sec:limits}. \chg{Supplement
 S1 holds the cadence and convergence tests, the experiments and their settings, and the records of development.}
 % v13: roadmap rewritten for the PI's final structure (6); the \chg sentence is the PI's v12 text, unchanged
@@ -863,14 +862,12 @@ The onset, duration, highest-energy photon and position are reported in Suppleme
 % src: moved in v11 to Supplement S1, Sect. S2 (runs/v8/GRB260226A_auto/summary.json: timing; max_energy_photon;
 % localization)
 
-\subsection{GRB 261029A: rapid response from the trigger time and position} \label{sec:ex261029}
+\subsection{GRB 261029A: an analysis from the trigger time and position} \label{sec:ex261029}
 
 We specified the GBM trigger time (mission elapsed time, MET, 814930028.806\,s), the position, the event
 file and weekly 1-s pointing file, a span of 0--30\,ks and an ROI of $10^\circ$, leaving the choice of bins
-to LATENT. The scripted engine run took 7.3\,min from data check to products that passed \sw{verify}, with
-the data check recorded at 10:22:13 UTC on 5~December and the summary and \sw{verify} completed at 10:29:32.
-The interval includes the LATENT analysis chain and its 15 window fits and verification, using three parallel fit
-jobs while three other paper runs and two catalogue-pilot runs shared the machine. It excludes data
+to LATENT. The scripted engine run took 7.3\,min from data check to products that passed \sw{verify}.
+The interval includes the LATENT analysis chain and its 15 window fits and verification, \chg{using three parallel fit jobs on a shared machine.} It excludes data
 retrieval (the files were already on disk), request preparation and any coding-agent session, and is not a
 timing comparison with an expert or another package.
 % src: runs/v8/run_all.sh (four runs at a time, --jobs 3); runs/v8/*.log and runs/pilot_v8/*.log (file creation
