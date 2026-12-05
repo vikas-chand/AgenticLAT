@@ -287,7 +287,7 @@ limit is the profile limit; the Bayesian limit is kept beside it.}
 LATENT operates on calibrated LAT products rather than raw detector data: an event file containing photon
 times, reconstructed energies and directions, and a spacecraft file recording pointing and livetime.\label{sec:data}
 The latter normally contains 30\,s intervals, although weekly files with 1-s rows are also available from
-HEASARC. The engine reads these files from disk and models one fixed-position point source per run.
+HEASARC. LATENT reads these files from disk and models one fixed-position point source per run.
 % v13: PI decision (5 Dec, second set): no sub-headings in Sect. 2.2 (labels kept on the paragraphs); the last
 % sentence ("The skill instructs the coding agent to obtain permission before downloading data.") dropped
 % src: docs/PLUGIN_CONTRACT.md; AGENTS.md; skills/fermi-lat-agent/SKILL.md (ft2_fine = 1-s pointing file);
@@ -336,9 +336,9 @@ report flags windows in which the two disagree about $\mathrm{TS}\geq10$.
 % normalisation, robust_fit and explicit_ts refit both models under it; reported beside TS, not used for detections);
 % docs/PLUGIN_CONTRACT.md
 
-In each time window, the engine maximises the unbinned Poisson likelihood $L$ using the Fermitools through
+In each time window, LATENT maximises the unbinned Poisson likelihood $L$ using the Fermitools through
 the gtburst chain.\label{sec:likelihood} The test statistic $\mathrm{TS}=2[\ln L(\text{burst})-\ln L(\text{no burst})]$ compares
-the fitted models with and without the burst \citep{1996ApJ...461..396M}. The engine accepts only converged fits
+the fitted models with and without the burst \citep{1996ApJ...461..396M}. LATENT accepts only converged fits
 (optimiser return code 0), retries with other optimisers when one fails, records the optimiser used and flags
 parameters within 0.1\% of a limit of their range.
 % v13: PI choice (5 Dec, third set): the optimiser ladder in one sentence; the ladder itself moved to Appendix A
@@ -368,11 +368,11 @@ default origin of the decay fit.\label{sec:origins}
 % labels kept; text unchanged apart from the edits logged in paper/CHANGES_v12_to_v13.md
 
 \paragraph{Photon probabilities and binning.} \sublabel{sec:binning}
-The source probability $P$ of each photon is estimated from a fitted model. In automatic mode, the engine
+The source probability $P$ of each photon is estimated from a fitted model. In automatic mode, LATENT
 first fits INT over the entire requested span, but a model fitted to a long interval averages the burst with
 potentially hours of background. It therefore also fits logarithmically spaced
 parent windows, two per decade in time, and evaluates each photon's probability with \sw{gtsrcprob} using
-the model for its parent window. The engine checks that \sw{gtsrcprob} produced a finite probability column,
+the model for its parent window. LATENT checks that \sw{gtsrcprob} produced a finite probability column,
 and a failed parent makes the run partial. The probabilities thus depend on the fitted model and event
 selection.
 % src: runs/v8/GRB261029A_auto/summary.json (lat_detection.n_P_gt_0p9 5; binning.n_photons_P_gt_pmin 71);
@@ -381,7 +381,7 @@ selection.
 \chg{The light-curve bins come from one of two methods. The first is Bayesian blocks on the photon arrival
 times \citep{2013ApJ...764..167S}, the method of our earlier single-burst analyses, including that of GRB~260226A;
 LATENT takes such blocks as windows supplied in the request. The second, which LATENT builds automatically,
-follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$ to define the bins. The engine constructs a
+follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$ to define the bins. LATENT constructs a
 logarithmic grid of 20 bins per decade from the first to the last such photon, then merges adjacent grid bins
 until each contains at least $N$ of these photons. By default, $N=3$ below 100 such photons, $N=5$ from 100 to
 299 and $N=10$ from 300 on. The minimum of $N=3$ follows 2FLGC, corresponding to one photon per free parameter
@@ -413,7 +413,7 @@ the opposite direction (Appendix~\ref{app:likelihood}).
 
 \paragraph{Flux decay.} \sublabel{sec:decay}
 We model the decay of the photon flux with a power law (PL) of index $\alpha$ and a sharply broken power law
-(BPL), with the index changing from $\alpha_1$ to $\alpha_2$ at $t_b$. The engine uses all windows from the
+(BPL), with the index changing from $\alpha_1$ to $\alpha_2$ at $t_b$. LATENT uses all windows from the
 highest detected flux onward, including upper limits; both the peak and the binning are determined from
 the data. For the primary fit, it minimises the sum of the window profile likelihoods, evaluating each at
 the corresponding window average of the temporal model (Appendix~\ref{app:likelihood}, Equations~\ref{eq:profile}
@@ -474,7 +474,7 @@ GRB~260226A exhibited photon indices softer than $-3$ in 11 of the 13 LAT bins b
 motivating a screen for sustained soft spectra in other bursts. LATENT examines spans of consecutive bins
 after the highest detected flux, with gaps no longer than 1\,s. Each span begins and ends with a measured
 index, defined here as a detection with a free index inside its fit range and a finite error. Starting at
-each eligible bin, the engine selects the shortest span lasting at least 40\,s and containing at least three
+each eligible bin, LATENT selects the shortest span lasting at least 40\,s and containing at least three
 measured indices, retaining it only if the bins with measured indices cover at least half its duration. For
 each retained span it computes the error-weighted mean $\mu\pm\sigma$, and flags the burst if any span
 satisfies $\mu\leq-3$ and $(-2.5-\mu)/\sigma\geq2$. If fewer than three bins are detected or no span meets
@@ -561,7 +561,7 @@ download or a change to a method default; the resulting request is checked again
 
 The coding agent invokes \sw{bin/agenticlat run} in the Fermitools environment. The request selects an
 automatic analysis from the trigger time and position, specified windows (e.g., to reproduce published
-results), or catalogue windows. The engine checks and prepares the data, fits the full span, constructs bins
+results), or catalogue windows. LATENT checks and prepares the data, fits the full span, constructs bins
 in automatic mode, and performs the light-curve fits, spectral comparisons, photon-probability calculation,
 decay fit, timing, soft-spectrum screen and localization. It writes the report without further approval and
 returns exit code 0 (done), 1 (failed) or 2 (refused). With three parallel fit jobs per run and four
@@ -580,7 +580,7 @@ and is instructed to run \sw{verify} before reporting results from a run it did 
 generator brings together the principal measurements, figures, warnings and verification status.
 \label{sec:extensions}If a request falls outside the supported
 methods, the coding agent may propose an explicitly labelled ``unreviewed extension'' rather than altering
-the engine. The repository describes the procedure for reviewing such extensions.
+LATENT\'s engine. The repository describes the procedure for reviewing such extensions.
 % src: AGENTS.md (Rules); scripts/report_card.py (commit a193176; docstring: reads a run folder, never writes into it;
 % HTML with embedded figures, PDF via headless Chrome; every number from summary.json; stamp = verify at report time);
 % extensions/README.md; CONTRIBUTING.md; docs/PLUGIN_CONTRACT.md (Extensions); notes/REVIEW3_round3_adjudication.md
@@ -592,7 +592,7 @@ the engine. The repository describes the procedure for reviewing such extensions
 
 The same analysis can be run without a coding agent. The repository provides installation instructions, a
 read-only check of the conda environment, Fermitools, unit tests and launcher, and examples of analysis,
-verification and reporting. Requests identify local input files, and the engine itself does not download
+verification and reporting. Requests identify local input files, and LATENT itself does not download
 data.
 % src: quickstart: install.sh (usage: "--check  verify only: conda, the environment, the unit tests and the launcher;
 % change nothing"); docs/quickstart.md (commands; "run reads local files only and downloads nothing");
@@ -738,7 +738,7 @@ although the full cause of the difference remains unknown.
 For the automatic analysis of GRB~260226A, the request specified a span of 0--2500\,s without prescribing
 the bins. The window and photon times are measured from the rounded trigger in the event file, MET
 793795080.000. The INT fit contains 721 photons and gives $\mathrm{TS}=3499$ (4853 with the background
-prior) and an index of $-3.25\pm0.08$. From five parent windows the engine identified 687 photons with
+prior) and an index of $-3.25\pm0.08$. From five parent windows LATENT identified 687 photons with
 $P>0.9$ and constructed 24 bins containing at least 10 such photons apiece (Figure~\ref{fig:260226}(a)--(b));
 all bins are detections.
 % src: runs/v8/GRB260226A_auto/summary.json (time_integrated; lat_detection; binning; n_detected 24);
@@ -879,7 +879,7 @@ We specified the GBM trigger time (mission elapsed time, MET, 814930028.806\,s),
 file and weekly 1-s pointing file, a span of 0--30\,ks and an ROI of $10^\circ$, leaving the choice of bins
 to LATENT. The scripted engine run took 7.3\,min from data check to products that passed \sw{verify}, with
 the data check recorded at 10:22:13 UTC on 5~December and the summary and \sw{verify} completed at 10:29:32.
-The interval includes the engine chain and its 15 window fits and verification, using three parallel fit
+The interval includes the LATENT analysis chain and its 15 window fits and verification, using three parallel fit
 jobs while three other paper runs and two catalogue-pilot runs shared the machine. It excludes data
 retrieval (the files were already on disk), request preparation and any coding-agent session, and is not a
 timing comparison with an expert or another package.
@@ -893,7 +893,7 @@ timing comparison with an expert or another package.
 % PI decision (b): LATENT is request-driven (docs/ROADMAP.md, commit 558f8eb)
 
 The INT fit gives $\mathrm{TS}=53.0$ (83.1 with the background prior) and 5 photons with $P>0.9$, meeting
-the LAT detection criterion. From six parent windows the engine identified 71 photons with $P>0.9$ and, with
+the LAT detection criterion. From six parent windows LATENT identified 71 photons with $P>0.9$ and, with
 $N=3$, constructed 8 bins spanning 6.2 to 54.5\,s (Figure~\ref{fig:261029lc}). All eight are detections with or
 without the background prior, and the indices are fitted freely. The good time ends at 57.8\,s because the
 source zenith angle then exceeds $90^\circ$: the $10^\circ$ ROI reaches the $100^\circ$ zenith limit,
@@ -1009,7 +1009,7 @@ spacecraft-file cadence. In the five windows detected in both analyses, TS agree
 upper limit in both analyses (Supplement S1, Table~S6, note $a$). This outlying window (63.1--79.4\,s)
 occurs after the ROI reaches the zenith limit at 57.8\,s: because each 30-s spacecraft row is judged once,
 the 30-s file extends the good time to 73.8\,s rather than the 57.8\,s obtained with 1-s pointing. A rerun
-with the 1-s file thus stopped at the report stage when the engine encountered the requested window without
+with the 1-s file thus stopped at the report stage when LATENT encountered the requested window without
 exposure; we plan to complete such runs with a flag instead. As the likelihood tool was ported from the
 earlier analysis scripts, this comparison tests the port and the surrounding analysis chain, not an
 independent method.
@@ -1127,7 +1127,7 @@ differences.
 % 2FLGC text Sect. 4.2 (GRB 160625B: "three emission episodes spread over a period of more than ~10 minutes")
 
 For GRB~140323A the parent windows yield only 2 photons with $P>0.9$, fewer than the minimum of 3 needed to
-construct a bin. In such cases the engine completes the analysis with a warning and reports only the
+construct a bin. In such cases LATENT completes the analysis with a warning and reports only the
 integrated fit, burst detection assessment and photon-based timing. The INT fit gives $\mathrm{TS}=22.1$
 with 3 photons having $P>0.9$, which does not meet the LAT detection rule. The onset from the INT
 probabilities is 226.8\,s, in agreement with the catalogue.
@@ -1420,7 +1420,7 @@ request, referees also receive the conda package list of
 the environment and the run folders behind every number (requests, fits, flux profiles, exposure
 kernels, \sw{summary.json} with SHA-256 hashes and the \sw{verify} output), the simulation records, the session
 transcripts of the agent pilot. The analyses used Fermitools 2.2.0 in a conda environment whose exact package list
-ships with the code. The engine uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
+ships with the code. LATENT uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
 Astropy \citep{2022ApJ...935..167A} and Matplotlib. The LAT data are public.
 % src: environment/README.md; runs/v8/GRB260226A_auto/check_data.json (software: fermitools-2.2.0); grep of src/,
 % scripts/, bin/, hpc/ on 5 Dec: no import of threeML or astromodels; src/agenticlat imports numpy, scipy, astropy,
