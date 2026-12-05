@@ -13,6 +13,7 @@ check after each phase, the quality checklist and the known pitfalls. Claude Cod
 1. Write a request JSON (see `docs/PLUGIN_CONTRACT.md`, `schemas/request.schema.json`, `examples/*/request*.json`).
 2. `bin/agenticlat run --request REQ.json --out runs/<EVENT> --jobs <N>`
 3. Read `runs/<EVENT>/summary.json` and report from it, naming the file behind each number.
+4. Read `runs/<EVENT>/report/issues.md` (the same list as `summary.json` `issues`; the run prints its path).
 
 Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or failure stops it by itself.
 
@@ -28,6 +29,10 @@ Exit codes: 0 done, 1 failed, 2 refused. The run is autonomous; a refusal or fai
   and do not present the affected numbers as results. (A Stop hook enforces this in Claude Code,
   `.claude/settings.json`, and in Codex, `.codex/hooks.json`, once the user trusts it with `/hooks`; other hosts
   follow this rule.)
+- Issue report: when a run is partial, refused or failed, or has any issue with `needs_PI_action` true, send
+  `report/issues.md` to the user (or the `issues_<UTC>.md` file the run names, when the folder held another run) and
+  ask for feedback on each request in it before going further. Results independent of the issues may still be
+  reported, each labelled with the run status (e.g. "partial run: P07 failed"). Never work around an issue yourself.
 - Ask the user before changing a method default (background treatment, exposure, binning, reference time T0).
 - A request the engine does not support: never edit `src/agenticlat` or a check to serve it. Offer an extension
   instead (`extensions/README.md`): its own folder copied from `extensions/_template`, run with

@@ -196,7 +196,12 @@ def run(req, out, run_status=None, stages=None):
         if bjd.get('bayesian_blocks'):
             binning_info.update(p0=bjd['params'].get('p0'), bb_input=bjd['params'].get('bb_input'),
                                 n_bb_input=bjd['bayesian_blocks'].get('n_input'))
-    failed = [r['name'] for r in rows if r['status'] not in ('ok',)]
+    # a window with no exposure (no good time, or no source response) is set aside: flagged in the light curve with no
+    # flux or limit, listed in the issues, and the run still completes (v8 GRB 261029A light curve: LC26 lies after the
+    # ROI reached the zenith limit); any other unaccepted status is a failure
+    from .issues import SET_ASIDE
+    set_aside = [r['name'] for r in rows if r['status'] in SET_ASIDE]
+    failed = [r['name'] for r in rows if r['status'] not in ('ok',) + SET_ASIDE]
 
     # windows shorter than one row of the spacecraft file get an uncertain exposure (up to 27% for 1-s windows
     # with 30-s rows, GRB 260226A referee test); flag them
@@ -445,6 +450,7 @@ def run(req, out, run_status=None, stages=None):
                     ('localize', 'localization.json')) if (rep / f).exists()],
         products=[dict(path=str(p), sha256=sha256(p)) for p in products],
         headline=dict(n_windows=len(rows), n_expected=expected, n_detected=len(det), failed=failed,
+                      no_exposure=set_aside,
                       TS_max=max((r['TS'] for r in ok), default=None),
                       max_photon_MeV=max((r['max_photon_MeV'] for r in ok if np.isfinite(r['max_photon_MeV'])), default=None),
                       lat_detection=detection_claim(out, an),
@@ -476,6 +482,9 @@ def run(req, out, run_status=None, stages=None):
         if psj.exists() else []
     if no_lc_reason:
         summary['warnings'].append(no_lc_reason + ': the run gives the time-integrated result and the detection claim only')
+    if set_aside:
+        summary['warnings'].append(f"{len(set_aside)} window(s) with no exposure set aside (no flux, no upper limit; "
+                                   f"see report/issues.md): {', '.join(set_aside)}")
     if near:
         summary['warnings'].append('extended template source(s) within the field are not in the sky model: '
                                    + ', '.join(x['name'] for x in near))
@@ -499,8 +508,9 @@ def run(req, out, run_status=None, stages=None):
                                    + ', '.join(extra['decay']['outside_grid']) + '); that term uses the tail '
                                    'continuation, not a likelihood evaluation')
     if (extra.get('localization') or {}).get('radius_reliable') is False:
-        summary['warnings'].append('localization: the radius is unreliable (parabolic check failed and no valid gttsmap '
-                                   'contour; see report/localization.json radius_reason); do not quote it')
+        summary['warnings'].append('localization: the radius is unreliable (parabolic check failed and no valid TS-map '
+                                   'contour from gttsmap or profile_grid; see report/localization.json radius_reason); '
+                                   'do not quote it')
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))
@@ -509,9 +519,20 @@ def run(req, out, run_status=None, stages=None):
         rs = 'partial'
     summary.update(run_status=rs, stages=stages if stages is not None else prev.get('stages'),
                    request_sha256=req['_sha256'], effective_sha256=effective_sha256(req), failed_parents=failed_parents)
+    # the issue report (summary.json issues and report/issues.md), from the run folder's own records
+    from . import issues as iss
+    summary['issues'] = iss.collect(out, req, stages=summary['stages'])
+    summary['issues_counts'] = iss.counts(summary['issues'])
+    md = rep / 'issues.md'
+    md.write_text(iss.render_md(summary['issues'], ev['name'], rs, out))
+    summary['issues_file'] = str(md)
+    summary['products'].append(dict(path=str(md), sha256=sha256(md)))
     write_json(out / 'summary.json', summary)
 
-    print(f"report: {len(rows)}/{expected} windows, {len(det)} detected, failed={failed or 'none'}")
+    print(f"report: {len(rows)}/{expected} windows, {len(det)} detected, failed={failed or 'none'}"
+          + (f", no exposure (set aside)={set_aside}" if set_aside else '')
+          + f"; issues {summary['issues_counts']['n_issues']} ({summary['issues_counts']['n_needs_PI_action']} need the "
+            f"PI's action): {md}")
     if cmp_rows:
         print(f"{'window':>8} {'t0':>8} {'t1':>8} {'N':>4} {'TS agent':>9} {'TS ref':>7} {'flux ratio':>10} "
               f"{'dF/sig':>7} {'idx agent':>9} {'idx ref':>8} {'dI/sig':>7}")

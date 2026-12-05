@@ -391,6 +391,15 @@ ISO_PRIOR = (1.0, 0.15)
 FALLBACKS = (('NewMinuit', None), ('NewMinuit', 'DRMNFB'))   # (optimizer, pre-optimizer) after Minuit fails
 
 
+class FitFailed(RuntimeError):
+    """No step of the retry ladder converged. .attempts lists each step tried (optimizer, return code or error), for
+    the issue report (summary.json issues)."""
+
+    def __init__(self, msg, attempts):
+        super().__init__(msg)
+        self.attempts = attempts
+
+
 def robust_fit(like, ladder=True, covar=True, tol=None):
     """Fit with Minuit, as gtburst does. If Minuit raises or returns a nonzero code (PI decision 30 Nov 2026), restart
     from the same initial values with NewMinuit; if that fails too, pre-optimise with DRMNFB and finish with NewMinuit.
@@ -420,8 +429,9 @@ def robust_fit(like, ladder=True, covar=True, tol=None):
         tried.append(dict(optimizer=label, return_code=code))
         if code == 0:
             return neglog, dict(optimizer=label, return_code=0, attempts=tried)
-    raise RuntimeError('no optimiser converged: ' + '; '.join(
-        f"{t['optimizer']} {'code ' + str(t['return_code']) if 'return_code' in t else t['error']}" for t in tried))
+    raise FitFailed('no optimiser converged: ' + '; '.join(
+        f"{t['optimizer']} {'code ' + str(t['return_code']) if 'return_code' in t else t['error']}" for t in tried),
+        tried)
 
 
 PROFILE_POINTS = 21
@@ -835,7 +845,8 @@ def fit_window(req, out, name):
     try:
         base.update(_fit(req, row, work, summary))
     except Exception as exc:
-        base.update(status='failed', error=repr(exc), traceback=traceback.format_exc())
+        base.update(status='failed', error=repr(exc), traceback=traceback.format_exc(),
+                    fit_attempts=getattr(exc, 'attempts', None))
     finally:
         os.chdir(cwd)          # _fit chdirs into its work folder; never leak that to the caller
     base['workdir'] = str(work)

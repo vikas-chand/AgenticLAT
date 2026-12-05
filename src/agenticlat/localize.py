@@ -44,12 +44,30 @@ likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
      represented, which is why the PI's earlier GRB 261029A analysis replaced it (profile_grid.py). The map counts as
      capped when its maximum falls below peak_TS by more than max(1, 1% of peak_TS);
    - its 90% region is closed (does not reach the map edge).
+7. A capped gttsmap map is replaced by the PI's earlier code, profile_grid.run_map (agenticlat/profile_grid.py, a byte
+   copy of ~/Desktop/Projects/GRB261029A/ported/tools/profile_grid.py; PI decision, 5 Dec 2026). It keeps the TsMap
+   algorithm (null fit, the GRB moved over the grid, nuisance parameters refitted, TS = 2 Delta lnL) in native
+   pyLikelihood with the window's own GRB spectrum, so the flux is not capped. Same grid as the capped map (centre,
+   pixels, size; enlarged twice at most while the 90% region is open), same radii (Delta TS 4.605 at 90%), same
+   validity rules (its maximum must reach peak_TS within max(1, 1%); closed 90% region). Interface glue, all in
+   profile_grid_map and write_profile_model (no change to its algorithm):
+   - it reads the fitted model as <folder of srcmdl>/model_fitted.xml and the GRB spectrum as PowerLaw (Prefactor,
+     Index); the engine's GRB is PowerLaw2 (Integral, Index). model_fitted.xml is the window's best-fit model with the
+     GRB as the PowerLaw of the PI's earlier pipeline (localize_validated.write_base_model: Prefactor scale 1e-9 in
+     [1e-6, 1e4], Scale 1000 MeV), its value converted from the PowerLaw2 fit, the Index value, freedom and bounds of
+     the window fit. Both forms span the same spectra, so TS at a pixel is unchanged unless a bound is reached, which
+     run_map asserts against;
+   - it takes the IRF from the module localize_validated (the PI's earlier pipeline): a stand-in module holding only
+     IRF is put in sys.modules for the call;
+   - exposure 'direct': ltcube '' (UnbinnedObs reads '' as no livetime cube, i.e. FT2 integration, as the window fits);
+   - grid: side = npix binsz, so that its n = round(side / binsz) = npix (odd), centred on the gtfindsrc position.
 Radius reported in stat_radii_deg: gtfindsrc's when the check passes. The valid map's when the check fails (or gtfindsrc
-gave none). Otherwise gtfindsrc's with radius_reliable false and a warning. A map run beside a passed check is a
-cross-check (gttsmap.radii_deg).
+gave none): radius_source 'gttsmap contour', or "profile_grid (PI's earlier code)" when the gttsmap map was capped.
+Otherwise gtfindsrc's with radius_reliable false and a warning. A map run beside a passed check is a cross-check
+(gttsmap.radii_deg, profile_grid.radii_deg).
 Output report/localization.json keeps the earlier keys (best_ra_deg, best_dec_deg, peak_TS, TS_at_request_position,
 delta_TS_request, offset_from_request_deg, offset_over_r90, stat_radii_deg, covariance_tangent_deg2, ...). New keys:
-method, radius_source, radius_reliable, gtfindsrc, parabolic_check, gttsmap, priors_not_applied, warnings.
+method, radius_source, radius_reliable, gtfindsrc, parabolic_check, gttsmap, profile_grid, priors_not_applied, warnings.
 covariance_tangent_deg2 is now circular, s^2 I with s = r68 / sqrt(chi2_2dof(0.68)), equivalent to the radius.
 """
 import json
@@ -57,7 +75,9 @@ import math
 import os
 import re
 import subprocess
+import sys
 import time
+import types
 import uuid
 from pathlib import Path
 
@@ -74,7 +94,15 @@ MAP_BUDGET_S = 600.0
 MAP_MAX_ENLARGE = 2
 MAP_MAX_HALF_WIDTH_DEG = 5.0
 METHOD = 'Fermitools gtfindsrc (position, error radius), pyLikelihood TS at the best and request positions, ' \
-         'Fermitools gttsmap contour radius where the parabolic check fails'
+         'Fermitools gttsmap contour radius where the parabolic check fails; a capped gttsmap map replaced by the ' \
+         "PI's earlier profile_grid.run_map"
+PROFILE_GRID_LABEL = "profile_grid (PI's earlier code)"
+PROFILE_GRID_SOURCE = dict(module='agenticlat.profile_grid',
+                           source='~/Desktop/Projects/GRB261029A/ported/tools/profile_grid.py',
+                           source_md5='72671d4179f2d0daf666eb663f5fef5f',
+                           copied='lines 4-95 byte for byte (md5 99b38ff91e8be79ebf99e4c850ea2e22)')
+# GRB PowerLaw of the PI's earlier pipeline (localize_validated.write_base_model): Prefactor scale and bounds, Scale
+PL_PREFACTOR_SCALE, PL_PREFACTOR_BOUNDS, PL_SCALE_MEV = 1e-9, (1e-6, 1e4), 1000.0
 
 
 def chi2_2dof(cl):
@@ -194,16 +222,30 @@ def map_capped(tsmap_max, peak_ts):
     return bool(tsmap_max < peak_ts - max(1.0, 0.01 * peak_ts))
 
 
+def map_invalid_reason(map_res):
+    """Why a TS map record cannot give the radius."""
+    if not map_res:
+        return 'no TS map'
+    pg = map_res.get('tool') == 'profile_grid'
+    if map_res.get('status') == 'failed':
+        return f"{'profile_grid' if pg else 'gttsmap'} failed ({map_res.get('error', '')[:120]})"
+    if map_res.get('capped'):
+        return ('profile_grid map maximum below the peak TS' if pg else
+                'TS map capped by the gttsmap test-source flux limit')
+    return f"{'profile_grid' if pg else 'TS'} map 90% region open"
+
+
 def select_radius(fs_radii, check, map_res):
     """(radii, source, reliable, reason) per the module docstring."""
     valid = bool(map_res and map_res.get('valid'))
     if fs_radii is not None and check['passed']:
         return fs_radii, 'gtfindsrc', True, 'parabolic check passed'
     if valid:
-        return map_res['radii_deg'], 'gttsmap contour', True, \
-            ('gtfindsrc gave no radius' if fs_radii is None else 'parabolic check failed') + '; TS map valid'
-    why = 'no TS map' if not map_res else ('TS map capped by the gttsmap test-source flux limit'
-                                           if map_res.get('capped') else 'TS map 90% region open')
+        pg = map_res.get('tool') == 'profile_grid'
+        return map_res['radii_deg'], PROFILE_GRID_LABEL if pg else 'gttsmap contour', True, \
+            ('gtfindsrc gave no radius' if fs_radii is None else 'parabolic check failed') + \
+            ('; gttsmap capped, profile_grid map valid' if pg else '; TS map valid')
+    why = map_invalid_reason(map_res)
     if fs_radii is None:
         return None, None, False, f'gtfindsrc gave no radius and {why}'
     return fs_radii, 'gtfindsrc', False, f'parabolic check failed and {why}'
@@ -235,6 +277,117 @@ def write_models(best_xml, ra, dec, model_find, model_nogrb):
             if s.get('name') == 'GalacticTemplate' and p.get('name') == 'Value' and p.get('free') == '1':
                 lost.append('GalacticTemplate.Value ~ Gaussian(1, 0.15) (gtburst convention)')
     return lost
+
+
+def powerlaw2_prefactor(integral, index, emin, emax, e0=PL_SCALE_MEV):
+    """dN/dE at e0 of a PowerLaw2 spectrum (Integral = photon flux in [emin, emax], dN/dE ~ E^index): the Prefactor of
+    the same spectrum written as a PowerLaw with Scale e0."""
+    g1 = float(index) + 1.0
+    if abs(g1) < 1e-9:
+        return float(integral) / (e0 * math.log(emax / emin))
+    return float(integral) * g1 * e0 ** float(index) / (emax ** g1 - emin ** g1)
+
+
+def write_profile_model(best_xml, ra, dec, path):
+    """model_fitted.xml for profile_grid (module docstring, step 7): the window's best-fit model with the GRB at (ra, dec)
+    and its PowerLaw2 spectrum written as the PowerLaw that profile_grid reads. Returns the GRB spectrum written."""
+    import xml.etree.ElementTree as ET
+    tree = ET.parse(best_xml)
+    grb = [s for s in tree.getroot().findall('source') if s.get('name') == 'GRB']
+    if len(grb) != 1:
+        raise RuntimeError(f'{best_xml}: expected one GRB source, found {len(grb)}')
+    spec = grb[0].find('spectrum')
+    if spec.get('type') != 'PowerLaw2':
+        raise RuntimeError(f"{best_xml}: GRB spectrum {spec.get('type')}, expected PowerLaw2")
+    par = {p.get('name'): p for p in spec.findall('parameter')}
+
+    def val(name):
+        return float(par[name].get('value')) * float(par[name].get('scale', '1'))
+    sc = float(par['Index'].get('scale', '1'))
+    lo, hi = sorted((float(par['Index'].get('min')) * sc, float(par['Index'].get('max')) * sc))
+    index = min(max(val('Index'), lo), hi)
+    pref = powerlaw2_prefactor(val('Integral'), index, val('LowerLimit'), val('UpperLimit'))
+    plo, phi = PL_PREFACTOR_BOUNDS
+    pv = min(max(pref / PL_PREFACTOR_SCALE, plo * 1.001), phi / 1.001)
+    free = par['Index'].get('free', '1')
+    for p in list(spec):
+        spec.remove(p)
+    spec.set('type', 'PowerLaw')
+    for name, attrs in (('Prefactor', dict(free='1', max=f'{phi:g}', min=f'{plo:g}', scale=f'{PL_PREFACTOR_SCALE:g}',
+                                           value=f'{pv:.10g}')),
+                        ('Index', dict(free=free, max=f'{hi:g}', min=f'{lo:g}', scale='1', value=f'{index:.10g}')),
+                        ('Scale', dict(free='0', max='2e5', min='30', scale='1', value=f'{PL_SCALE_MEV:g}'))):
+        ET.SubElement(spec, 'parameter', name=name, **attrs)
+    for p in grb[0].find('spatialModel').findall('parameter'):
+        if p.get('name') in ('RA', 'DEC'):
+            p.set('value', f"{ra if p.get('name') == 'RA' else dec:.8f}")
+            p.set('scale', '1')
+    tree.write(path)
+    return dict(type='PowerLaw', prefactor_at_1GeV=pv * PL_PREFACTOR_SCALE, prefactor_from_powerlaw2=pref,
+                index=index, index_free=free == '1', index_bounds=[lo, hi], prefactor_bounds_scaled=[plo, phi],
+                prefactor_scale=PL_PREFACTOR_SCALE, scale_MeV=PL_SCALE_MEV)
+
+
+def profile_grid_map(evfile, scfile, ltcube, expmap, srcmdl, out, ra, dec, npix, binsz, irf):
+    """Call the PI's profile_grid.run_map (module docstring, step 7) with the interface glue. srcmdl's folder must hold
+    model_fitted.xml (write_profile_model); ltcube '' means direct exposure. Returns run_map's (ra, dec, TS_max) of
+    the map maximum; raises whatever run_map raises (optimiser failure, a GRB parameter at a bound)."""
+    from . import profile_grid
+    if not (Path(srcmdl).parent / 'model_fitted.xml').is_file():
+        raise FileNotFoundError(f'profile_grid reads {Path(srcmdl).parent / "model_fitted.xml"}; not found')
+    if int(npix) % 2 != 1:
+        raise ValueError('profile_grid grid needs an odd number of pixels')
+    stand_in = types.ModuleType('localize_validated')
+    stand_in.IRF = irf
+    saved = sys.modules.get('localize_validated')
+    sys.modules['localize_validated'] = stand_in
+    try:
+        return profile_grid.run_map(evfile, scfile, ltcube, expmap, srcmdl, out, ra, dec,
+                                    side=float(npix) * float(binsz), binsz=float(binsz))
+    finally:
+        if saved is None:
+            sys.modules.pop('localize_validated', None)
+        else:
+            sys.modules['localize_validated'] = saved
+
+
+def profile_grid_loop(first, ts_best, ra, dec, att, make_map):
+    """The profile_grid maps that replace a capped gttsmap map (module docstring, step 7): the grid of `first` (its
+    centre, pixels and half-width), enlarged twice at most while the 90% region is open. make_map(path, npix, binsz)
+    makes one map file (profile_grid_map in a run). A failure is recorded, never hidden. Returns (records, warnings)."""
+    recs, warns = [], []
+    half, npix = float(first['half_width_deg']), int(first['npix'])
+    for k in range(MAP_MAX_ENLARGE + 1):
+        binsz = 2 * half / (npix - 1)
+        pfile = Path(att) / f'profile_grid_{k}.fits'
+        rec = dict(tool='profile_grid', npix=npix, binsz_deg=binsz, half_width_deg=half, file=str(pfile))
+        t = time.monotonic()
+        try:
+            peak = make_map(pfile, npix, binsz)
+        except Exception as exc:                  # the radius then falls back as before, flagged
+            rec.update(status='failed', error=repr(exc)[:400], wall_s=time.monotonic() - t)
+            recs.append(rec)
+            warns.append(f"{PROFILE_GRID_LABEL} failed: {rec['error'][:200]}")
+            break
+        ts_map, ra_p, dec_p = _read_tsmap(pfile)
+        rec.update(status='ok', wall_s=time.monotonic() - t, run_map_peak=list(peak) if peak else None,
+                   sha256=sha256(pfile), **tsmap_radii(ts_map, ra_p, dec_p, ra, dec, binsz))
+        rec['capped'] = map_capped(rec['TS_max'], ts_best)      # here: its maximum below the pyLikelihood peak TS
+        rec['valid'] = bool(not rec['capped'] and not rec['open']['0.9'] and np.isfinite(rec['TS_max']))
+        recs.append(rec)
+        if rec['capped'] or not rec['open']['0.9'] or half >= MAP_MAX_HALF_WIDTH_DEG:
+            break
+        half = min(2 * half, MAP_MAX_HALF_WIDTH_DEG)
+    last = recs[-1]
+    if last.get('status') == 'ok':
+        if last['capped']:
+            warns.append(f"{PROFILE_GRID_LABEL}: map TS_max {last['TS_max']:.1f} < peak_TS {ts_best:.1f}; map not used")
+        elif last['open']['0.9']:
+            warns.append(f'{PROFILE_GRID_LABEL}: the 90% region reaches the map edge at the largest map; map not used')
+        if last['TS_max'] > ts_best + max(1.0, 0.01 * ts_best):
+            warns.append(f"{PROFILE_GRID_LABEL} found a higher TS ({last['TS_max']:.1f}) than at the gtfindsrc "
+                         f"position ({ts_best:.1f}) at RA {last['peak_ra_deg']:.3f} Dec {last['peak_dec_deg']:.3f}")
+    return recs, warns
 
 
 def _run_tool(cmd, log):
@@ -382,8 +535,8 @@ def run(req, out, window=None, emin_loc=200.0):
             mcmd = tsmap_command(evf, ft2, expmap, expcube, model_nogrb, summ['irf'], an['evtype'], mfile, npix, binsz,
                                  ra, dec)
             mcode, mwall = _run_tool(mcmd, att / f'gttsmap_{k}.log')
-            rec = dict(command=mcmd, exit_code=mcode, wall_s=mwall, npix=npix, binsz_deg=binsz, half_width_deg=half,
-                       file=str(mfile))
+            rec = dict(tool='gttsmap', command=mcmd, exit_code=mcode, wall_s=mwall, npix=npix, binsz_deg=binsz,
+                       half_width_deg=half, file=str(mfile))
             if mcode != 0 or not mfile.exists():
                 maps.append(rec)
                 warnings.append(f'gttsmap failed (exit {mcode}); log {att / f"gttsmap_{k}.log"}')
@@ -399,16 +552,28 @@ def run(req, out, window=None, emin_loc=200.0):
             half = min(2 * half, MAP_MAX_HALF_WIDTH_DEG)
         if map_res and map_res['capped']:
             warnings.append(f"gttsmap capped: map TS_max {map_res['TS_max']:.1f} < peak_TS {ts_best:.1f} (stock test "
-                            f"source limited to {TSMAP_PREFACTOR_CAP:g} ph cm^-2 s^-1 MeV^-1 at 100 MeV); map not used")
+                            f"source limited to {TSMAP_PREFACTOR_CAP:g} ph cm^-2 s^-1 MeV^-1 at 100 MeV); map not used, "
+                            f"replaced by {PROFILE_GRID_LABEL}")
         elif map_res and map_res['open']['0.9']:
             warnings.append('gttsmap: the 90% region reaches the map edge at the largest map; map not used')
         if map_res and map_res['TS_max'] > ts_best + max(1.0, 0.01 * ts_best):
             warnings.append(f"gttsmap found a higher TS ({map_res['TS_max']:.1f}) than at the gtfindsrc position "
                             f"({ts_best:.1f}) at RA {map_res['peak_ra_deg']:.3f} Dec {map_res['peak_dec_deg']:.3f}")
+    # a capped gttsmap map: the PI's profile_grid on the same grid (module docstring, step 7)
+    pg_maps, pg_spec = [], None
+    if map_res and map_res.get('capped'):
+        pg_spec = write_profile_model(d['best_xml'], ra, dec, att / 'model_fitted.xml')
+        pg_maps, pg_warn = profile_grid_loop(
+            map_res, ts_best, ra, dec, att,
+            lambda path, n, b: profile_grid_map(evf, ft2, '' if expcube == 'none' else expcube, expmap, model_nogrb,
+                                                path, ra, dec, n, b, summ['irf']))
+        warnings.extend(pg_warn)
+        map_res = pg_maps[-1]
     radii, source, reliable, why = select_radius(fs_radii, check or dict(passed=False), map_res)
     if radii is None:
         write_json(att / 'localization_failed.json', dict(made_utc=utc_now(), window=name, step='radius', reason=why,
-                                                           gtfindsrc=dict(fs, command=fcmd), gttsmap=maps))
+                                                           gtfindsrc=dict(fs, command=fcmd), gttsmap=maps,
+                                                           profile_grid=pg_maps))
         print(f'localize: no radius ({why}); details in {att}')
         return 1
     if not reliable:
@@ -423,7 +588,9 @@ def run(req, out, window=None, emin_loc=200.0):
                   radii_definition=('gtfindsrc: 68% radius of the tool\'s circular paraboloid fit to -lnL '
                                     '(1.51/sqrt(2 AA)), scaled by sqrt(chi2_2dof(CL))/1.51'
                                     if source == 'gtfindsrc' else
-                                    'gttsmap: largest distance from the best position of a map pixel with '
+                                    ('profile_grid (native pyLikelihood TS map, no gttsmap flux cap)' if source ==
+                                     PROFILE_GRID_LABEL else 'gttsmap') +
+                                    ': largest distance from the best position of a map pixel with '
                                     'TS >= TS_max - chi2_2dof(CL)'),
                   method=METHOD, radius_source=source, radius_reliable=reliable, radius_reason=why,
                   systematic='not included (statistical radii only)', n_evaluations=fs['n_trials'],
@@ -436,8 +603,13 @@ def run(req, out, window=None, emin_loc=200.0):
                                  exposure='direct FT2 integration (expcube=none)' if expcube == 'none'
                                  else 'livetime cube'),
                   parabolic_check=check, gttsmap=dict(plan=plan, maps=maps, used_for_radius=source == 'gttsmap contour',
-                                                      radii_deg=map_res['radii_deg'] if map_res else None,
-                                                      valid=bool(map_res and map_res['valid'])),
+                                                      radii_deg=maps[-1].get('radii_deg') if maps else None,
+                                                      valid=bool(maps and maps[-1].get('valid'))),
+                  profile_grid=dict(reason='gttsmap map capped by the stock test-source flux limit', maps=pg_maps,
+                                    used_for_radius=source == PROFILE_GRID_LABEL,
+                                    radii_deg=pg_maps[-1].get('radii_deg'), valid=bool(pg_maps[-1].get('valid')),
+                                    grb_spectrum=pg_spec, code=PROFILE_GRID_SOURCE,
+                                    model_fitted=str(att / 'model_fitted.xml')) if pg_maps else None,
                   priors_not_applied=priors_lost, warnings=warnings, attempt_dir=str(att))
     write_json(att / 'localization.json', result)
     write_json(out / 'report' / 'localization.json', result)
@@ -446,7 +618,8 @@ def run(req, out, window=None, emin_loc=200.0):
           f"TS {ts_best:.0f}; {off:.3f} deg from the request position ({off / radii['0.9']:.2f} r90)"
           + (f"; check {'passed' if check['passed'] else 'FAILED'} (drop {dts:.2f} vs parabolic "
              f"{check['delta_TS_if_parabolic']:.2f})" if check else '')
-          + (f"; gttsmap {plan['reason']}" if plan['run'] else ''))
+          + (f"; gttsmap {plan['reason']}" if plan['run'] else '')
+          + (f"; {PROFILE_GRID_LABEL} {pg_maps[-1].get('status')}" if pg_maps else ''))
     for w in warnings:
         print(f'localize: WARNING {w}')
     return 0

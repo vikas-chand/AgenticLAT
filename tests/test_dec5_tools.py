@@ -393,7 +393,8 @@ class BinningRequestTests(FileCase):
         an = request.load(self.write_request(req))['analysis']
         self.assertEqual(an['binning']['scheme'], 'bblocks')
         self.assertEqual(an['binning']['p0'], 1e-3)                   # the PI's s01h value
-        self.assertEqual(an['binning']['bb_input'], 'all_events')
+        # PI, 5 Dec 2026 (second round): all events of the request's event file, as s01h_lat_bb_parents.py
+        self.assertEqual(an['binning']['bb_input'], 'event_file')
         for patch, msg in (({'p0': 0}, 'binning.p0'), ({'p0': 1.5}, 'binning.p0'), ({'p0': 'x'}, 'binning.p0'),
                            ({'bb_input': 'some'}, 'binning.bb_input')):
             with self.subTest(patch=patch):

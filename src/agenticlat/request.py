@@ -32,7 +32,7 @@ DEFAULTS = dict(
                                       # PI decision 26 Nov, from the 1-s pointing referee test on GRB 260226A
     windows='auto',                   # 'auto' (see binning) or a list of {name, t0, t1} in s from t0_met
     binning=None,                     # auto: {span: [t0, t1], scheme: log_merge|photons|bblocks, min_photons: 3|5|10|'auto',
-                                      #        p_min: 0.9, per_decade: 20, p0: 1e-3, bb_input: all_events};
+                                      #        p_min: 0.9, per_decade: 20, p0: 1e-3, bb_input: event_file};
                                       #        defaults in BINNING
     catalog_xml=None,                 # a 4FGL XML; sources inside catalog_radius_deg are frozen
     catalog_radius_deg=None,          # default roi_deg + 5
@@ -44,11 +44,13 @@ DEFAULTS = dict(
 
 
 # 2nd LAT GRB catalogue (2019ApJ...878...52A): log bins merged until >= Ndof (3) photons with P > 0.9.
-# bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on all selected events, as the PI's GRB 260226A
-# s01h_lat_bb_parents.py (p0 = 1e-3), which made the Bayesian-block windows of examples/GRB260226A/request.json.
+# bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on all events of the request's event file (before the
+# event-class cut), as the PI's GRB 260226A s01h_lat_bb_parents.py (p0 = 1e-3), which made the Bayesian-block windows
+# of examples/GRB260226A/request.json (PI decision, 5 Dec 2026). 'analysis_class' (formerly 'all_events') keeps the
+# analysis-class events after gtselect and gtmktime; 'p_min_photons' the photons with P > p_min.
 BINNING = dict(span=None, scheme='log_merge', min_photons='auto', p_min=0.9, per_decade=20, p0=1e-3,
-               bb_input='all_events')
-BB_INPUTS = ('all_events', 'p_min_photons')
+               bb_input='event_file')
+BB_INPUTS = ('event_file', 'analysis_class', 'p_min_photons')
 
 
 def effective_sha256(req):
@@ -163,8 +165,10 @@ def load(path):
             raise RequestError("binning.scheme must be 'log_merge', 'photons' or 'bblocks'")
         if not 0 < _number(b['p0'], 'binning.p0') < 1:
             raise RequestError('binning.p0 (Bayesian-block false-alarm probability) must be in (0, 1)')
+        if b['bb_input'] == 'all_events':             # the previous name of 'analysis_class'
+            b['bb_input'] = 'analysis_class'
         if b['bb_input'] not in BB_INPUTS:
-            raise RequestError("binning.bb_input must be 'all_events' or 'p_min_photons'")
+            raise RequestError("binning.bb_input must be 'event_file', 'analysis_class' or 'p_min_photons'")
         if b['min_photons'] != 'auto' and int(b['min_photons']) < 1:
             raise RequestError('binning.min_photons must be a positive integer or "auto"')
         if not b['span'] or len(b['span']) != 2 or not float(b['span'][1]) > float(b['span'][0]):

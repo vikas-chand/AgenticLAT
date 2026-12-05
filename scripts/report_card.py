@@ -79,10 +79,40 @@ def stamp(run):
                 made=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'))
 
 
+def issues_html(s):
+    """The run's issue report (summary.json issues; the same as report/issues.md): the items that need the PI's
+    action first, then the handled ones."""
+    items = s.get('issues')
+    if items is None:
+        return '<h3>Issues</h3><p class="small">No issue list in this summary (a run made before 5 Dec 2026).</p>'
+    if not items:
+        return '<h3>Issues</h3><p>None: no step failed or refused, no window was set aside.</p>'
+    out = []
+    for title, sel in (("Needs the PI's action", True), ('Handled (informative)', False)):
+        group = [i for i in items if bool(i.get('needs_PI_action')) == sel]
+        if not group:
+            continue
+        li = []
+        for i in group:
+            where = ', '.join(x for x in (f"window {i['window']}" if i.get('window') else '',
+                                          f"{i['product']}" if i.get('product') else '') if x)
+            att = '; '.join(f"{a.get('optimizer') or a.get('tool')} "
+                            f"({', '.join(str(v) for v in (a.get('return_code'), a.get('exit_code'), a.get('status')) if v is not None)})"
+                            for a in i.get('attempts') or [])
+            li.append(f"<li><b>{html.escape(i.get('kind', ''))}</b> (step {html.escape(str(i.get('step')))}"
+                      f"{', ' + html.escape(where) if where else ''}): {html.escape(str(i.get('error')))}"
+                      + (f"<br><span class='small'>attempts: {html.escape(att)}</span>" if att else '')
+                      + f"<br><span class='small'>handled: {html.escape(str(i.get('handled')))}</span>"
+                      + (f"<br><b>request:</b> {html.escape(str(i['request']))}" if i.get('request') else '')
+                      + '</li>')
+        out.append(f'<h4>{title} ({len(group)})</h4><ul>{"".join(li)}</ul>')
+    return '<h3>Issues</h3>' + ''.join(out)
+
+
 def card(run):
     run = Path(run).resolve()
     s = json.loads((run / 'summary.json').read_text())
-    h = s['headline']
+    h = s.get('headline') or {}          # a refused or failed run has no headline, only its issues
     st = stamp(run)
     commit = (run.parent / 'COMMIT.txt').read_text().split()[0] if (run.parent / 'COMMIT.txt').exists() else '–'
     det, ti, tm, dc = h.get('lat_detection') or {}, h.get('time_integrated') or {}, h.get('timing') or {}, h.get('decay') or {}
@@ -142,6 +172,7 @@ td:first-child{{width:28%;color:#444;font-weight:600}}
 <span class="small">Every number below is read from summary.json, whose products carry SHA-256 hashes. Independent reviewer stamp: not yet reviewed.</span></div>
 <table>{''.join(f'<tr><td>{k}</td><td>{v}</td></tr>' for k, v in rows)}</table>
 {figs}
+{issues_html(s)}
 <h3>Warnings</h3><ul>{warn or '<li>none</li>'}{f'<li>… {more} more in summary.json</li>' if more > 0 else ''}</ul>
 {f'<h3>Extensions</h3><ul>{ext}</ul>' if ext else ''}
 <p class="small">LATENT, a Fermi-LAT AI agent for transient events. Independent tool; not a NASA/FSSC or LAT Collaboration product.

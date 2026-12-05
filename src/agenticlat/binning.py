@@ -12,13 +12,22 @@
    N = min_photons (3, 5, 10, ...) or 'auto': 3 below 100 such photons, 5 below 300, else 10.
    - bblocks: Bayesian blocks (Scargle et al. 2013, 2013ApJ...764..167S) from astropy.stats.bayesian_blocks(t,
      fitness='events', p0=p0) on photon arrival times, the call of the PI's GRB 260226A scripts. The bins are the
-     blocks, with no merging and no N. The input (binning.bb_input) is 'all_events' (default): every selected event in
-     the span after gtmktime, source and background together, as in s01h_lat_bb_parents.py, which made the nine
-     Bayesian-block windows of examples/GRB260226A/request.json. The alternative 'p_min_photons' uses the photons with
-     P > p_min, as in that analysis's light-curve scripts (s01d_lat_analysis_5phot.py, s03d_adaptive_spectral.py,
-     which used p0 = 0.01). p0 (binning.p0) defaults to 1e-3, the s01h value. bayesian_blocks puts the outer edges on
-     the first and last photon. They are moved 1 ms outwards (within the span), so that the (start, stop] count and
-     gtselect keep those photons. The inner edges lie midway between photons.
+     blocks, with no merging and no N. The input is binning.bb_input:
+     'event_file' (default; PI decision, 5 Dec 2026): ALL events of the request's event file(s) (data.ft1), before the
+       engine's event-class, ROI, zenith and energy selection, as s01h_lat_bb_parents.py: it read the trigger FT1
+       after gtmktime (gll_ft1_tr_bn260226443_v00_mkt.fit: every event of the trigger file, the file's own class mask
+       and ROI) and applied only E >= 100 MeV. The same cuts here, and only those: the good-time intervals of the
+       run's gtmktime (prepare), E >= BB_EMIN_MEV (100 MeV, s01h E_MIN_MeV), and the span. On GRB 260226A these 741
+       events give the nine block edges of examples/GRB260226A/request.json exactly; the 721 analysis-class events
+       moved one edge (632.06 -> 628.37 s).
+     'analysis_class' (previous default, called 'all_events' before): every analysis-class event in the span after
+       gtselect and gtmktime (prepare/selected_gti.fits), source and background together.
+     'p_min_photons': the photons with P > p_min, as in that analysis's light-curve scripts (s01d_lat_analysis_5phot.py,
+       s03d_adaptive_spectral.py, which used p0 = 0.01).
+     p0 (binning.p0) defaults to 1e-3, the s01h value. bayesian_blocks puts the outer edges on the first and last
+     photon. They are moved 1 ms outwards (within the span), so that the (start, stop] count and gtselect keep those
+     photons; the edges as bayesian_blocks returned them are kept in binning.json (bayesian_blocks.edges_raw). The
+     inner edges lie midway between photons.
 3. Each bin gets the same row as a prepared window (events, good time, status) and is fitted by `fit`.
 """
 import json
@@ -37,6 +46,33 @@ def choose_n(n_hp, min_photons):
 
 
 BB_FITNESS = 'events'      # astropy.stats.bayesian_blocks fitness for photon arrival times (the PI's scripts)
+BB_EMIN_MEV = 100.0        # s01h_lat_bb_parents.py E_MIN_MeV, its only cut on the events it reads
+
+
+def event_file_times(ft1_paths, T0, gtis, span, emin=BB_EMIN_MEV):
+    """Arrival times (s from T0, sorted) for bb_input 'event_file': every event of the request's event file(s), cut only
+    as s01h_lat_bb_parents.py cuts: inside the run's good-time intervals (its input was the gtmktime output), E >= emin,
+    and inside the span (start, stop]. Returns (times, record of the files and cuts)."""
+    from astropy.io import fits
+    parts, files = [], []
+    for f in ft1_paths:
+        with fits.open(f) as h:
+            ev = h['EVENTS']
+            t = np.asarray(ev.data['TIME'], float) - T0
+            e = np.asarray(ev.data['ENERGY'], float)
+            dss = {str(ev.header[k]): str(ev.header.get('DSVAL' + k[5:])) for k in ev.header if k.startswith('DSTYP')}
+        good = np.zeros(len(t), bool)
+        for a, b in gtis:
+            good |= (t >= a) & (t <= b)
+        keep = good & (e >= emin) & (t > span[0]) & (t <= span[1])
+        parts.append(t[keep])
+        files.append(dict(path=str(f), sha256=sha256(f), n_events_in_file=int(len(t)), n_after_cuts=int(keep.sum()),
+                          n_outside_good_time=int((~good).sum()), n_below_emin=int((e < emin).sum()),
+                          file_selection=dss))
+    t_all = np.sort(np.concatenate(parts)) if parts else np.array([])
+    return t_all, dict(files=files, cuts=[f'inside the good-time intervals of the run gtmktime (prepare)',
+                                          f'E >= {emin:g} MeV (s01h_lat_bb_parents.py E_MIN_MeV)',
+                                          f'span ({span[0]:g}, {span[1]:g}] s'])
 
 
 def bayesian_block_edges(t, p0):
@@ -171,12 +207,23 @@ def run(req, out, jobs=4):
     bb = None
     if b['scheme'] == 'bblocks':
         import astropy
-        t_bb = np.sort(tt[(tt > span[0]) & (tt <= span[1])]) if b['bb_input'] == 'all_events' else t_hp
+        files = None
+        if b['bb_input'] == 'event_file':
+            t_bb, files = event_file_times(req['data']['ft1'], T0, gtis, span)
+            definition = ("all events of the request's event file(s) before the event-class, ROI, zenith and energy "
+                          'selection, cut as s01h_lat_bb_parents.py: ' + '; '.join(files['cuts']))
+        elif b['bb_input'] == 'analysis_class':
+            t_bb = np.sort(tt[(tt > span[0]) & (tt <= span[1])])
+            definition = 'every analysis-class event in the span (prepare/selected_gti.fits, after gtselect and gtmktime)'
+        else:
+            t_bb = t_hp
+            definition = f"photons with P > {b['p_min']}"
         bins = make_bins(t_bb, 1, 'bblocks', span=span, p0=float(b['p0']))
+        raw = bayesian_block_edges(t_bb, float(b['p0'])).tolist() if len(t_bb) else []
         bb = dict(tool=f"astropy.stats.bayesian_blocks(t, fitness='{BB_FITNESS}', p0={float(b['p0']):g})",
                   astropy_version=astropy.__version__, input=b['bb_input'], n_input=int(len(t_bb)),
-                  input_definition=('every selected event in the span (prepare/selected_gti.fits, after gtmktime)'
-                                    if b['bb_input'] == 'all_events' else f"photons with P > {b['p_min']}"),
+                  input_definition=definition, input_files=files['files'] if files else None,
+                  input_cuts=files['cuts'] if files else None, edges_raw=raw,
                   outer_edges='first and last photon moved 1 ms outwards (within the span)')
     else:
         bins = make_bins(t_hp, n_min, b['scheme'], int(b['per_decade']), span=span)

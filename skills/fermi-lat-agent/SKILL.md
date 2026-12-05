@@ -28,7 +28,9 @@ analysis:
   catalog_xml: path to a 4FGL XML
   windows: auto                             # or [{name: BB1, t0: 16.80, t1: 24.06}, ...] in s from event.t0_met
   binning: {span: [0, 2500], scheme: log_merge, min_photons: auto}   # auto: 3/5/10 photons with P>0.9 per bin
-  # scheme bblocks: astropy bayesian_blocks(fitness='events', p0: 1e-3) on all selected events (bb_input)
+  # scheme bblocks: astropy bayesian_blocks(fitness='events', p0: 1e-3) on bb_input: event_file (default) = all events
+  #   of data.ft1 before the event-class cut, cut only as the PI's s01h (good time, E >= 100 MeV, span);
+  #   analysis_class = the selected analysis-class events; p_min_photons = photons with P > p_min
 evolution: {t0_met: ..., t0_source: "...", flux_kind: photon}  # optional decay T0 (else event T0); photon | energy
 reference: {table: reference.ecsv, label: "..."}       # optional; columns name,t0,t1,TS,index,index_err,flux,flux_err
 ```
@@ -37,10 +39,23 @@ reference: {table: reference.ecsv, label: "..."}       # optional; columns name,
 `check_data.json`, `prepare/`, `fits/<window>.json` (+ work folders), `report/lightcurve.ecsv`,
 `report/comparison.ecsv`, `report/figA_lightcurve.*`, `report/fig_agent_vs_reference.*`, `report/photons.ecsv`,
 `report/figB_photons.*`, `report/evolution.json`, `report/figC_decay.*`, `prepare/binning.json`,
-`report/spectral_models.ecsv`, `report/timing.json`, `report/localization.json`, and `summary.json` (the contract
-response: run_status, per-step exit codes, products with sha256, headline numbers, warnings).
-`run_status` is `running` mid-chain, then `complete` or `partial` (a failed optional step, a failed parent window or a
-missing window). Report a partial run as partial, naming the failed steps from `stages`.
+`report/spectral_models.ecsv`, `report/timing.json`, `report/localization.json`, `report/issues.md`, and
+`summary.json` (the contract response: run_status, per-step exit codes, products with sha256, headline numbers,
+warnings, issues).
+`run_status` is `running` mid-chain, then `complete` or `partial` (a failed optional step, a failed parent or
+light-curve window, a window without an upper limit); `refused` or `failed` in the minimal summary of a run that
+stopped early. Report a partial run as partial, naming the failed steps from `stages`. A window with no exposure (no
+good time, e.g. after the ROI reached the zenith limit) is set aside, flagged `no_exposure` in the light curve with no
+flux or limit, and listed in the issues; the run still completes.
+
+## Issue report (read it after every run)
+`summary.json` `issues` and `report/issues.md` list each issue: step, window or product, attempts (optimisers or tools
+with return codes), error, how it was handled, `needs_PI_action` and a one-line request. Refusals carry the reason and
+a suggested fix; unreliable localization radii, upper-limit fallbacks to the Bayesian value and an isotropic
+normalisation at a bound in the null fit are listed too (the last two as handled, informative).
+When the run is partial, refused or failed, or any issue has `needs_PI_action` true: send `report/issues.md` to the user
+(or the `issues_<UTC>.md` the run names) and ask for feedback on each request before going further. Results that do not
+depend on the issues may still be reported, labelled with the run status. Do not work around an issue yourself.
 
 ## One command
 ```bash
@@ -48,8 +63,9 @@ bin/agenticlat run --request REQ.json --out runs/EVENT --jobs 6 [--t0-met MET --
 ```
 `bin/agenticlat` activates the conda env (fermitools need an *activated* env: a bare interpreter aborts on
 `import pyLikelihood`). Exit codes: 0 ok (read `run_status`: complete or partial), 1 failed, 2 refused.
-Required steps (check-data, prepare, bin, fit, report) stop the run on failure; optional steps (spectra, photons,
-evolution, timing, soft, localize) are recorded in `stages` and the run goes on. `--t0-met` on `run` sets the decay
+Required steps (check-data, prepare, bin, fit, report) stop the run on failure, with an issue report; a light-curve
+window that fails with all three optimisers is set aside and the run goes on, partial. Optional steps (spectra,
+photons, evolution, timing, soft, localize) are recorded in `stages` and the run goes on. `--t0-met` on `run` sets the decay
 origin only. A cached result whose identity (package code, Fermitools packages, request, resolved settings, input files
 including the diffuse templates, window, events) differs is refused,
 never reused: use a new --out folder.
@@ -111,7 +127,9 @@ its P: the onset depends on the binning, so report the window with it. LAT T05/T
 distribution: related to, not the same as, the 1st-catalogue estimator; errors are conditional on the analysed
 windows. T95 is a lower limit while the last window is a detection. Weak sources give 'unavailable', not a crash.
 Position: Fermitools gtfindsrc with photons > 200 MeV (bias near 100 MeV); radius = gtfindsrc's, or the gttsmap 90% contour
-where the parabolic check fails; `radius_reliable: false` means do not quote it. Statistical radii only.
+where the parabolic check fails. A bright window caps the stock gttsmap test source; its map is then replaced by the
+PI's profile_grid.run_map (native pyLikelihood TS map, same grid; `radius_source` "profile_grid (PI's earlier code)").
+`radius_reliable: false` means do not quote it (an issue asks the PI). Statistical radii only.
 VERIFY: `python -c "import json;l=json.load(open('runs/EVENT/report/localization.json'));print(l['offset_from_request_deg'],l['stat_radii_deg']['0.9'])"` (offset vs r90)
 
 ## Phase 6b — soft component (`soft`)
@@ -149,6 +167,8 @@ path into the engine is a pull request with tests and a validation (`CONTRIBUTIN
 - [ ] T0 for the decay stated (GBM trigger unless the user says otherwise) and the T0 scan shown
 - [ ] one plotted point re-derived from `fits/<window>.json`
 - [ ] summary.json run_status complete (or partial with the failed steps named) and `agenticlat verify` passes
+- [ ] report/issues.md read; if the run is not complete or an issue needs the PI's action, it was sent to the user
+      and feedback asked for
 - [ ] warnings read: failed parent windows, extended template sources in the field, null-fit or bound diagnostics,
       fallback optimisers, windows whose detection depends on the background treatment
 

@@ -73,6 +73,26 @@ def _positive_int(x):
     return n
 
 
+class _Tee:
+    """sys.stdout that also keeps the last lines printed, so a refusal's reason reaches the issue report."""
+
+    def __init__(self, stream, keep=40):
+        self.stream, self.keep, self.lines, self._buf = stream, keep, [], ''
+
+    def write(self, x):
+        self.stream.write(x)
+        self._buf += x
+        *done, self._buf = self._buf.split('\n')
+        self.lines = (self.lines + done)[-self.keep:]
+        return len(x)
+
+    def flush(self):
+        self.stream.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+
 def _sub(argv):
     """Run a step in its own process (steps that chdir or hold pyLikelihood state stay isolated)."""
     import subprocess
@@ -183,8 +203,18 @@ def main(argv=None):
     if args.cmd == 'run':
         # Autonomous chain. Required steps stop the run on failure; optional steps are recorded and the run goes on.
         # summary.json carries run_status: 'running' mid-chain, then 'complete' or 'partial' (with the failed steps).
-        from . import binning, data, evolution, likelihood, photons, prepare, report, soft, spectral, timing
-        req = _req(args)
+        # A refusal or a failed required step stops the run; either way the issue report (report/issues.md, and
+        # summary.json when the folder has none) tells the researcher what happened and what to decide.
+        import contextlib
+        from . import binning, data, evolution, issues, likelihood, photons, prepare, report, soft, spectral, timing
+        try:
+            req = rq.load(args.request)
+        except (rq.RequestError, KeyError, ValueError) as exc:
+            print(f'request refused: {exc}')
+            rec = dict(step='request', reason=str(exc)[:600], suggested_fix=issues.suggested_fix('request', str(exc)))
+            path = issues.write_standalone(args.out, None, 'refused', {'request': 2}, refusal=rec)
+            print(f'run: refused at request; issue report {path}')
+            return 2
         auto = req['analysis'].get('auto_binning')
         stages = {}
         required = [('check-data', lambda: data.run(req, args.out)), ('prepare', lambda: prepare.run(req, args.out)),
@@ -194,10 +224,26 @@ def main(argv=None):
                                                        names=likelihood.lightcurve_names(args.out))),
                     ('report', lambda: report.run(req, args.out, run_status='running', stages=stages))]
         for name, step in required:
-            code = step()
+            tee = _Tee(sys.stdout)
+            with contextlib.redirect_stdout(tee):
+                code = step()
             stages[name] = code
+            if code == 1 and name == 'fit':
+                # failed light-curve windows are set aside (each with its optimiser attempts in report/issues.md); the
+                # run goes on and ends partial (PI, 5 Dec 2026: bounded analysis)
+                print('run: light-curve window(s) failed; set aside, the run goes on (it will be partial)')
+                continue
+            sj = Path(args.out) / 'summary.json'
+            if code == 1 and name == 'report' and sj.exists() and json.loads(sj.read_text()).get('status') == 'incomplete':
+                continue                                  # the report was written; windows are missing (run partial)
             if code:
-                print(f'run: required step {name} failed (exit {code}); stopping')
+                if code == 2:
+                    rec = issues.refusal_record(name, args.out, tee.lines)
+                    path = issues.write_standalone(args.out, req, 'refused', stages, refusal=rec)
+                    print(f'run: required step {name} refused (exit 2): {rec["reason"][:200]}; issue report {path}')
+                else:
+                    path = issues.write_standalone(args.out, req, 'failed', stages)
+                    print(f'run: required step {name} failed (exit {code}); stopping; issue report {path}')
                 return code
         optional = [('spectra', lambda: spectral.run(req, args.out, jobs=args.jobs)),
                     ('photons', lambda: photons.run(req, args.out)),
@@ -219,6 +265,9 @@ def main(argv=None):
               ([f"failed parent windows: {', '.join(f['name'] for f in final.get('failed_parents', []))}"]
                if final.get('failed_parents') else [])
         print(f"run: {final['run_status']}" + (f" ({'; '.join(why)})" if why else ''))
+        ic = final.get('issues_counts') or {}
+        print(f"run: issues {ic.get('n_issues', 0)} ({ic.get('n_needs_PI_action', 0)} need the PI's action): "
+              f"{final.get('issues_file')}")
         return 0
     if args.cmd == 'catalog-requests':
         from . import catalog

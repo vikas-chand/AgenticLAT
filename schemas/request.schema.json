@@ -334,7 +334,7 @@
             "bblocks"
           ],
           "default": "log_merge",
-          "description": "log_merge (2nd LAT GRB catalogue) or photons: bins from photons with P > p_min; bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on the arrival times of bb_input."
+          "description": "log_merge (2nd LAT GRB catalogue) or photons: bins from photons with P > p_min; bblocks: astropy.stats.bayesian_blocks(fitness='events', p0) on the arrival times of bb_input (default: all events of the request's event file)."
         },
         "min_photons": {
           "anyOf": [
@@ -365,11 +365,13 @@
         },
         "bb_input": {
           "enum": [
+            "event_file",
+            "analysis_class",
             "all_events",
             "p_min_photons"
           ],
-          "default": "all_events",
-          "description": "bblocks: all_events = every selected event in the span after gtmktime (s01h_lat_bb_parents.py); p_min_photons = photons with P > p_min (the light-curve scripts of that analysis, which used p0 = 0.01)."
+          "default": "event_file",
+          "description": "bblocks: event_file (default) = all events of the request's event file(s) before the event-class cut, cut only as the PI's s01h_lat_bb_parents.py (good time of the run's gtmktime, E >= 100 MeV, the span); analysis_class = every analysis-class event in the span after gtselect and gtmktime (all_events is its old name); p_min_photons = photons with P > p_min (the light-curve scripts of that analysis, which used p0 = 0.01)."
         },
         "parents_per_decade": {
           "type": "number",
