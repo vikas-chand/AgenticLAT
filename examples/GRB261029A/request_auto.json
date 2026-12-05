@@ -25,7 +25,8 @@
         0,
         30000
       ]
-    }
+    },
+    "exposure": "cube"
   },
   "gate": "human",
   "evolution": {

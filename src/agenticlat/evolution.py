@@ -666,7 +666,7 @@ def run(req, out, t0_met=None, t0_source=None):
         ax.errorbar(pmid, pre[fcol], yerr=pre[ecol], xerr=[pmid - [a for a, _ in pm], [b for _, b in pm] - pmid],
                     fmt='o', mfc='white', color='0.5', ms=5, elinewidth=0.9, label='before the peak (not fitted)')
     ax.errorbar(mid, F, yerr=E, xerr=[mid - t0s, t1s - mid], fmt='o', ms=5, color=style.COLORS['agent'],
-                elinewidth=1.0, label='AgenticLAT (fitted)', zorder=5)
+                elinewidth=1.0, label='LATENT (fitted)', zorder=5)
     tt = np.geomspace(t0s[0], t1s[-1], 400)
     tref = res['t_ref']
     pl = res['PL']

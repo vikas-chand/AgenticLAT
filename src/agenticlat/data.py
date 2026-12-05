@@ -143,7 +143,9 @@ def check(req):
                     # abort with "RoiCuts::sortCuts" (found 26 Nov: a 0.0003 deg offset between 12 deg cones).
                     add('refuse', 'roi', f'file ROI {crad} deg centred {sep:.4f} deg away: a {short:.4f} deg sliver of the '
                         f'{an["roi_deg"]} deg ROI lies outside the file, and gtexpmap cannot handle partly overlapping '
-                        f'cones; use the file ROI centre as the position, or a ROI of at most {crad - sep:.4f} deg')
+                        + (f'cones; use the file ROI centre as the position, or a ROI of at most {crad - sep:.4f} deg'
+                           if crad - sep > 0 else 'cones; the request position lies outside the file ROI: check the '
+                           'position (sign of the declination, units) or use the file ROI centre'))
                 else:
                     add('ok', 'roi', f'file ROI {crad} deg, centre {sep:.3f} deg from the request position')
         if ene:

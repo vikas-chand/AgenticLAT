@@ -54,7 +54,7 @@ def _windows(out, include_helpers=False):
 
 def _comparison_block(ref_info, cmp_rows):
     """Comparison medians with a denominator per metric (3rd v3 review, F10): TS over all paired windows; flux only over
-    windows that are a detection in both analyses; index only where the agent fitted the index freely. A median ratio
+    windows that are a detection in both analyses; index only where the agent fitted the index freely and not at a limit. A median ratio
     is an offset, not an accuracy: the 16th-84th percentile range is given beside it."""
     def stats(vals):
         v = np.asarray([x for x in vals if np.isfinite(x)], float)
@@ -64,7 +64,8 @@ def _comparison_block(ref_info, cmp_rows):
     ts_m, ts_r, n_ts = stats([c['TS_ratio'] for c in cmp_rows])
     fl_m, fl_r, n_fl = stats([c['flux_ratio'] for c in cmp_rows
                               if not c.get('agent_upper_limit') and not c.get('ref_upper_limit')])
-    idx = [abs(c['index_diff_sigma']) for c in cmp_rows if c['index_free'] and np.isfinite(c['index_diff_sigma'])]
+    idx = [abs(c['index_diff_sigma']) for c in cmp_rows
+           if c['index_free'] and not c.get('index_at_bound') and np.isfinite(c['index_diff_sigma'])]
     return dict(reference=ref_info.get('label'), n_matched=len(cmp_rows),
                 median_TS_ratio=ts_m, TS_ratio_16_84=ts_r, n_TS=n_ts,
                 median_flux_ratio=fl_m, flux_ratio_16_84=fl_r, n_flux=n_fl,
@@ -270,7 +271,7 @@ def run(req, out, run_status=None, stages=None):
                          ecolor=style.COLORS['ul'], elinewidth=1.0, label=f'agent 95% UL (TS < {an["ts_detect"]:g})')
         else:
             ax1.errorbar(xs[:, 0], [r[fcol] for r in group], xerr=xerr, yerr=[r[ecol] for r in group], fmt='o',
-                         ms=5, color=style.COLORS['agent'], elinewidth=1.0, capsize=0, label='AgenticLAT', zorder=5)
+                         ms=5, color=style.COLORS['agent'], elinewidth=1.0, capsize=0, label='LATENT', zorder=5)
             for sel, kw, lab in (
                     (lambda r: r['index_free'] and not r['index_at_bound'], dict(fmt='o'), None),
                     (lambda r: r['index_free'] and r['index_at_bound'], dict(fmt='o', mfc='white'), 'index at fit limit'),
@@ -314,7 +315,7 @@ def run(req, out, run_status=None, stages=None):
         axs[0].set_xlim(lim)
         axs[0].set_ylim(lim)
         axs[0].set_xlabel('TS (reference)')
-        axs[0].set_ylabel('TS (AgenticLAT)')
+        axs[0].set_ylabel('TS (LATENT)')
         xs = np.array([_xpos(c['t0'], c['t1'])[0] for c in cmp_rows])
         for ax, key, ylab, ref_line in ((axs[1], 'flux_ratio', 'Flux ratio (agent / reference)', 1.0),
                                         (axs[2], 'index_diff_sigma', r'$\Delta$ index / $\sigma$', 0.0)):
@@ -330,7 +331,7 @@ def run(req, out, run_status=None, stages=None):
             ax.set_xscale('log')
             ax.set_xlabel(r'$t - T_0$ [s]')
             ax.set_ylabel(ylab)
-        fig.suptitle(f"{ev['name']}: AgenticLAT vs {ref_info.get('label', 'reference')}", fontsize=15, y=1.02)
+        fig.suptitle(f"{ev['name']}: LATENT vs {ref_info.get('label', 'reference')}", fontsize=15, y=1.02)
         figC = style.save_fig(fig, str(rep / 'fig_agent_vs_reference'))
 
     # ---- contract response (photons and evolution are folded in when they exist)
@@ -453,7 +454,8 @@ def run(req, out, run_status=None, stages=None):
         comparison=_comparison_block(ref_info, cmp_rows),
         warnings=[f"{r['name']}: {r['warnings']}" for r in rows if r['warnings']]
         + ([f"{sum(r['short_window'] for r in rows)} windows are shorter than one {cadence:.0f}-s row of the spacecraft "
-            f"file: their exposure may be off by up to ~27% (use a 1-s pointing file, data.ft2_fine)"]
+            f"file: their fluxes are sensitive to the spacecraft-file cadence (in the GRB 260226A test, fluxes from a "
+            f"30-s file differed by up to 27% from the 1-s reference); use a 1-s pointing file (data.ft2_fine)"]
            if cadence > 2 and any(r['short_window'] for r in rows) else [])
         + ([f"{len(flips)} window(s) change between detection and upper limit when the isotropic normalisation is "
             f"constrained (TS vs TS_bkg_constrained): {', '.join(flips)}"] if flips else [])

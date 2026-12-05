@@ -105,6 +105,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         weekly = _find(data_root, bn, 'gll_1s_weekly_{bn}.fits')   # 1-s rows cut from the HEASARC weekly files
         if weekly:                                           # (PI 5 Dec 2026): the only spacecraft file then
             ft2, pt = weekly, None
+        expo = 'cube' if weekly else None   # 1-s rows over long spans make direct FT2 integration far too slow; the
+        # livetime cube agrees with direct integration within 1% for 1-s pointing (exposure test; PI 5 Dec 2026)
         if pt and ft2 and Path(ft2).name.startswith('L'):    # data-server 30-s file + 1-s file: stitch them
             with fits.open(ft2) as hc, fits.open(pt) as hf:
                 c_end, f_end = float(hc['SC_DATA'].data['STOP'].max()), float(hf['SC_DATA'].data['STOP'].max())
@@ -138,6 +140,8 @@ def make_requests(catalog_csv, data_root, out_dir, bns=None, catalog_xml=None):
         if pt and not stitched:
             data['ft2_fine'] = str(Path(pt).resolve())
         an_common = dict(irf_key=irf_key, **(dict(catalog_xml=catalog_xml) if catalog_xml else {}))
+        if expo:
+            an_common['exposure'] = expo
         if limb:   # burst near the Earth's limb at trigger: photon zenith cut with the same cut in the livetime cube
             an_common.update(roicut=False, exposure='cube')
         # catalog windows
