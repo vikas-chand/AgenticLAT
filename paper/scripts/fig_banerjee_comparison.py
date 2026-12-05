@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Paper Fig. 6 (v10): GRB 260226A in the 14 bins of Banerjee et al. (2026, Table S1): LATENT against the paper.
 
-Reads runs/v8/Banerjee_bins/report/comparison.ecsv (made by the engine from the run's fits and
+Reads runs/v10/Banerjee_bins/report/comparison.ecsv (made by the engine from the run's fits and
 examples/Banerjee2026_GRB260226A/reference.ecsv; times in s from T0_MET 793795080.958, the GBM trigger, which is also
 Banerjee et al.'s T0) and summary.json (T0, comparison block, index_fixed, index_at_bound).
 
@@ -13,8 +13,9 @@ commit):
   * right: index_diff_sigma at the same x, grey band +-1, dashed line at 0; bins whose index is fixed have no value.
 Changed: the bin whose LATENT index sits at the fit limit (index_at_bound, S1_09) is an open marker, because the text
 leaves it out of the index statistic; PlotHelper style at print size; no title.
-Writes paper/figures/v10/fig_banerjee_comparison.pdf/.png, then checks the plotted values.
+Writes paper/figures/v13/fig_banerjee_comparison.pdf/.png, then checks the plotted values.
 Run: /Users/salim/anaconda3/bin/python3 paper/scripts/fig_banerjee_comparison.py
+v13 (6 Dec 2026): input moved from runs/v8 to the final run runs/v10/Banerjee_bins (engine 082c1ae), output to figures/v13.
 """
 import math
 
@@ -24,7 +25,8 @@ import latent_figstyle as S
 from lightcurve_panels import plain_log_ticks
 
 plt = S.plt
-RUN = S.ROOT / 'runs/v8/Banerjee_bins'
+S.OUTDIR = '../figures/v13'                      # v13 (final runs): savefig() reads the module value at call time
+RUN = S.ROOT / 'runs/v10/Banerjee_bins'
 STEM = 'fig_banerjee_comparison'
 WIDTH = 0.9 * S.TEXT_W                        # \includegraphics[width=0.9\textwidth]
 

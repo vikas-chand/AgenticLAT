@@ -3,13 +3,15 @@
 position from the LAT GRB catalog, no windows in the request). Adapted from the v10 light-curve script of the earlier
 automatic example (same lightcurve_panels.py and value checks).
 
-Reads runs/pilot_v8/bn130427324_auto/report/lightcurve.ecsv (T0_MET 388741629.42, the catalogue trigger time:
+Reads runs/pilot_v10/bn130427324_auto/report/lightcurve.ecsv (T0_MET 388741629.42, the catalogue trigger time:
 summary.json timing.T0_source event.t0_met, request event.t0_source FERMILGRB trigger_met), summary.json
 (headline.max_energy_photon: the highest-energy photon with P > 0.9) and prepare/prepare_summary.json
 (gtis_relative_s: the good-time intervals). Plots what the engine's Fig A plots (see lightcurve_panels.py), shades the
 intervals without good time inside the requested span and marks the arrival of the highest-energy photon.
 Writes paper/figures/v13/fig_130427A_auto_lightcurve.pdf/.png, then checks the plotted values.
 Run: /Users/salim/anaconda3/bin/python3 paper/scripts/fig_130427A_auto_lightcurve.py
+v13 (6 Dec 2026): input moved from runs/pilot_v8 to the final run runs/pilot_v10/bn130427324_auto and its request
+runs/pilot_requests_v10/bn130427324_auto.json (engine 082c1ae).
 """
 import numpy as np
 
@@ -17,9 +19,9 @@ import lightcurve_panels as L
 import latent_figstyle as S
 
 S.OUTDIR = '../figures/v13'                      # savefig() reads the module value at call time
-RUN = S.ROOT / 'runs/pilot_v8/bn130427324_auto'
+RUN = S.ROOT / 'runs/pilot_v10/bn130427324_auto'
 STEM = 'fig_130427A_auto_lightcurve'
-REQ = S.ROOT / 'runs/pilot_v8/requests/bn130427324_auto.json'
+REQ = S.ROOT / 'runs/pilot_requests_v10/bn130427324_auto.json'
 
 span_end = float(S.read_json(REQ)['analysis']['binning']['span'][1])    # 42239.39 s, the end of the event file
 XMIN, XMAX = 0.1, span_end

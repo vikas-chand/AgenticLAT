@@ -23,11 +23,12 @@ What is plotted reproduces the engine's Fig A (src/agenticlat/report.py) for (a)
 (src/agenticlat/evolution.py run()) for (a), (c) and (d), with the styling of the two v10 scripts it replaces
 (PlotHelper plot_style.py via latent_figstyle.py; NPP-proposal palette and sizes): see their docstrings.
 
-Reads runs/v8/GRB260226A_auto/: summary.json, report/lightcurve.ecsv, report/evolution.json,
+Reads runs/v10/GRB260226A_auto/: summary.json, report/lightcurve.ecsv, report/evolution.json,
 report/soft_component.json, report/photons_summary.json, prepare/prepare_summary.json.
-Writes paper/figures/v12/fig_260226A_lightcurve_decay.pdf/.png, then checks the plotted values against the run
+Writes paper/figures/v13/fig_260226A_lightcurve_decay.pdf/.png, then checks the plotted values against the run
 products (read again with the csv module and json, not astropy) and exits 1 on a failure.
 Run: /Users/salim/anaconda3/bin/python3 paper/scripts/fig_260226A_lightcurve_decay.py
+v13 (6 Dec 2026): input moved from runs/v8 to the final run runs/v10/GRB260226A_auto (engine 082c1ae), output to figures/v13.
 """
 import sys
 
@@ -42,9 +43,9 @@ sys.path.insert(0, str(S.ROOT / 'src'))
 from agenticlat.evolution import _avg, _bpl, _pl, good_pieces  # noqa: E402  (engine model functions, read-only use)
 
 plt = S.plt
-RUN = S.ROOT / 'runs/v8/GRB260226A_auto'
+RUN = S.ROOT / 'runs/v10/GRB260226A_auto'
 STEM = 'fig_260226A_lightcurve_decay'
-OUTDIR = '../figures/v12'
+OUTDIR = '../figures/v13'
 WIDTH = S.TEXT_W                              # \includegraphics[width=\textwidth] in a figure*
 HEIGHT = 3.75
 XLIM = (12.0, 1500.0)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Supplement Fig. S1 (v10): photon energy against time for the automatic GRB 260226A run, coloured by P.
 
-Reads runs/v8/GRB260226A_auto/report/photons.ecsv (t in s from T0_MET 793795080.000, the rounded trigger time of the
+Reads runs/v10/GRB260226A_auto/report/photons.ecsv (t in s from T0_MET 793795080.000, the rounded trigger time of the
 event file; energy_MeV; P_GRB from gtsrcprob with each bin's best-fit model) and report/photons_summary.json
 (max_energy: the highest-energy photon with P > 0.9).
 
@@ -10,8 +10,9 @@ photons with P < 0.1 in light grey (none in this run, so the legend does not nam
 photon with P > p_min = 0.9; log axes, energy in GeV; headroom above the photons for the legend.
 Changed: PlotHelper style at print size, colour-bar label above the bar (style guide 14l), no title, no numbers in the
 legend (they are in the main text, Sect. 6.2).
-Writes paper/figures/v10/fig_260226A_auto_photons.pdf/.png, then checks the plotted values.
+Writes paper/figures/v13/fig_260226A_auto_photons.pdf/.png, then checks the plotted values.
 Run: /Users/salim/anaconda3/bin/python3 paper/scripts/fig_260226A_auto_photons.py
+v13 (6 Dec 2026): input moved from runs/v8 to the final run runs/v10/GRB260226A_auto (engine 082c1ae), output to figures/v13.
 """
 import numpy as np
 from matplotlib.lines import Line2D
@@ -20,7 +21,8 @@ import latent_figstyle as S
 from lightcurve_panels import plain_log_ticks
 
 plt = S.plt
-RUN = S.ROOT / 'runs/v8/GRB260226A_auto'
+S.OUTDIR = '../figures/v13'                      # v13 (final runs): savefig() reads the module value at call time
+RUN = S.ROOT / 'runs/v10/GRB260226A_auto'
 STEM = 'fig_260226A_auto_photons'
 
 
