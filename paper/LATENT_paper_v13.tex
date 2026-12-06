@@ -684,8 +684,8 @@ replayability, and grades such work by provenance, reproducibility, openness, ov
 \sw{verify} re-hashes every product, the engine gives identical results on repeated runs, planted faults test the
 checks, executable checks enforce the skill files, and the code and agent instructions are public. Because LATENT
 runs a fixed analysis rather than writing new code, it adds four safeguards: the deterministic engine computes
-every reported number, the data check refuses requests inconsistent with the data, the Stop hook makes the coding
-agent verify products before quoting them, and a bounded run sets aside a failed step and reports it to the
+every reported number, the data check refuses requests inconsistent with the data, the Stop hook sends the coding
+agent back once to run \sw{verify} when it quotes numbers from a run it has neither made nor verified, and a bounded run sets aside a failed step and reports it to the
 researcher with a request for action.}
 % src: Barnes 2026, arXiv:2611.23334 (local PDF ~/Downloads/Barnes_2026_arXiv2611.23334.pdf), Sect. 3 'The PROOF
 % Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
@@ -937,8 +937,8 @@ the softening of the fitted indices (Appendix~\ref{sup:index}). No simulated set
 $\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a tail probability of $p\approx0.01$, the
 smallest resolvable with 100 simulations (95\% upper bound 0.03). \sw{BrokenPowerLaw2} reached its observed value of
 4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index, but almost all of
-these harden above the break, the curvature that index evolution produces; only one, under the steady null, softens
-as the observed spectrum does. Neither null therefore reproduces the observed softening, which the cutoff describes.
+these harden above the break, the curvature that index evolution produces. Only one simulation, under the steady
+null, reached the observed value while softening as the data do, and none under the evolving null.
 The cutoff remains a preference rather than a detection, and it lies below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
 % v13 restructure: paragraph replaced by the PI's wording of 5 Dec on the round-3 simulations (calibrated preference)
 % PI 5 Dec (later): BPL sentence corrected: simulated BPLs reaching TS_curv >= 4.42 that also soften above the break
@@ -1002,7 +1002,8 @@ the median TS ratio to 1.35, so TS depends on the background treatment by tens o
 % way); examples/Banerjee2026_GRB260226A/reference.ecsv (meta: fixed normalisations)
 
 \chg{From a request that named only the span 0--2500\,s, LATENT built 24 bins of at least 10 photons with $P>0.9$, all
-detections (Figure~\ref{fig:260226}). After the peak the flux decay prefers a BPL with $\alpha_1=7.61\pmud{0.92}{1.19}$,
+detections (Figure~\ref{fig:260226}). Window times count from MET 793795080.000, the
+rounded trigger time of the event file, 0.958\,s before the GBM trigger, which is the origin of the decay fit. After the peak the flux decay prefers a BPL with $\alpha_1=7.61\pmud{0.92}{1.19}$,
 a break at $32.9\pmud{2.9}{1.4}$\,s and $\alpha_2=1.633\pmud{0.078}{0.101}$. Shifting $T_0$ from $-11.3$ to $+20.4$\,s
 moves $\alpha_1$ from 9.5 to 1.8 but keeps $\alpha_2$ between 1.27 and 1.73 (Figure~\ref{fig:260226}(d);
 Table~\ref{tab:decay} compares three binnings). The soft-spectrum screen flagged nine bins between 23.6 and 65.5\,s with a
@@ -1291,10 +1292,12 @@ asymptotic likelihood-ratio intervals remains untested. We have not tested upper
 simulations the fitted indices were about 0.15 softer than generated; we apply no correction. The
 soft-spectrum screen yields candidates at a conditional null rate that depends on the bins, not detections
 of physical components. \chg{Localization starts once at the input position and takes statistical radii from
-the paraboloid fit of \sw{gtfindsrc}, without special handling near the celestial poles. Our check compares the TS drop at the
-requested position with the drop that the radius predicts. The two agree within a factor of 3 in all 24 runs in
-which \sw{gtfindsrc} moved from the requested position; in the other five, all with catalogue positions, it stayed
-there, so the check holds trivially.}
+the paraboloid fit of \sw{gtfindsrc}, without special handling near the celestial poles. Our check flags a radius only when the
+requested position lies outside the 90\% radius and the radius predicts there a TS drop more than three times the
+observed one (or more than 3, if the observed drop is smaller). It flagged none of the 24 runs in which
+\sw{gtfindsrc} moved from the requested position; in the other five, all with catalogue positions, \sw{gtfindsrc}
+stayed there, so the check holds trivially. The check is one-sided: an observed drop larger than predicted, as for
+GRB~190114C, does not flag the radius.}
 % src: runs/pilot_v10/localization_consistency.json (29 rows; offset_deg 0 in runs/v10/bn180720598_catalog and
 % runs/pilot_v10/bn{090510016,130427324,140402007,180720598}_catalog; all 29 parabolic at factor 3) Coverage against precise counterparts remains
 untested.
@@ -1368,8 +1371,9 @@ Astropy \citep{2022ApJ...935..167A} and Matplotlib. The LAT data are public.
 
 \section*{Use of AI}
 Claude Code (Anthropic) and Codex (OpenAI) assisted with the code, the analysis runs and the drafting, and ChatGPT
-(OpenAI) with reviewing the manuscript. The authors made all method decisions, verified every number and reference,
-and take full responsibility for this article.
+(OpenAI) with rewriting and reviewing the manuscript. The authors made all method decisions, checked the reported
+numbers against the run products and the references against ADS, and take full responsibility for this article.
+% PI 6 Dec 2026: ChatGPT's role named as rewriting and reviewing (ChatGPT v13 review; AAS asks for the actual role).
 % src: AAS author guidelines for AI/LLM use (journals.aas.org/author-llm-guidelines, posted 9 Sep 2026): tool and
 % purpose; no AI authorship; authors responsible. Text set by the PI on 5 Dec (v11). Roles behind it (v10 statement):
 % paper/FermiLATAgent_paper_v2.tex (Use of AI); git log 0cfe2b7 (Codex build A); notes/codex/ (Codex reports);
