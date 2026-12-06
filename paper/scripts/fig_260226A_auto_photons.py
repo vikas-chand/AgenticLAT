@@ -48,7 +48,7 @@ def main():
     ax.set_ylim(0.085, 4.0)
     plain_log_ticks(ax.xaxis, [20, 50, 100, 200, 500, 1000])
     plain_log_ticks(ax.yaxis, [0.1, 0.2, 0.5, 1, 2])
-    ax.set_xlabel(r'Time since $T_0$ (s)')
+    ax.set_xlabel('Time since the window origin (s)')
     ax.set_ylabel('Photon energy (GeV)')
     cb = fig.colorbar(H['hi'], ax=ax, pad=0.015, aspect=22, fraction=0.06)
     cb.ax.set_title(r'$P$', fontsize=plt.rcParams['axes.labelsize'], pad=S.pt(6))
