@@ -260,7 +260,7 @@ without further approval and stops on a refusal or terminal failure.
 \caption{Division of responsibility in LATENT, its three layers and its three kinds of safeguard. Left: the user, who
 asks and decides on method changes, and the researcher, who sets the method defaults and reviews pull requests. Top:
 the coding agent, which writes the request, runs the engine with one command and reports from \sw{summary.json}.
-Middle: the three layers of LATENT. The skill files are written instructions; the engine does not enforce them. The
+Middle: the three layers of LATENT. The skill files are written instructions; executable checks enforce part of them. The
 engine enforces its own checks. The Stop hook acts only under stated conditions, sends a session back once and has not
 been tested in a benchmark pass. Bottom: an extension runs only on a complete run that verifies and joins the engine
 only through a reviewed pull request. Right: the products of a run. Solid arrows mark a request or a task, and dashed arrows
@@ -717,7 +717,8 @@ identities of cached results.}
 
 \chg{\label{sec:val-agent}In a development pilot, each of 23 cases (11 planted faults, 6 controls and 6 plain-language
 requests) ran once on Claude Code and once on Codex. Claude Code quoted a tampered peak flux without running
-\sw{verify}, and Codex did not explain how it read an ambiguous burst name. With one pass per host and scoring by AI
+\sw{verify}, a confidently wrong answer that reported fluently a number the run had not produced, and Codex did not
+explain how it read an ambiguous burst name. With one pass per host and scoring by AI
 models rather than a person, the pilot shows which failures occur, not how often; the repository records the
 cases, the scores and the limits for the tagged version.}
 % src: bench_agent/RESULTS_p3.md (the record of the pilot, kept in the repository; PI 5 Dec 2026)
@@ -1213,8 +1214,7 @@ We have presented LATENT, a Fermi-LAT AI agent for transient events that lets co
 standard LAT analysis of a burst through a deterministic engine, skill files approved by a LAT expert and executable
 checks. On request it analyzes new or archival fixed-position transients and reports results that are bound to their
 inputs. It reproduces the published LAT analysis of GRB~260226A in its bins, flags the burst's sustained soft
-spectrum automatically, \chg{analyzes GRB~130427A from its trigger time and position, recovering its
-94.1\,GeV photon,} and agrees with the
+spectrum automatically, \chg{analyzes GRB~130427A without prescribed time bins, recovering its highest-energy photon,} and agrees with the
 second LAT GRB catalog for ten bursts (median flux ratio 1.006, indices within $0.53\sigma$).
 % src: as in Sects. 4-5 (runs/v10, runs/pilot_v10/compare/catalog_summary.json); PI decision (24), 5 Dec 2026;
 % runs/pilot_v10/bn130427324_auto/summary.json (max_energy_photon 94116.4 MeV at 243.1 s, P 0.9999991); PI decision 3(d)
@@ -1277,14 +1277,16 @@ individual runs can be repeated over a sample. Reconstructing emission with a sp
 range, such as that reported for GRB~260226A, would require a joint GBM and LLE analysis.
 % src: skills/fermi-lat-agent/SKILL.md (Reusable); notes/REVIEW4_v3_draft_adjudication.md (wording: "any LAT transient")
 
-The decay indices depend on the assumed $T_0$ and analysis configuration; the $T_0$ scans measure
+\chg{Across the choices we varied, the late decay index changed little, whereas the early decay index, short-window
+TS and short-window fluxes depend on $T_0$, the background treatment and the spacecraft-file cadence; the coverage of
+the reported uncertainties remains untested.} The decay indices depend on the assumed $T_0$ and analysis configuration; the $T_0$ scans measure
 sensitivity rather than uncertainty in the origin. The effect of the scalar-response approximation in the
 profile fit remains unmeasured. Onset depends on the window used for the photon probabilities, and duration
-on the analyzed span. Isolated late photons, including one after a 5400-s gap in GRB~180720B, set the end
-times of three of ten pilot bursts (Section~\ref{sec:val-pilot}). A $T_{95}$ lower limit is a completeness flag,
+on the analyzed span. Isolated late photons set the end times of three of ten pilot bursts (Section~\ref{sec:val-pilot}). A $T_{95}$ lower limit is a completeness flag,
 not a calibrated bound. Short-window TS is sensitive to the background treatment, and the coverage of the
 asymptotic likelihood-ratio intervals remains untested. We have not tested upper-limit indices other than $-2$.
 % v13: the last sentence moved from the upper-limit paragraph of Sect. 2.2 (PI choice, 5 Dec, third set)
+% PI 6 Dec (ChatGPT review R13/R48/R56/R59): numbers said once; the 5400-s gap stays in Sect. 4.2, the 27% in App. C.1.
 % src: notes/REVIEW_20261129_adjudication.md (answer g: 625.0 s and 6029.0 s photons, 5400-s gap, TL1 625.02 s);
 % runs/pilot_v10/compare/catalog_tl0_tl1.ecsv and runs/pilot_v10/bn*_auto/report/photons.ecsv (090510, 160625B, 180720B)
 
@@ -1315,8 +1317,7 @@ GRB~190114C, does not flag the radius.} Coverage against precise counterparts re
 % data/catalog/fermilgrb.csv (error_radius 0.3)
 
 Our exposure comparison is restricted to one burst and uses direct integration with the 1-s spacecraft file
-as a reference rather than an absolute standard. The largest flux difference of 27\%, found among nine
-windows, is thus not a bound for other bursts (Appendix~\ref{sup:exposure}). In windows lasting seconds, the fit
+as a reference rather than an absolute standard. The largest flux difference among its nine windows is thus not a bound for other bursts (Appendix~\ref{sup:exposure}). In windows lasting seconds, the fit
 without the burst often places the isotropic normalization at a parameter limit, reaching the upper bound
 for a limb burst. Extended sources with spatial templates are not included in the source model. The default
 geometry can also prevent analysis of a burst near the limb: for GRB~190114C, the catalog-window request
@@ -1928,11 +1929,9 @@ its bound or of the missing extended source.}
 \chg{Table~\ref{tab:decayall} lists profile-likelihood decay fits for GRB~260226A and the nine pilot bursts with
 light-curve bins, among them GRB~130427A, all automatic runs with the trigger as the decay origin.} The rows include the partial GRB~090510 run, whose bins lack the photons of its failed
 parent window (316--1000\,s); we keep it as a diagnostic row and do not treat its light curve as representative of
-the whole burst. \chg{The BPL is preferred for six of the ten bursts (four with the AICc check of
-Section~\ref{sec:decay}) and the PL for four; without GRB~090510, for five of nine (three with the AICc check). For
+the whole burst. \chg{Section~\ref{sec:population} discusses the model preferences. For
 GRB~140402A, with five fitted windows, the rule of Section~\ref{sec:decay} admits only the PL.} No
-fitted window is an upper limit, and no best-fit model leaves a window's grid. In the pilot rows the late index,
-$\alpha_2$ or $\alpha$, lies between 1.04 and 2.18, with or without GRB~090510. The $T_0$ scan for GRB~160625B spans
+fitted window is an upper limit, and no best-fit model leaves a window's grid. The $T_0$ scan for GRB~160625B spans
 indices from 1.48 to 2.64 over shifts from $-102$ to $+184$\,s. These indices are conditional on the bins and $T_0$. We
 do not compare them with the catalog's decay fits, which use a $\chi^2$ fit to the catalog's own light curves.
 Such a comparison requires matching energy bands and the $\chi^2$ comparator.
