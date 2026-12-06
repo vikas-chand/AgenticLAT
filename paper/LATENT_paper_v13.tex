@@ -76,7 +76,7 @@
 \newif\iftodo \todotrue
 \newcommand{\todo}[1]{\iftodo\textcolor{red}{\textbf{[TODO: #1]}}\fi}
 % \tbu marks a number that a coming rerun will set (see the header). \finaltrue prints it as plain text.
-\newif\iffinal \finaltrue
+\newif\iffinal \finalfalse
 \newcommand{\tbu}[1]{\iffinal#1\else\textcolor{orange}{#1\textsuperscript{[v8]}}\fi}
 % \chg marks text approved in the PI's paragraph-wise read (5 Dec 2026); blue in drafts, black with \finaltrue.
 \newcommand{\chg}[1]{\iffinal#1\else\textcolor{blue}{#1}\fi}

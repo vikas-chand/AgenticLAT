@@ -145,15 +145,14 @@
 \foreach \col/\ic/\txt/\yy in {
   cA/\faFileCode/{\sw{summary.json}\\products,\\checksums}/-18.6,
   cB/\faTable/{tables: light\\curve and\\photons}/-33.6,
-  cC/\faChartLine/{figures of\\the run}/-45.4,
-  cD/\faFilePdf/{report (PDF),\\stamped by a\\second AI}/-67.6,
+  cC/\faChartLine/{figures of\\the run}/-47.3,
+  cD/\faFilePdf/{report (PDF),\\stamped by a\\second AI}/-62.3,
   cG/\faPuzzlePiece/{extension\\results, own\\folder}/-77.3}{
   \node[inner sep=0pt,font=\fic,text=\col] at (\oL+3.3,\yy) {\ic};
   \node[anchor=west,inner sep=0pt,align=left,font=\fl,text=ink] at (\oL+6.3,\yy) {\txt};
 }
-% light-curve thumbnail under "figures of the run"; the stamped event report (PDF) below it (PI, 6 Dec 2026) (PI, 5 Dec 2026; paper/scripts/fig_arch_thumbnail.py)
-\node[inner sep=0pt] at ({(\oL+\oR)/2+0.9},-55.9) {\includegraphics[width=20mm]{thumb_lightcurve.pdf}};
-\foreach \yy in {-26.6,-40.7,-62.4,-72.9}{
+% PI 6 Dec 2026: the light-curve thumbnail removed; the stamped event report (PDF) has its own item
+\foreach \yy in {-26.6,-40.7,-54.6,-70.0}{
   \draw[black!18,line width=0.4pt,dash pattern=on 0.8pt off 0.8pt] (\oL+1.4,\yy) -- (\oR-1.4,\yy);}
 
 % ================= arrows =================
@@ -172,7 +171,7 @@
 \draw[res] (119.6,\bT) -- (119.6,\aB);
 \node[alab,anchor=west] at (120.6,-24.7) {exit code, summary};
 % engine -> products
-\draw[res] (\eR,-45.4) -- (\oL,-45.4);
+\draw[res] (\eR,-47.3) -- (\oL,-47.3);
 % coding agent writes an extension (left channel); extensions run only on a verified run
 \draw[req] (37.6,\aB) -- (37.6,\xT);
 \node[alab,rotate=90,anchor=south] at (36.7,-44.1) {writes};
