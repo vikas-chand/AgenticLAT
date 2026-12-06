@@ -153,6 +153,9 @@ def main(argv=None):
     # ---- channel: ADS (refereed papers, e-prints, and the GCN circulars ADS indexes)
     try:
         import ads_sweep
+        # Only this repository's token (ADS_DEV_KEY in the environment or AgenticLAT/.env): the vendored tool's fallback
+        # list names another project's .env, which LATENT must never read (PI rule: no credentials from other projects).
+        ads_sweep.ENVS = []
         if not os.environ.get('ADS_DEV_KEY') and (REPO / '.env').is_file():
             for line in (REPO / '.env').read_text().splitlines():
                 if line.strip().startswith('ADS_DEV_KEY'):
