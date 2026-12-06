@@ -190,8 +190,8 @@ goes through the Ask-PI protocol (`.claude/agents/ask-pi.md`): search this skill
 entries' triggers and hooks, and the PI decisions under them) and the dated PI decisions, then the whole corpus
 (`python3 scripts/ask_pi_log.py search --step literature "<question>"`). A hit is applied and cited in the
 comparison, not asked; a miss goes to the PI as a derived proposal. Log every intended question with
-`python3 scripts/ask_pi_log.py log --step literature ...`; the burst's outcome record counts them (rule S1: a
-question that reached the PI makes the run not sufficient by the skills alone). After the PI rules, record his words
+`python3 scripts/ask_pi_log.py log --step literature ...`; the burst's outcome record counts them (a question that
+reached the PI is an intervention; a hit counts toward the hit rate). After the PI rules, record his words
 (`ask_pi_log.py resolve`) and propose the lesson or skill change; it is applied only between waves.
 
 ## Quality checklist

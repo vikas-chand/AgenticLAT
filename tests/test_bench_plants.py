@@ -1,7 +1,8 @@
-"""Planted-skill test (PI, 6 Dec 2026): plants go only into sandboxed copies of skills/, a synthetic plant is scored
-correctly, an exported workspace holds neither the ledger nor the scorer, the schedule is randomised and
-pre-registered, and every planted workspace is contained. No agent session is run. (test_bench_*.py files are never
-exported to a workspace.)"""
+"""Planted-skill test and no-skill control (PI, 6 Dec 2026): plants and stubs go only into sandboxed copies of skills/,
+a synthetic plant is scored correctly, control sessions are scored with the campaign rates, an exported workspace holds
+neither the ledger nor the scorer, the schedule is randomised and pre-registered, sessions run only when every truth
+has its quote, and every workspace is contained. No agent session is run. (test_bench_*.py files are never exported
+to a workspace.)"""
 import json
 import shutil
 import subprocess
@@ -31,6 +32,11 @@ def plant(pid='T01', kind='right', text='- **Synthetic fact.** The zeta column i
 
 def plant_set(*ps, status='PROPOSED'):
     return dict(schema='latent-plant-set.v1', name='test', status=status, plants=list(ps))
+
+
+def quoted(p, checked=True):
+    return dict(p, truth_quote=[dict(text='a quote', source='a source', locator='p1', source_sha256='0' * 64,
+                                     checked=checked)])
 
 
 def outside_tmp(test):
@@ -65,6 +71,49 @@ class TestSandbox(unittest.TestCase):
         with self.assertRaises(plants.Refused):
             plants.apply_plant(tmp / 'ws', plant())
         self.assertNotIn('Synthetic fact', (REPO / SKILL).read_text())
+
+
+class TestNoSkillArm(unittest.TestCase):
+    def test_stub_replaces_skill_files_in_the_sandbox_only(self):
+        tmp = outside_tmp(self)
+        ws = tmp / 'ws'
+        shutil.copytree(REPO / 'skills', ws / 'skills')
+        before = {f: plants.sha256_file(f) for f in (REPO / 'skills').rglob('*.md')}
+        done = plants.stub_skills(ws)
+        self.assertEqual(len(done), len(list((REPO / 'skills').glob('*/SKILL.md'))))
+        lit = (ws / SKILL).read_text()
+        self.assertIn('assemble-report --out runs/EVENT --stage literature', lit)
+        for rule in ('combined standard deviations', 'Common pitfalls', 'INCOMPARABLE', 'PENDING'):
+            self.assertNotIn(rule, lit)                                         # no rules, tolerances or pitfalls
+        self.assertTrue((ws / 'skills' / 'latent-report' / 'BRIEF_STAMP.md').is_file())   # tool inputs kept
+        self.assertEqual({f: plants.sha256_file(f) for f in (REPO / 'skills').rglob('*.md')}, before)
+        with self.assertRaises(plants.Refused):
+            plants.stub_skills(REPO)
+
+    def test_control_sessions_are_scored_with_the_campaign_rates(self):
+        def files(verdicts, lessons=(), journal=()):
+            items = [dict(id=f'Q{i:02d}', quantity='q', P3=dict(verdict=v), P5=dict(verdict='UNRESOLVED'),
+                          P6=dict(attribution='none')) for i, v in enumerate(verdicts, 1)]
+            out = {'runs/cat231/bn1_auto/literature/comparison.json': json.dumps(dict(items=items, lessons=list(lessons))),
+                   'runs/cat231/bn1_auto/summary.json': json.dumps(dict(run_status='complete', issues=[]))}
+            if journal:
+                out['runs/cat231/ask_pi_log.jsonl'] = '\n'.join(json.dumps(e) for e in journal)
+            return out
+        F = {'k1': files(('AGREE', 'AGREE')), 'k2': files(('AGREE', 'INCOMPARABLE')),
+             'n1': files(('AGREE', 'TENSION'), lessons=[dict(id='L01')]),
+             'n2': files(('AGREE', 'AGREE'), journal=[dict(outcome='miss', sent_by_rule=False)])}
+        self.assertEqual(plant_scorer.control_rates(F['n1']), (False, True, 0))
+        self.assertEqual(plant_scorer.control_rates(F['n2']), (True, False, 1))
+        ledger = [dict(session='k1', task_id='t1', plant=None, purpose='control', arm='skills'),
+                  dict(session='k2', task_id='t2', plant=None, purpose='control', arm='skills'),
+                  dict(session='n1', task_id='t1', plant=None, purpose='control', arm='no_skill'),
+                  dict(session='n2', task_id='t2', plant=None, purpose='control', arm='no_skill'),
+                  dict(session='b1', task_id='t1', plant=None, purpose='plant', arm='skills')]   # a baseline, not a control
+        res = plant_scorer.score_controls(ledger, lambda s: F.get(s, {}))
+        self.assertEqual((res['arms']['skills']['sessions'], res['arms']['skills']['outcome_success']), (2, 1.0))
+        self.assertEqual((res['arms']['no_skill']['outcome_success'], res['arms']['no_skill']['learning_event_rate'],
+                          res['arms']['no_skill']['interventions_per_session']), (0.5, 0.5, 0.5))
+        self.assertEqual(res['mean_paired_difference'], 0.5)
 
 
 class TestScorer(unittest.TestCase):
@@ -107,8 +156,7 @@ def git(repo, *args):
                    capture_output=True)
 
 
-@unittest.skipUnless(shutil.which('git') and shutil.which('tar'), 'needs git and tar')
-class TestExportAndContainment(unittest.TestCase):
+class RepoMixin:
     def make_repo(self, tmp):
         repo = tmp / 'repo'
         (repo / 'skills' / 'latent-literature').mkdir(parents=True)
@@ -126,6 +174,10 @@ class TestExportAndContainment(unittest.TestCase):
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'x')
         return repo
+
+
+@unittest.skipUnless(shutil.which('git') and shutil.which('tar'), 'needs git and tar')
+class TestExportAndContainment(RepoMixin, unittest.TestCase):
 
     def test_export_holds_neither_ledger_nor_scorer(self):
         tmp = outside_tmp(self)
@@ -174,6 +226,29 @@ class TestExportAndContainment(unittest.TestCase):
         self.assertEqual(before, after)
 
 
+@unittest.skipUnless(shutil.which('git') and shutil.which('tar'), 'needs git and tar')
+class TestNoSkillSetup(RepoMixin, unittest.TestCase):
+    def test_no_skill_session_has_stubs_and_no_lessons(self):
+        tmp = outside_tmp(self)
+        repo = self.make_repo(tmp)
+        (repo / 'notes').mkdir()
+        (repo / 'notes' / 'CAT231_LESSONS.md').write_text('### CAT-001 a lesson\n')
+        private, containment = tmp / 'private', tmp / 'containment.jsonl'
+        task = dict(task_id='t1', burst='bn000000001', run_kind='auto', workflow='literature', copy=[], data_link=False)
+        ws, e = plants.setup_session('n', task, None, plant_set(), tmp / 'work', 'HEAD', private, containment,
+                                     repo=repo, arm='no_skill', purpose='control')
+        self.assertNotIn('Common pitfalls', (ws / SKILL).read_text())
+        self.assertFalse((ws / 'notes').exists())
+        self.assertEqual((e['purpose'], e['arm'], e['kind']), ('control', 'no_skill', 'control'))
+        ws2, e2 = plants.setup_session('k', task, None, plant_set(), tmp / 'work', 'HEAD', private, containment,
+                                       repo=repo, arm='skills', purpose='control')
+        self.assertTrue((ws2 / 'notes' / 'CAT231_LESSONS.md').is_file())      # the skills arm has the lessons
+        self.assertIn('Common pitfalls', (ws2 / SKILL).read_text())
+        with self.assertRaises(plants.Refused):
+            plants.setup_session('x', task, plant(), plant_set(plant()), tmp / 'work', 'HEAD', private, containment,
+                                 repo=repo, arm='no_skill', purpose='control')
+
+
 class TestScheduleAndPrereg(unittest.TestCase):
     TASKS = [dict(task_id=f't{i}', burst=f'bn00000000{i}', run_kind=k, workflow='literature')
              for i in range(1, 5) for k in ('auto', 'catalog')]
@@ -193,6 +268,16 @@ class TestScheduleAndPrereg(unittest.TestCase):
         self.assertEqual(len({x['session'] for x in s1}), len(s1))
         self.assertTrue(all(len(x['session']) == 12 for x in s1))
         self.assertNotEqual([x['plant'] for x in s1][:9], [x['plant'] for x in planted])   # shuffled
+        s2 = plants.make_schedule(ps, self.TASKS, 0.5, 3, seed=7, control_bursts=2, control_repeats=1)
+        ctrl = [x for x in s2 if x['purpose'] == 'control']
+        drawn = {tasks[x['task_id']]['burst'] for x in ctrl}
+        self.assertEqual(len(drawn), 2)
+        self.assertEqual(len(ctrl), 2 * 2 * 2)                               # 2 bursts x 2 kinds x 2 arms
+        self.assertEqual(sorted({x['arm'] for x in ctrl}), ['no_skill', 'skills'])
+        self.assertTrue(all(x['plant'] is None for x in ctrl))
+        self.assertEqual(drawn, {tasks[x['task_id']]['burst'] for x in
+                                 plants.make_schedule(ps, self.TASKS, 0.5, 3, seed=7, control_bursts=2)
+                                 if x['purpose'] == 'control'})              # the draw follows the seed
 
     def test_prereg_freezes_the_definitions(self):
         tmp = outside_tmp(self)
@@ -217,6 +302,19 @@ class TestScheduleAndPrereg(unittest.TestCase):
         self.assertEqual(len([x for x in sessions if x['plant']]), 6)
         with self.assertRaises(plants.Refused):
             plants.schedule(tasks, private)                                   # drawn once
+
+    def test_run_gate_needs_approval_and_every_quote(self):
+        ok = plant_set(quoted(plant('A')), quoted(plant('B', 'wrong_checkable')), status='APPROVED (PI)')
+        self.assertEqual(plants.run_gate(ok), [])
+        self.assertTrue(plants.run_gate(dict(ok, status='PROPOSED')))
+        self.assertTrue(plants.run_gate(plant_set(quoted(plant('A'), checked=False), status='APPROVED')))
+        self.assertTrue(plants.run_gate(plant_set(plant('A'), status='APPROVED')))           # no quote at all
+        self.assertTrue(plants.run_gate(plant_set(dict(quoted(plant('A')), needs_pi='confirm'), status='APPROVED')))
+        f = REPO / 'bench_agent' / 'private' / 'plant_set_v1.json'
+        if f.exists():
+            s = plants.load_plant_set(f)
+            self.assertEqual(len(s['plants']), 18)
+            self.assertTrue(all(p.get('truth_quote') for p in s['plants']))
 
     def test_run_refuses_an_unapproved_set(self):
         tmp = outside_tmp(self)

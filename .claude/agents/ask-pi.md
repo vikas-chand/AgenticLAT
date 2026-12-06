@@ -62,7 +62,7 @@ with the section heading. Read every strong hit AT ITS SOURCE: the snippet is a 
    A hit or a partial must cite a file that exists and a section heading found in it (the logger refuses
    otherwise). A campaign-level question has no `--burst`. The burst's outcome record
    (`scripts/campaign_outcome.py record`) folds these events in; a question that reached the PI counts as a human
-   intervention and makes the run not sufficient under rule S1.
+   intervention (one of the three rates of paper 2); a hit is logged and counts toward the hit rate.
 5. **After the PI rules**, and only then, close the loop: `python3 scripts/ask_pi_log.py resolve --id <AP-...>
    --pi-answer "<his words>" --closed-by <lesson or skill change>`; write the ruling verbatim into the record (a
    dated line in `notes/PAPER_DECISIONS_*.md`; a lesson through the literature step's P6 when it came from a

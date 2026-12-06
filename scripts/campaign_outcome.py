@@ -20,8 +20,9 @@ and `bin/agenticlat assemble-report --stage literature` itself (both read-only).
   runs/<campaign>/skills_freeze.jsonl      the skills version frozen for the wave (`freeze`)
 Nothing in the run folder is written. A record is never edited: a corrected record is a new attempt.
 
-Sufficiency rule S1 (RULE_S1 below) is stated in the schema and applied by `sufficiency()`, which
-scripts/campaign_metrics.py also uses to recheck every stored boolean.
+Three rates are recorded separately (PI, 6 Dec 2026; RATES below): outcome success (rule O1), learning event and
+intervention; `sufficient` is only derived (outcome success and no learning event). `rates()` computes them from the
+record's own fields; scripts/campaign_metrics.py uses it to recheck every stored value.
 
 Containment (notes/PLAN_cat231_cluster.md): a run folder that the local containment list notes/containment.jsonl
 names (a workspace path or a product hash) is refused: a contained run never enters the campaign log.
@@ -44,10 +45,21 @@ CONTAINMENT = REPO / 'notes' / 'containment.jsonl'      # local, git-ignored
 VERDICTS = ('AGREE', 'TENSION', 'INCOMPARABLE', 'PENDING')
 SCORING = {'BLIND_FROZEN': 'BLIND', 'CATALOG_WINDOWS': 'REPRODUCTION', 'NONBLIND_CONTAMINATED': 'NOT-BLIND',
            'ARCHIVAL_POSTFIT': 'PRIOR'}       # as src/latent_report/literature.py SCORING (PI, 6 Dec 2026)
-RULE_S1 = ('S1: sufficient when (1) the run is complete and verify passed, (2) its literature comparison is valid '
-           'with at least one AGREE or TENSION item, (3) no frozen P3 verdict is TENSION, and (4) its steps needed no '
-           'new lesson, no skill change, no Ask-PI question that reached the PI and no other human intervention; '
-           'false when (1) or (4) fails or (2) holds and (3) fails; null when (2) is undetermined')
+RATES = {
+    'outcome_success': 'O1: the run is complete with verify PASS, its literature comparison is valid and holds at least '
+                       'one comparable item (AGREE or TENSION; PENDING and INCOMPARABLE excluded), and every TENSION is '
+                       'resolved and not ours (P5 EXPLAINED or GENUINE-DISAGREEMENT and P6 their-issue or convention); '
+                       'false if the run is not complete or verified, or a TENSION is unresolved or attributed to us; '
+                       'null when nothing is comparable or there is no valid comparison. all_agree is the strict form '
+                       '(every comparable item AGREE)',
+    'learning_event': 'the run needed a new lesson (a new catalogue entry) or a skill change; a recurrence of a known '
+                      'lesson is not one',
+    'intervention': 'an Ask-PI question that reached the PI (miss or partial), an issue item with needs_PI_action '
+                    '(AGENTS.md always sends it), or a PI correction or manual action; Ask-PI hits are logged, not counted',
+    'sufficient': 'derived convenience: outcome_success and not learning_event (null when outcome_success is null)',
+}
+EXCUSED_P5 = ('EXPLAINED', 'GENUINE-DISAGREEMENT')
+EXCUSED_P6 = ('their-issue', 'convention')
 PSC_STATUS = (('ACCEPTED', 'accepted'), ('REJECTED', 'rejected'), ('APPLIED', 'applied'))
 
 
@@ -206,7 +218,9 @@ def verdict_block(run, cmp_, label, valid):
         counts[v] += 1
         after[after_of.get(it.get('id'), v)] += 1
         if v == 'TENSION':
-            tension.append(f'{it.get("id")} {it.get("quantity")}'.strip())
+            p5, p6 = (it.get('P5') or {}).get('verdict'), (it.get('P6') or {}).get('attribution')
+            tension.append(dict(id=it.get('id'), quantity=it.get('quantity'), P5=p5, attribution=p6,
+                                excused=p5 in EXCUSED_P5 and p6 in EXCUSED_P6))
     return dict(source=rel(Path(run) / 'literature' / 'comparison.json'),
                 comparison_sha256=sha256_file(Path(run) / 'literature' / 'comparison.json'), valid=valid,
                 scoring=SCORING.get(label, 'NOT-BLIND'), n_items=len(cmp_.get('items') or []),
@@ -320,47 +334,67 @@ def containment_guard(run, ledger=CONTAINMENT):
 
 
 # ------------------------------------------------------------------------------------------------ the rule
-def sufficiency(rec):
-    """(sufficient, reasons) under rule S1, from the record's own fields."""
+def rates(rec):
+    """The three rates of a record (RATES), from its own fields: (outcome_success, outcome, learning_event,
+    intervention, n_interventions, sufficient)."""
     reasons = []
-    ok1 = rec['run_status'] == 'complete' and rec['verify']['result'] == 'PASS'
-    if not ok1:
-        reasons.append(f'(1) run_status {rec["run_status"]}, verify {rec["verify"]["result"]}')
+    ran = rec['run_status'] == 'complete' and rec['verify']['result'] == 'PASS'
+    if not ran:
+        reasons.append(f'run_status {rec["run_status"]}, verify {rec["verify"]["result"]}')
     block = rec.get('reproduction') or rec.get('literature')
+    comparable = counted = excused = 0
+    all_agree = None
     if not block:
-        det, ok3 = None, None
-        reasons.append('(2) no literature comparison yet')
+        reasons.append('no literature comparison yet')
+        det = None
     elif block.get('valid') is False:
-        det, ok3 = None, None
-        reasons.append('(2) the literature comparison does not pass --stage literature')
-    elif block['counts']['AGREE'] + block['counts']['TENSION'] == 0:
-        det, ok3 = None, None
-        reasons.append(f'(2) no comparable item ({block["counts"]["INCOMPARABLE"]} INCOMPARABLE, '
-                       f'{block["counts"]["PENDING"]} PENDING)')
+        reasons.append('the literature comparison does not pass --stage literature')
+        det = None
     else:
-        det = True
-        ok3 = block['counts']['TENSION'] == 0
-        if not ok3:
-            reasons.append(f'(3) {block["counts"]["TENSION"]} TENSION: {"; ".join(block["tension_items"])}')
-    new = [x['id'] for x in rec['lessons'] if x['status'] == 'new']
-    asked = [e['id'] for e in rec['ask_pi'] if e['asked_pi']]
-    other = [f'{i["kind"]}:{i["ref"]}' for i in rec['interventions'] if i['kind'] != 'ask_pi']
-    ok4 = not (new or rec['skill_changes'] or asked or other)
-    if new:
-        reasons.append(f'(4) new lessons {", ".join(new)}')
-    if rec['skill_changes']:
-        reasons.append(f'(4) skill changes {", ".join(x["id"] for x in rec["skill_changes"])}')
-    if asked:
-        reasons.append(f'(4) {len(asked)} question(s) reached the PI: {", ".join(asked)}')
-    if other:
-        reasons.append(f'(4) human interventions {", ".join(other)}')
-    if not ok1 or not ok4:
-        return False, reasons
-    if det is None:
-        return None, reasons
-    if not ok3:
-        return False, reasons
-    return True, reasons or ['(1)-(4) hold']
+        c = block['counts']
+        comparable = c['AGREE'] + c['TENSION']
+        counted = [x['id'] for x in block['tension_items'] if not x['excused']]
+        excused = [x['id'] for x in block['tension_items'] if x['excused']]
+        if comparable == 0:
+            reasons.append(f'no comparable item ({c["INCOMPARABLE"]} INCOMPARABLE, {c["PENDING"]} PENDING)')
+            det = None
+        else:
+            det = True
+            all_agree = c['TENSION'] == 0
+            if counted:
+                reasons.append(f'TENSION unresolved or ours: {", ".join(counted)}')
+            if excused:
+                reasons.append(f'TENSION resolved and not ours (excused): {", ".join(excused)}')
+    if not ran:
+        success = False
+    elif det is None:
+        success = None
+    else:
+        success = not counted
+    outcome = dict(rule='O1', comparable=comparable, all_agree=all_agree,
+                   tension_counted=counted or [], tension_excused=excused or [],
+                   reasons=reasons or [f'{comparable} comparable item(s), all AGREE'])
+    learning = bool([x for x in rec['lessons'] if x['status'] == 'new'] or rec['skill_changes'])
+    ivs = [i for i in rec['interventions']]
+    n_iv = len(ivs)
+    sufficient = None if success is None else (success and not learning)
+    return success, outcome, learning, n_iv > 0, n_iv, sufficient
+
+
+def apply_rates(rec):
+    s, outcome, learning, iv, n_iv, suff = rates(rec)
+    rec.update(outcome_success=s, outcome=outcome, learning_event=learning, intervention=iv, n_interventions=n_iv,
+               sufficient=suff)
+    return rec
+
+
+RATE_KEYS = ('outcome_success', 'outcome', 'learning_event', 'intervention', 'n_interventions', 'sufficient')
+
+
+def rate_problems(rec):
+    """Stored rate fields that do not follow from the record's own fields."""
+    want = apply_rates(json.loads(json.dumps(rec)))
+    return [f'{k}={rec.get(k)!r} but the rates give {want[k]!r}' for k in RATE_KEYS if rec.get(k) != want[k]]
 
 
 # ------------------------------------------------------------------------------------------------ build
@@ -409,7 +443,7 @@ def build_record(run, *, wave, order, campaign=None, purpose='campaign', held_ou
         changes = [x for x in changes if x['id'] != sc['id']] + [dict(dict.fromkeys(
             ('id', 'file', 'lesson', 'status', 'commit', 'change')), **merged)]
     ivs = [dict(kind='ask_pi', ref=e['id'], note=f'{e["outcome"]}: {e["question"][:160]}')
-           for e in ask_pi if e['asked_pi']]
+           for e in ask_pi if e['outcome'] in ('miss', 'partial') and not e.get('sent_by_rule')]
     ivs += [dict(kind='issue', ref=f'report/issues.md#{i.get("kind")}', note=(i.get('request') or '')[:200])
             for i in issues if i.get('needs_PI_action')]
     ivs += list(interventions)
@@ -449,15 +483,14 @@ def build_record(run, *, wave, order, campaign=None, purpose='campaign', held_ou
         issues=dict(n=len(issues), n_needs_PI_action=sum(1 for i in issues if i.get('needs_PI_action')),
                     kinds=sorted({str(i.get('kind')) for i in issues})),
         reproduction=rep, literature=lit, catalog_table=catalog_table(run) if kind == 'catalog' else None,
-        sufficient=None, sufficiency=dict(rule='S1', reasons=['not evaluated']), lessons=lessons,
+        outcome_success=None, outcome=None, learning_event=None, intervention=None, n_interventions=None,
+        sufficient=None, lessons=lessons,
         skill_changes=changes, ask_pi=list(ask_pi), interventions=ivs, diagnostic_reruns=reruns,
         cost=dict(engine_wall_s=wall, engine_cpus=cpus, engine_cpu_h=cpu_h, engine_source=wsrc,
                   agent_wall_s=agent_wall_s, agent_source=agent_source, tokens_in=tokens[0], tokens_out=tokens[1],
                   tokens_source=tokens[2]),
         notes=list(notes))
-    rec['sufficient'], reasons = sufficiency(rec)
-    rec['sufficiency'] = dict(rule='S1', reasons=reasons)
-    return rec
+    return apply_rates(rec)
 
 
 # ------------------------------------------------------------------------------------------------ validate, append
@@ -479,9 +512,9 @@ def append(log, rec):
     bad = schema_problems(rec)
     if bad:
         raise Refused('the record does not match schemas/campaign_outcome.schema.json:\n  ' + '\n  '.join(bad))
-    s, why = sufficiency(rec)
-    if s != rec['sufficient']:
-        raise Refused(f'sufficient={rec["sufficient"]} does not follow from rule S1 ({s}: {why})')
+    why = rate_problems(rec)
+    if why:
+        raise Refused('the rates do not follow from the record: ' + '; '.join(why))
     old = read_log(log)
     if any(x['record_id'] == rec['record_id'] for x in old):
         raise Refused(f'{rec["record_id"]} is already in {rel(log)}: a corrected record is a new --attempt')
@@ -544,9 +577,7 @@ def main(argv=None):
             bad = 0
             for i, rec in enumerate(read_log(a.log), 1):
                 probs = schema_problems(rec)
-                s, _ = sufficiency(rec)
-                if s != rec.get('sufficient'):
-                    probs.append(f'sufficient={rec.get("sufficient")} but S1 gives {s}')
+                probs += rate_problems(rec)
                 for p in probs:
                     print(f'line {i} ({rec.get("record_id")}): {p}')
                 bad += bool(probs)
@@ -588,8 +619,9 @@ def main(argv=None):
             print(f'dry run: {"valid" if not bad else bad}; nothing appended', file=sys.stderr)
             return 1 if bad else 0
         append(log, rec)
-        print(f'record: {rec["record_id"]} order {order}, sufficient {rec["sufficient"]} '
-              f'({"; ".join(rec["sufficiency"]["reasons"])}) -> {rel(log)}')
+        print(f'record: {rec["record_id"]} order {order}: outcome success {rec["outcome_success"]} '
+              f'({"; ".join(rec["outcome"]["reasons"])}), learning event {rec["learning_event"]}, interventions '
+              f'{rec["n_interventions"]} -> {rel(log)}')
         return 0
     except Refused as exc:
         print(f'campaign_outcome: REFUSED: {exc}', file=sys.stderr)

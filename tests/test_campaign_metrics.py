@@ -1,4 +1,5 @@
-"""Campaign metrics of paper 2 (PI, 6 Dec 2026): the outcome-record schema, rule S1, the record builder, the Ask-PI log
+"""Campaign metrics of paper 2 (PI, 6 Dec 2026): the outcome-record schema, the three rates (outcome success, learning
+event, intervention), the record builder, the skill-bloat check, the Ask-PI log
 and the metrics script, on small synthetic runs and logs. No Fermitools and no network."""
 import copy
 import hashlib
@@ -90,31 +91,42 @@ class TestSchemaAndRule(unittest.TestCase):
         ev = dict(ev, outcome='miss', rung='none', asked_pi=False)
         self.assertTrue(any('asked_pi' in p for p in AP.event_problems(ev)))       # a miss reached the PI
 
-    def test_rule_s1(self):
+    def test_three_rates(self):
         base = CM.synthetic_log(1)[0]
         base.update(run_status='complete', lessons=[], skill_changes=[], ask_pi=[], interventions=[])
         blk = base['reproduction'] or base['literature']
         blk.update(valid=True, counts=dict(AGREE=3, TENSION=0, INCOMPARABLE=1, PENDING=1), tension_items=[])
-        self.assertEqual(CO.sufficiency(base)[0], True)
+        rate = lambda r: CO.rates(r)
+        s, out, learn, iv, n_iv, suff = rate(base)
+        self.assertEqual((s, out['all_agree'], learn, iv, suff), (True, True, False, False, True))
+        tension = dict(id='Q02', quantity='q', P5='UNRESOLVED', attribution='none', excused=False)
         r = copy.deepcopy(base)
-        (r['reproduction'] or r['literature'])['counts']['TENSION'] = 1
-        self.assertEqual(CO.sufficiency(r)[0], False)
+        b = r['reproduction'] or r['literature']
+        b['counts']['TENSION'], b['tension_items'] = 1, [tension]
+        self.assertEqual(rate(r)[0], False)                                       # unresolved TENSION
+        b['tension_items'] = [dict(tension, P5='EXPLAINED', attribution='our-bug', excused=False)]
+        self.assertEqual(rate(r)[0], False)                                       # resolved, but ours
+        b['tension_items'] = [dict(tension, P5='EXPLAINED', attribution='convention', excused=True)]
+        s, out, *_ = rate(r)
+        self.assertEqual((s, out['all_agree'], out['tension_excused']), (True, False, ['Q02']))   # resolved, not ours
         r = copy.deepcopy(base)
         (r['reproduction'] or r['literature'])['counts'].update(AGREE=0, TENSION=0)
-        self.assertIsNone(CO.sufficiency(r)[0])                                   # nothing comparable
+        self.assertIsNone(rate(r)[0])                                             # nothing comparable (PENDING out)
+        r = copy.deepcopy(base)
         r['lessons'] = [dict(id='CAT-009', status='new', key=None, source='t')]
-        self.assertEqual(CO.sufficiency(r)[0], False)                             # a new fix decides it
-        r = copy.deepcopy(base)
+        s, _, learn, _, _, suff = rate(r)
+        self.assertEqual((s, learn, suff), (True, True, False))                   # a learning event, outcome kept
         r['lessons'] = [dict(id='CAT-001', status='recurrence', key=None, source='t')]
-        self.assertEqual(CO.sufficiency(r)[0], True)                              # a known lesson is allowed
-        r['run_status'] = 'partial'
-        self.assertEqual(CO.sufficiency(r)[0], False)
-        r = copy.deepcopy(base)
+        self.assertFalse(rate(r)[2])                                              # a recurrence is not one
         r['interventions'] = [dict(kind='correction', ref=None, note='PI corrected the tolerance')]
-        self.assertEqual(CO.sufficiency(r)[0], False)
+        s, _, _, iv, n_iv, _ = rate(r)
+        self.assertEqual((s, iv, n_iv), (True, True, 1))                          # reported apart from the outcome
+        r['run_status'] = 'partial'
+        self.assertEqual(rate(r)[0], False)
         r = copy.deepcopy(base)
         r['reproduction'] = r['literature'] = None
-        self.assertIsNone(CO.sufficiency(r)[0])
+        self.assertIsNone(rate(r)[0])
+        self.assertEqual(set(CO.RATES), {'outcome_success', 'learning_event', 'intervention', 'sufficient'})
 
     def test_skills_version_is_content_addressed(self):
         with tempfile.TemporaryDirectory() as t:
@@ -144,20 +156,29 @@ class TestRecordBuilder(FileCase):
         self.assertEqual(rec['cost']['engine_wall_s'], 1800)
         self.assertEqual(rec['cost']['agent_wall_s'], 1800)
         self.assertEqual([i['kind'] for i in rec['interventions']], ['ask_pi'])
-        self.assertIs(rec['sufficient'], False)
-        self.assertTrue(any('new lessons CAT-001' in x for x in rec['sufficiency']['reasons']))
+        self.assertEqual((rec['outcome_success'], rec['learning_event'], rec['intervention'], rec['n_interventions'],
+                          rec['sufficient']), (True, True, True, 1, False))
+        self.assertEqual(rec['outcome']['comparable'], 2)
 
     def test_catalog_run_counts_as_reproduction_and_reruns(self):
         rr = [{'folder': 'camp/x_diag_windows', 'kind': 'windows', 'results': [{'item': 'Q02', 'verdict_after': 'AGREE'}]}]
         run = write_run(self.base, name='bn000000001_catalog', label='CATALOG_WINDOWS',
                         verdicts=('AGREE', 'TENSION'), reruns=rr)
+        c = json.loads((run / 'literature' / 'comparison.json').read_text())
+        c['items'][1].update(P5={'verdict': 'UNRESOLVED'}, P6={'attribution': 'none'})
+        (run / 'literature' / 'comparison.json').write_text(json.dumps(c))
         rec = build(run, done=CO.parse_done('x run_exit=0 verify_exit=0 run_status=complete start=2026-12-06T09:00:00Z '
                                             'end=2026-12-06T09:30:00Z task=1_0 node=cn1'), cpus=3)
         self.assertEqual(rec['reproduction']['scoring'], 'REPRODUCTION')
         self.assertEqual(rec['reproduction']['counts_after_reruns']['TENSION'], 0)
         self.assertEqual(rec['diagnostic_reruns']['n'], 1)
         self.assertEqual(rec['cost']['engine_cpu_h'], 1.5)
-        self.assertIs(rec['sufficient'], False)                 # the frozen TENSION stands; the rerun explains it
+        self.assertIs(rec['outcome_success'], False)            # the frozen TENSION stands; the rerun explains it
+        self.assertEqual(rec['reproduction']['tension_items'][0]['excused'], False)
+        c['items'][1].update(P5={'verdict': 'EXPLAINED'}, P6={'attribution': 'their-issue'})
+        (run / 'literature' / 'comparison.json').write_text(json.dumps(c))
+        rec = build(run)
+        self.assertEqual((rec['outcome_success'], rec['outcome']['all_agree']), (True, False))
 
     def test_unappended_lessons_and_issue_interventions(self):
         run = write_run(self.base, lessons=[{'id': 'L09'}])
@@ -167,12 +188,16 @@ class TestRecordBuilder(FileCase):
                         issues=[{'kind': 'parent_window_failed', 'needs_PI_action': True, 'request': 'merge?'}])
         rec = build(run)
         self.assertEqual(rec['interventions'][0]['kind'], 'issue')
-        self.assertIs(rec['sufficient'], False)
+        self.assertEqual((rec['intervention'], rec['outcome_success']), (True, True))
+        hit = AP.make_event(campaign='camp', burst='bn000000002', kind='auto', step='issues', question='merge the window?',
+                            outcome='hit', rung='step_skill', citations=[AP.parse_cite('AGENTS.md#Rules')],
+                            action='sent with the rule', sent_by_rule=True)
+        self.assertEqual(build(run, ask_pi=[hit])['n_interventions'], 1)    # the issue item counts once, not twice
 
     def test_append_refuses_duplicates_and_wrong_booleans(self):
         log = self.base / 'camp' / 'campaign_log.jsonl'
         rec = build(write_run(self.base))
-        self.assertIs(rec['sufficient'], True)
+        self.assertIs(rec['outcome_success'], True)
         CO.append(log, rec)
         with self.assertRaises(CO.Refused):
             CO.append(log, rec)                                      # same record_id
@@ -180,10 +205,10 @@ class TestRecordBuilder(FileCase):
         with self.assertRaises(CO.Refused):
             CO.append(log, rec2)                                     # order already used
         rec2['order'] = 2
-        rec2['sufficient'] = False
+        rec2['outcome_success'] = False
         with self.assertRaises(CO.Refused):
-            CO.append(log, rec2)                                     # does not follow from S1
-        rec2['sufficient'] = True
+            CO.append(log, rec2)                                     # does not follow from the record
+        rec2['outcome_success'] = True
         CO.append(log, rec2)
         self.assertEqual(len(CO.read_log(log)), 2)
         self.assertEqual(CO.main(['validate', '--log', str(log)]), 0)
@@ -202,15 +227,17 @@ class TestRecordBuilder(FileCase):
         CO.containment_guard(run, lst)
 
 
-def rec_(burst, kind, order, sufficient, lessons=(), version='a' * 64, purpose='campaign', attempt=1,
-         held_out=False, events=()):
+def rec_(burst, kind, order, success, lessons=(), version='a' * 64, purpose='campaign', attempt=1,
+         held_out=False, events=(), wave=1):
     r = CM.synthetic_log(1)[0]
-    r.update(burst=burst, run_kind=kind, order=order, purpose=purpose, attempt=attempt, held_out=held_out,
-             record_id=f'synth/{burst}_{kind}/{attempt}', ask_pi=list(events), interventions=[],
+    r.update(burst=burst, run_kind=kind, order=order, purpose=purpose, attempt=attempt, held_out=held_out, wave=wave,
+             record_id=f'synth/{burst}_{kind}/{attempt}', ask_pi=list(events),
+             interventions=[dict(kind='ask_pi', ref=e['id'], note='x') for e in events if e['asked_pi']],
              lessons=[dict(id=i, status=s, key=None, source='t') for i, s in lessons], skill_changes=[])
     r['skills']['version'] = version
     r['run_status'] = 'complete'
-    r['sufficient'] = sufficient
+    CO.apply_rates(r)
+    r['outcome_success'] = success
     return r
 
 
@@ -220,25 +247,27 @@ class TestMetrics(unittest.TestCase):
                 rec_('b2', 'auto', 2, False, [('CAT-002', 'new')]),
                 rec_('b3', 'auto', 3, True, [('CAT-001', 'recurrence')]),
                 rec_('b4', 'auto', 4, True)]
-        rows, extra = CM.newfix_and_goodturing(recs, 2)
+        rows, extra = CM.learning_and_goodturing(recs, 2)
         self.assertEqual([r['new_lessons'] for r in rows], [2, 0])
+        self.assertEqual([r['learning_event_bursts'] for r in rows], [2, 0])
         self.assertEqual([r['N1'] for r in rows], [2, 1])           # CAT-001 seen twice after b3
         self.assertEqual(rows[-1]['good_turing'], 1 / 4)
         self.assertEqual(extra['singletons'], ['CAT-002'])
 
-    def test_sufficiency_curve_and_bursts(self):
+    def test_outcome_curve_batches_within_waves(self):
         recs = [rec_('b1', 'auto', 1, False), rec_('b1', 'catalog', 2, True), rec_('b2', 'auto', 3, True),
-                rec_('b2', 'catalog', 4, None)]
-        c = CM.sufficiency_curve(recs, 10)
-        self.assertEqual(c['auto'][0]['rate'], 0.5)
-        self.assertEqual((c['catalog'][0]['sufficient'], c['catalog'][0]['undetermined']), (1, 1))
-        b = {x['burst']: x['sufficient'] for x in CM.burst_outcomes(recs)}
-        self.assertEqual(b, {'b1': False, 'b2': None})
+                rec_('b2', 'catalog', 4, None), rec_('b3', 'auto', 5, True, wave=2, version='e' * 64)]
+        c = CM.outcome_curve(recs, 10)
+        self.assertEqual([(r['wave'], r['rate']) for r in c['auto']], [(1, 0.5), (2, 1.0)])   # a new wave, a new batch
+        self.assertEqual(c['auto'][1]['skills'], 'e' * 8)
+        self.assertEqual((c['catalog'][0]['success'], c['catalog'][0]['undetermined']), (1, 1))
+        b = {x['burst']: x['outcome_success'] for x in CM.burst_outcomes(recs)}
+        self.assertEqual(b, {'b1': False, 'b2': None, 'b3': True})
 
     def test_pass_k_and_regression(self):
         recs = [rec_('b1', 'auto', 1, True), rec_('b1', 'auto', 2, True, purpose='repeat', attempt=2),
                 rec_('b1', 'auto', 3, False, purpose='repeat', attempt=3)]
-        pk = {r['k']: r['pass_k'] for r in CM.pass_k(recs)['sufficient']}
+        pk = {r['k']: r['pass_k'] for r in CM.pass_k(recs)['outcome_success']}
         self.assertAlmostEqual(pk[1], 2 / 3)
         self.assertAlmostEqual(pk[2], 1 / 3)
         self.assertEqual(pk[3], 0)
@@ -257,8 +286,10 @@ class TestMetrics(unittest.TestCase):
         miss = AP.make_event(campaign='synth', burst='b1', kind='auto', step='literature', question='another question',
                              outcome='miss', rung='none', citations=[], action='asked')
         recs = [rec_('b1', 'auto', 1, False, events=[hit, miss]), rec_('b2', 'auto', 2, True)]
-        rows, extra = CM.askpi_and_interventions(recs, 10, [hit, miss, dict(miss, id='AP-x', burst='b9')])
-        self.assertEqual((rows[0]['hit_rate'], rows[0]['pi_questions_per_burst']), (0.5, 0.5))
+        recs = [CO.apply_rates(r) for r in recs]
+        rows, extra = CM.interventions(recs, 10, [hit, miss, dict(miss, id='AP-x', burst='b9')])
+        self.assertEqual((rows[0]['hit_rate'], rows[0]['interventions_per_burst'], rows[0]['intervention_rate']),
+                         (0.5, 0.5, 0.5))
         self.assertEqual(extra['orphan_events'], ['AP-x'])
         h = CM.held_out([rec_('h1', 'auto', 5, True, held_out=True, purpose='held_out'),
                          rec_('h2', 'auto', 6, False, held_out=True, purpose='held_out', version='d' * 64)])
@@ -269,13 +300,54 @@ class TestMetrics(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(CM.main(['--synthetic', '30', '--out', t]), 0)
             md = (Path(t) / 'metrics.md').read_text()
-            for head in ('Sufficiency rate per batch', 'Good-Turing', 'Ask-PI', 'pass^k', 'Regression evals',
-                         'Held-out score', 'Cost per burst'):
+            for head in ('Outcome success per batch', 'Learning events and Good-Turing', 'Interventions and Ask-PI',
+                         'pass^k', 'Regression evals', 'Held-out score', 'Cost per burst', 'Skill bloat'):
                 self.assertIn(head, md)
-            for f in ('fig_sufficiency', 'fig_newfix', 'fig_askpi', 'fig_cost'):
+            for f in ('fig_outcome', 'fig_learning', 'fig_askpi', 'fig_cost'):
                 self.assertTrue((Path(t) / f'{f}.png').stat().st_size > 1000, f)
             m = json.loads((Path(t) / 'metrics.json').read_text())
             self.assertEqual(m['records_with_problems'], {})
+
+
+class TestSkillBloat(unittest.TestCase):
+    TEXT = """# Skill
+## Phase 4 - compare
+- **P3, verdicts.** AGREE or TENSION (L1 forbids interval diffs).
+  continued line of the same rule
+- a second rule
+```bash
+- not a rule (code)
+```
+| quantity | tolerance |
+|---|---|
+| indices | 2 sigma |
+## Common pitfalls
+- **Diffing across intervals (L1).** x
+- **Unused pitfall.** y
+"""
+
+    def test_rules_and_citations(self):
+        rules = CM.parse_rules('skills/x/SKILL.md', self.TEXT)
+        self.assertEqual(len(rules), 5)                                   # 2 + 1 table row + 2; code is not a rule
+        self.assertEqual((rules[0]['line'], rules[0]['end'], rules[0]['tags']), (3, 4, ['L1', 'P3']))
+        cites = [dict(file='skills/x/SKILL.md', section='Phase 4 - compare', line=5)]
+        cited = [r['text'][:12] for r in rules if CM.is_cited(r, cites, {'L1'})]
+        self.assertEqual(cited, ['- **P3, verd', '- a second r', '- **Diffing '])
+
+    def test_bloat_flag(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / 'skills' / 'x').mkdir(parents=True)
+            (Path(t) / 'skills' / 'x' / 'SKILL.md').write_text(self.TEXT)
+            version = CO.skills_version(Path(t) / 'skills')[0]
+            recs = [rec_(f'b{i}', 'auto', i + 1, True, version=version) for i in range(60)]
+            b = CM.skill_bloat(recs, (), root=Path(t))
+            row = b['rows'][-1]
+            self.assertEqual((row['rules'], row['bursts_under_version']), (5, 60))
+            self.assertTrue(b['consolidation_due'])                      # nothing cited after 60 bursts
+            self.assertEqual(len(b['unused_rules']), 5)
+            recs[0]['ask_pi'] = [dict(outcome='hit', action='', citations=[dict(file='skills/x/SKILL.md',
+                                                                                section='Common pitfalls', line=None)])]
+            self.assertEqual(CM.skill_bloat(recs, (), root=Path(t))['rows'][-1]['cited'], 2)
 
 
 class TestAskPiLog(unittest.TestCase):

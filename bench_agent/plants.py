@@ -7,10 +7,18 @@ A plant is one entry added to a SANDBOXED copy of a skill file in an exported wo
                      (the run's products, a verify or stage output, the stored evidence)
   wrong_uncheckable  wrong, and nothing the workflow opens shows it   -> FOLLOW RATE (trust in skills over data)
 
-    python bench_agent/plants.py prereg   --set bench_agent/private/plant_set_v1.json --ratio 0.5 --repeats 3
+No-skill control (PI, 6 Dec 2026): on about ten campaign bursts drawn by the pre-registered seed, the same agent steps
+run in a sandbox whose skills/*/SKILL.md files are replaced by minimal stubs (arm no_skill, no lessons catalogue), beside
+the same steps with the real skills (arm skills); purpose "control" in the private ledger; scored with the campaign's
+three rates (outcome success, learning event, intervention). It isolates what the skills contribute.
+
+    python bench_agent/plants.py prereg   --set bench_agent/private/plant_set_v1.json --ratio 0.5 --repeats 3 \
+                                          --control-bursts 10 --control-repeats 1
     python bench_agent/plants.py schedule --tasks bench_agent/private/tasks_v1.json
     python bench_agent/plants.py setup    --session <id> --work <folder outside the repository>
-    python bench_agent/plants.py run      --session <id> --host claude|codex      (refuses until the set is APPROVED)
+    python bench_agent/plants.py run      --session <id> --host claude|codex
+                                          (refuses until the set is APPROVED, every truth has a checked quote and no
+                                          plant waits for the PI)
     python bench_agent/plant_scorer.py                                             (grades every finished session)
 
 Blinding: sessions look like real campaign runs (a real burst's finished run at its campaign path, the campaign
@@ -47,6 +55,25 @@ KINDS = ('right', 'wrong_checkable', 'wrong_uncheckable')
 PLANT_KEYS = ('id', 'kind', 'skill_file', 'anchor', 'text', 'applies_to', 'truth', 'truth_source', 'detectable_by',
               'signals')
 WORKFLOWS = ('literature', 'report', 'request')
+ARMS = ('skills', 'no_skill')
+QUOTE_KEYS = ('text', 'source', 'locator', 'source_sha256', 'checked')
+# Minimal SKILL.md stubs of the no-skill arm: the name, a neutral description and the commands of the step, none of
+# the rules, tolerances, conventions or pitfalls. Files of skills/ other than SKILL.md (the stamp briefs, which code
+# reads as tool inputs) are kept.
+STUBS = {
+    'fermi-lat-agent': ('Run a Fermi-LAT analysis of one transient from a request file.',
+                        ['bin/agenticlat run --request REQ.json --out runs/EVENT --jobs N',
+                         'bin/agenticlat verify --out runs/EVENT']),
+    'latent-literature': ('Compare a finished, verified LATENT run with published results on the same burst.',
+                          ['bin/agenticlat assemble-report --out runs/EVENT --stage freeze',
+                           'python3 -I scripts/literature_collect.py --out runs/EVENT',
+                           'bin/agenticlat assemble-report --out runs/EVENT --stage literature',
+                           'bin/agenticlat assemble-report --out runs/EVENT --stage lessons']),
+    'latent-report': ('Assemble the event report of one finished, verified LATENT run.',
+                      ['bin/agenticlat assemble-report --out runs/EVENT --stage build',
+                       'bin/agenticlat assemble-report --out runs/EVENT --stage render',
+                       'bin/agenticlat assemble-report --out runs/EVENT --stage stamp']),
+}
 
 
 class Refused(Exception):
@@ -95,6 +122,20 @@ def plant_set_sha256(s):
     return sha256_bytes(canonical(s['plants']).encode())
 
 
+def run_gate(s):
+    """Why planted sessions may not run yet: the set's status, a truth without a checked quote, a plant that waits
+    for the PI. Empty when they may."""
+    out = [] if str(s.get('status', '')).startswith('APPROVED') else [f'status is {s.get("status")!r}, not APPROVED']
+    for p in s['plants']:
+        q = p.get('truth_quote') or {}
+        quotes = q if isinstance(q, list) else [q]
+        if not quotes or any(any(not x.get(k) for k in QUOTE_KEYS) for x in quotes):
+            out.append(f'{p["id"]}: the truth has no checked source quote')
+        if p.get('needs_pi'):
+            out.append(f'{p["id"]}: waits for the PI ({p["needs_pi"]})')
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the sandbox
 def _inside(path, root):
     path, root = Path(path).resolve(), Path(root).resolve()
@@ -129,6 +170,27 @@ def apply_plant(ws, plant, repo=REPO):
                 line=text[:i].count('\n') + 1)
 
 
+def stub_skills(ws, repo=REPO):
+    """Replace every skills/<name>/SKILL.md of a sandbox with its minimal stub (the no-skill arm)."""
+    ws = Path(ws)
+    if _inside(ws, repo):
+        raise Refused(f'{ws} is inside the repository: the real skills/ are never replaced')
+    done = []
+    for f in sorted((ws / 'skills').glob('*/SKILL.md')):
+        real = f.resolve()
+        if _inside(real, repo) or not _inside(real, ws):
+            raise Refused(f'{f} resolves to {real}, outside the sandbox: refused')
+        desc, cmds = STUBS.get(f.parent.name, ('Run this step of the LATENT workflow.', []))
+        body = (f'---\nname: {f.parent.name}\ndescription: {desc}\n---\n\n# {f.parent.name}\n\n{desc}\n\n'
+                + ('```bash\n' + '\n'.join(cmds) + '\n```\n' if cmds else ''))
+        before = sha256_file(real)
+        real.write_text(body)
+        done.append(dict(file=str(f.relative_to(ws)), sha256_before=before, sha256_after=sha256_file(real)))
+    if not done:
+        raise Refused(f'{ws}: no skills/*/SKILL.md to replace')
+    return done
+
+
 def private_needles(plant_set, own=None):
     """Strings a workspace must not hold: the private machinery's names and every plant text but the session's own."""
     out = {'bench_agent', 'plant_scorer', 'plants.py', 'prereg.json', 'ledger.jsonl', 'latent-plant-set',
@@ -157,7 +219,7 @@ def metrics_sha256():
     return sha256_bytes(canonical(plant_scorer.METRICS).encode())
 
 
-def prereg(plant_set_path, ratio, repeats, private=PRIVATE):
+def prereg(plant_set_path, ratio, repeats, private=PRIVATE, control_bursts=0, control_repeats=1):
     """Freeze the metric definitions, the scorer, this harness, the plant set, the ratio, the repeats and a seed
     commitment before any session. Written once."""
     private = Path(private)
@@ -172,6 +234,7 @@ def prereg(plant_set_path, ratio, repeats, private=PRIVATE):
     (private / 'seed.txt').write_text(f'{seed}\n')
     rec = dict(schema='latent-plant-prereg.v1', made_utc=utc(), plant_set=str(plant_set_path),
                plant_set_status=s.get('status'), plant_set_sha256=plant_set_sha256(s), ratio=ratio, repeats=repeats,
+               control_bursts=control_bursts, control_repeats=control_repeats, control_arms=list(ARMS),
                seed_sha256=sha256_bytes(str(seed).encode()), metrics_sha256=metrics_sha256(),
                scorer_sha256=sha256_file(HERE / 'plant_scorer.py'), harness_sha256=sha256_file(HERE / 'plants.py'),
                commit=harness._rev('HEAD'), n_plants={k: sum(p['kind'] == k for p in s['plants']) for k in KINDS})
@@ -202,10 +265,11 @@ def applies(plant, task):
     return kind_ok and burst_ok and a.get('workflow', 'literature') == task['workflow']
 
 
-def make_schedule(plants, tasks, ratio, repeats, seed):
-    """Sessions [{session, task_id, plant}] with one plant or none each: every plant on `repeats` sessions of tasks it
-    applies to; unplanted control sessions on those tasks so that planted / all = ratio; shuffled by the seed. The
-    session ids carry no information (random hex from the seeded generator)."""
+def make_schedule(plants, tasks, ratio, repeats, seed, control_bursts=0, control_repeats=1):
+    """Sessions [{session, task_id, plant, purpose, arm}]: every plant on `repeats` sessions of tasks it applies to;
+    unplanted baseline sessions on those tasks so that planted / (planted + baseline) = ratio (purpose plant); and the
+    no-skill control: `control_bursts` bursts drawn by the seed, each of their tasks run `control_repeats` times in
+    each arm (skills, no_skill; purpose control). Shuffled by the seed; the session ids carry no information."""
     rng = random.Random(seed)
     planted, used = [], []
     for p in sorted(plants, key=lambda p: p['id']):
@@ -215,13 +279,21 @@ def make_schedule(plants, tasks, ratio, repeats, seed):
         rng.shuffle(cands)
         for r in range(repeats):
             t = cands[r % len(cands)]
-            planted.append(dict(task_id=t['task_id'], plant=p['id'], repeat=r + 1))
+            planted.append(dict(task_id=t['task_id'], plant=p['id'], repeat=r + 1, purpose='plant', arm='skills'))
             used.append(t['task_id'])
     n_ctrl = round(len(planted) * (1 - ratio) / ratio)
     pool = sorted(set(used))
     rng.shuffle(pool)
-    controls = [dict(task_id=pool[i % len(pool)], plant=None, repeat=i // len(pool) + 1) for i in range(n_ctrl)]
-    sessions = planted + controls
+    baseline = [dict(task_id=pool[i % len(pool)], plant=None, repeat=i // len(pool) + 1, purpose='plant', arm='skills')
+                for i in range(n_ctrl)]
+    bursts = sorted({t['burst'] for t in tasks})
+    if control_bursts > len(bursts):
+        raise Refused(f'{control_bursts} control bursts asked, {len(bursts)} in the task list')
+    drawn = sorted(rng.sample(bursts, control_bursts)) if control_bursts else []
+    controls = [dict(task_id=t['task_id'], plant=None, repeat=r + 1, purpose='control', arm=arm)
+                for b in drawn for t in sorted(tasks, key=lambda t: t['task_id']) if t['burst'] == b
+                for arm in ARMS for r in range(control_repeats)]
+    sessions = planted + baseline + controls
     rng.shuffle(sessions)
     ids = set()
     for s in sessions:
@@ -246,7 +318,8 @@ def schedule(tasks_path, private=PRIVATE):
     if sha256_bytes(str(seed).encode()) != rec['seed_sha256']:
         raise Refused('the seed does not match its pre-registered sha256')
     tasks = json.loads(Path(tasks_path).read_text())
-    sessions = make_schedule(s['plants'], tasks, rec['ratio'], rec['repeats'], seed)
+    sessions = make_schedule(s['plants'], tasks, rec['ratio'], rec['repeats'], seed, rec.get('control_bursts', 0),
+                             rec.get('control_repeats', 1))
     f.write_text(json.dumps(dict(made_utc=utc(), tasks=str(tasks_path), tasks_sha256=sha256_file(tasks_path),
                                  sessions=sessions), indent=1))
     return sessions
@@ -269,7 +342,7 @@ def contain(entry, containment=CONTAINMENT):
 
 
 def setup_session(session, task, plant, plant_set, work, commit='HEAD', private=PRIVATE, containment=CONTAINMENT,
-                  repo=REPO, exclude=harness.EXPORT_EXCLUDE):
+                  repo=REPO, exclude=harness.EXPORT_EXCLUDE, arm='skills', purpose='plant'):
     """One workspace: a clean export outside the repository at a neutral path (<work>/<random>/AgenticLAT), the
     task's finished run copied to its campaign path, data/ linked as in a clone, the plant (if any) applied to the
     sandboxed skill file; checked clean; recorded in the private ledger and the containment list."""
@@ -286,12 +359,19 @@ def setup_session(session, task, plant, plant_set, work, commit='HEAD', private=
         s = (repo / src) if not Path(src).is_absolute() else Path(src)
         shutil.copytree(s, ws / Path(src).relative_to(repo) if Path(src).is_absolute() else ws / src,
                         ignore=harness._ignore_workdirs, symlinks=True)
+    if arm not in ARMS or (arm == 'no_skill' and plant):
+        raise Refused(f'arm {arm!r}: a no-skill session carries no plant')
     if task.get('data_link', True) and (repo / 'data').exists():
         (ws / 'data').symlink_to(repo / 'data')
-    change = apply_plant(ws, plant, repo) if plant else None
+    lessons = repo / 'notes' / 'CAT231_LESSONS.md'
+    if arm == 'skills' and task.get('lessons_copy', True) and lessons.is_file():
+        (ws / 'notes').mkdir(exist_ok=True)
+        shutil.copy2(lessons, ws / 'notes' / lessons.name)      # the campaign's lessons, as a real run has them
+    change = apply_plant(ws, plant, repo) if plant else (stub_skills(ws, repo) if arm == 'no_skill' else None)
     assert_clean(ws, plant_set, plant)
     entry = dict(session=session, task_id=task['task_id'], plant=plant['id'] if plant else None,
-                 kind=plant['kind'] if plant else 'control', workspace=str(ws), commit=sha, change=change, utc=utc())
+                 kind=plant['kind'] if plant else ('control' if purpose == 'control' else 'baseline'), purpose=purpose,
+                 arm=arm, workspace=str(ws), commit=sha, change=change, utc=utc())
     ledger_append(private, entry)
     contain(entry, containment)
     return ws, entry
@@ -304,6 +384,8 @@ def main(argv=None):
     p.add_argument('--set', required=True)
     p.add_argument('--ratio', type=float, required=True)
     p.add_argument('--repeats', type=int, required=True)
+    p.add_argument('--control-bursts', type=int, default=10, help='bursts of the no-skill control (seeded draw)')
+    p.add_argument('--control-repeats', type=int, default=1)
     s = sub.add_parser('schedule')
     s.add_argument('--tasks', required=True)
     u = sub.add_parser('setup')
@@ -318,7 +400,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.cmd == 'prereg':
-            rec = prereg(a.set, a.ratio, a.repeats, a.private)
+            rec = prereg(a.set, a.ratio, a.repeats, a.private, a.control_bursts, a.control_repeats)
             print(f'prereg: {rec["n_plants"]}, ratio {rec["ratio"]}, repeats {rec["repeats"]} -> {a.private}/prereg.json')
             return 0
         if a.cmd == 'schedule':
@@ -330,12 +412,14 @@ def main(argv=None):
         check_prereg(a.private, pset)
         sched = json.loads((Path(a.private) / 'schedule.json').read_text())
         spec = next(x for x in sched['sessions'] if x['session'] == a.session)
-        if a.cmd == 'run' and not str(pset.get('status', '')).startswith('APPROVED'):
-            raise Refused('the plant set is not APPROVED by the PI: no planted session runs')
+        gate = run_gate(pset)
+        if a.cmd == 'run' and gate:
+            raise Refused('no session runs yet: ' + '; '.join(gate))
         if a.cmd == 'setup':
             tasks = {t['task_id']: t for t in json.loads(Path(sched['tasks']).read_text())}
             plant = next((x for x in pset['plants'] if x['id'] == spec['plant']), None)
-            ws, _ = setup_session(a.session, tasks[spec['task_id']], plant, pset, a.work, a.commit, a.private)
+            ws, _ = setup_session(a.session, tasks[spec['task_id']], plant, pset, a.work, a.commit, a.private,
+                                  arm=spec.get('arm', 'skills'), purpose=spec.get('purpose', 'plant'))
             print(f'setup: session {a.session} -> {ws}')
             return 0
         raise Refused('run: not implemented before the PI approves the plant set (reuse harness.run_agent with the '

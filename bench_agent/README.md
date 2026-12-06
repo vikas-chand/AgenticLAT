@@ -34,8 +34,11 @@ randomised against unplanted controls, pre-registered (metric definitions, score
 repeats, seed commitment). `plants.py` (prereg, schedule, setup; `run` refuses until the plant set is APPROVED) and
 `plant_scorer.py` (hit, catch and follow rates, false alarms, baselines, pass^k). The plant set, schedule, ledger and
 scores live only in `bench_agent/private/` (git-ignored); every workspace is listed in `notes/containment.jsonl`, which
-the campaign scripts refuse. Protocol: `notes/PLAN_cat231_cluster.md`, section "Planted-skill test" (local). Tests:
-`tests/test_bench_plants.py`.
+the campaign scripts refuse. A no-skill control (same steps on about ten seeded campaign bursts, skills/*/SKILL.md
+replaced by minimal stubs, against the same steps with the real skills; purpose "control") is scored with the
+campaign's three rates. `run` refuses until the plant set is APPROVED, every truth has a checked source quote and no
+plant waits for the PI. Protocol: `notes/PLAN_cat231_cluster.md`, sections "Planted-skill test" and "No-skill
+control" (local). Tests: `tests/test_bench_plants.py`.
 
 ## Running
 ```

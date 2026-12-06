@@ -1,225 +1,1063 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "LATENT campaign: the outcome record of one burst and run kind (paper 2, agentic engineering)",
-  "description": "One JSON line per burst per run kind (auto, catalog) per attempt, appended to runs/<campaign>/campaign_log.jsonl by scripts/campaign_outcome.py after the burst's Mac-side agent steps (verify, literature step, lessons, report). It records what scripts/campaign_metrics.py needs to compute the learning curve of paper 2 (PI, 6 Dec 2026): the sufficiency rate per batch, the new-fix rate per 10 bursts with the Good-Turing estimate N1/N, the Ask-PI hit rate and PI questions per burst, pass^k over repeats, the regression status after each skill change, the held-out score, the human-intervention rate and the cost per task. Sufficiency rule S1 (proposed 6 Dec 2026, awaits the PI): sufficient = true when (1) run_status is complete and verify passed; (2) the run's literature comparison passes `bin/agenticlat assemble-report --stage literature` and holds at least one AGREE or TENSION item (scored REPRODUCTION in a catalog-window run, BLIND in an auto run); (3) no item has the frozen P3 verdict TENSION (a capped diagnostic rerun explains a TENSION, it does not remove it); (4) the run's steps needed no new lesson (a recurrence of a catalogue entry is allowed), no skill change, no Ask-PI question that reached the PI (partial or miss) and no other human intervention. false when (1) or (4) fails, or when (2) holds and (3) fails. null when (1) and (4) hold and (2) is undetermined (no literature step yet, an invalid one, or only INCOMPARABLE and PENDING items). PENDING items (a published number without a quote) are left out of the rule. A run folder named in the local containment list (notes/containment.jsonl) never produces a record here.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "schema", "record_id", "made_utc", "made_by", "campaign", "burst", "event", "run_kind", "purpose", "held_out",
-    "wave", "order", "attempt", "run", "engine", "skills", "run_status", "verify", "issues", "reproduction",
-    "literature", "sufficient", "sufficiency", "lessons", "skill_changes", "ask_pi", "interventions",
-    "diagnostic_reruns", "cost", "notes"
-  ],
-  "properties": {
-    "schema": {"const": "latent-campaign-outcome.v1"},
-    "record_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.+-]+_(auto|catalog)/[0-9]+$",
-                  "description": "<campaign>/<burst>_<run kind>/<attempt>"},
-    "made_utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
-    "made_by": {"type": "string", "minLength": 1, "description": "the agent and platform that ran the burst's agent steps"},
-    "campaign": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
-    "burst": {"type": "string", "minLength": 3, "description": "the request name stem: bn<9 digits> for a GBM trigger, else the event name without spaces"},
-    "event": {"type": ["string", "null"], "description": "summary.json event"},
-    "run_kind": {"enum": ["auto", "catalog"]},
-    "purpose": {"enum": ["campaign", "repeat", "regression", "held_out", "demonstration"],
-                "description": "campaign: the first run of the task in wave order (the learning curve); repeat: the same task again for pass^k; regression: a rerun of the frozen regression set after a skill change; held_out: a burst the skills were never distilled from, run with frozen skills; demonstration: not counted"},
-    "held_out": {"type": "boolean"},
-    "wave": {"type": "integer", "minimum": 0},
-    "order": {"type": "integer", "minimum": 1, "description": "run order index: the order of the agent-side steps across the campaign log (unique per log)"},
-    "attempt": {"type": "integer", "minimum": 1},
-    "run": {
-      "type": "object", "additionalProperties": false, "required": ["folder", "summary_sha256", "summary_made_utc"],
-      "properties": {
-        "folder": {"type": "string", "description": "repository-relative run folder"},
-        "summary_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
-        "summary_made_utc": {"type": ["string", "null"]}
-      }
-    },
-    "engine": {
-      "type": "object", "additionalProperties": false, "required": ["commit", "code_sha256", "source"],
-      "properties": {
-        "commit": {"type": ["string", "null"], "description": "short hash of the last commit that changed src/agenticlat"},
-        "code_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
-        "unchanged_since_run": {"type": ["boolean", "null"]},
-        "source": {"type": "string", "description": "where the commit was read (literature/P0_frozen.json, runs/<campaign>/COMMIT.txt, git)"}
-      }
-    },
-    "skills": {
-      "type": "object", "additionalProperties": false, "required": ["version", "n_files", "head", "dirty", "frozen_for_wave", "lessons_catalogue_sha256"],
-      "properties": {
-        "version": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 over the skills/ tree when the record was made: sorted relative paths, each with the sha256 of its bytes"},
-        "n_files": {"type": "integer", "minimum": 0},
-        "head": {"type": ["string", "null"], "description": "git HEAD (short) when the record was made"},
-        "dirty": {"type": ["boolean", "null"], "description": "skills/ differs from HEAD (uncommitted changes)"},
-        "frozen_version": {"type": ["string", "null"], "description": "the version frozen for this wave in runs/<campaign>/skills_freeze.jsonl"},
-        "frozen_for_wave": {"type": ["boolean", "null"], "description": "version equals the wave's frozen version; null when the wave has no freeze line"},
-        "lessons_catalogue_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
-      }
-    },
-    "run_status": {"enum": ["complete", "partial", "refused", "failed", "missing"]},
-    "verify": {
-      "type": "object", "additionalProperties": false, "required": ["result", "exit_code", "line"],
-      "properties": {
-        "result": {"enum": ["PASS", "FAIL", "NOT_RUN"], "description": "PASS: exit 0, 0 drifted, 0 missing"},
-        "exit_code": {"type": ["integer", "null"]},
-        "line": {"type": ["string", "null"]},
-        "drifted": {"type": ["integer", "null"]},
-        "missing": {"type": ["integer", "null"]}
-      }
-    },
-    "issues": {
-      "type": "object", "additionalProperties": false, "required": ["n", "n_needs_PI_action", "kinds"],
-      "properties": {
-        "n": {"type": "integer", "minimum": 0},
-        "n_needs_PI_action": {"type": "integer", "minimum": 0},
-        "kinds": {"type": "array", "items": {"type": "string"}}
-      }
-    },
-    "reproduction": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/verdicts"}],
-                     "description": "the catalog-window run's REPRODUCTION comparison against the LAT GRB catalog (FERMILGRB); null for an auto run or before the literature step"},
-    "literature": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/verdicts"}],
-                   "description": "the auto run's literature comparison (BLIND, or NOT-BLIND/PRIOR for lowered labels); null for a catalog-window run or before the literature step"},
-    "catalog_table": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/catalog_table"}]},
-    "sufficient": {"type": ["boolean", "null"]},
-    "sufficiency": {
-      "type": "object", "additionalProperties": false, "required": ["rule", "reasons"],
-      "properties": {
-        "rule": {"const": "S1"},
-        "reasons": {"type": "array", "items": {"type": "string"}, "minItems": 1}
-      }
-    },
-    "lessons": {"type": "array", "items": {"$ref": "#/definitions/lesson"}},
-    "skill_changes": {"type": "array", "items": {"$ref": "#/definitions/skill_change"}},
-    "ask_pi": {"type": "array", "items": {"$ref": "#/definitions/ask_pi_event"}},
-    "interventions": {"type": "array", "items": {"$ref": "#/definitions/intervention"}},
-    "diagnostic_reruns": {
-      "type": "object", "additionalProperties": false, "required": ["n", "folders", "kinds"],
-      "properties": {
-        "n": {"type": "integer", "minimum": 0, "maximum": 3},
-        "folders": {"type": "array", "items": {"type": "string"}},
-        "kinds": {"type": "array", "items": {"type": "string"}}
-      }
-    },
-    "cost": {
-      "type": "object", "additionalProperties": false,
-      "required": ["engine_wall_s", "engine_cpus", "engine_cpu_h", "engine_source", "agent_wall_s", "agent_source", "tokens_in", "tokens_out", "tokens_source"],
-      "properties": {
-        "engine_wall_s": {"type": ["number", "null"], "minimum": 0},
-        "engine_cpus": {"type": ["integer", "null"], "minimum": 1},
-        "engine_cpu_h": {"type": ["number", "null"], "minimum": 0, "description": "engine_wall_s x engine_cpus / 3600 (allocated CPU-h)"},
-        "engine_source": {"type": ["string", "null"]},
-        "agent_wall_s": {"type": ["number", "null"], "minimum": 0},
-        "agent_source": {"type": ["string", "null"]},
-        "tokens_in": {"type": ["integer", "null"], "minimum": 0},
-        "tokens_out": {"type": ["integer", "null"], "minimum": 0},
-        "tokens_source": {"type": ["string", "null"]}
-      }
-    },
-    "notes": {"type": "array", "items": {"type": "string"}}
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "LATENT campaign: the outcome record of one burst and run kind (paper 2, agentic engineering)",
+ "description": "One JSON line per burst per run kind (auto, catalog) per attempt, appended to runs/<campaign>/campaign_log.jsonl by scripts/campaign_outcome.py after the burst's Mac-side agent steps (verify, literature step, lessons, report). It records what scripts/campaign_metrics.py needs to compute the learning curve of paper 2 (PI, 6 Dec 2026): the sufficiency rate per batch, the new-fix rate per 10 bursts with the Good-Turing estimate N1/N, the Ask-PI hit rate and PI questions per burst, pass^k over repeats, the regression status after each skill change, the held-out score, the human-intervention rate and the cost per task. Three rates are recorded separately (PI, 6 Dec 2026): (a) outcome_success, rule O1: the run is complete with verify PASS, its literature comparison is valid and holds at least one comparable item (AGREE or TENSION; PENDING and INCOMPARABLE excluded), and every TENSION is resolved and not ours (P5 EXPLAINED or GENUINE-DISAGREEMENT, and P6 their-issue or convention); false if the run is not complete and verified or a TENSION is unresolved or attributed to us (P6 our-bug); null when nothing is comparable or there is no valid comparison; outcome.all_agree is the strict form (every comparable item AGREE). REPRODUCTION items for a catalog-window run, BLIND items for an auto run. (b) learning_event: the run needed a new lesson (a new catalogue entry) or a skill change; a recurrence of a known lesson is not one. (c) intervention: an Ask-PI question that reached the PI (miss or partial), an issue item with needs_PI_action (AGENTS.md always sends it), or a PI correction or manual action; Ask-PI hits are logged in ask_pi and not counted. sufficient is a derived convenience: outcome_success and not learning_event. The learning curve is outcome success per batch with the skills frozen per wave; saturation is Good-Turing N1/N on learning events. A run folder named in the local containment list (notes/containment.jsonl) never produces a record here.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "record_id",
+  "made_utc",
+  "made_by",
+  "campaign",
+  "burst",
+  "event",
+  "run_kind",
+  "purpose",
+  "held_out",
+  "wave",
+  "order",
+  "attempt",
+  "run",
+  "engine",
+  "skills",
+  "run_status",
+  "verify",
+  "issues",
+  "reproduction",
+  "literature",
+  "sufficient",
+  "outcome_success",
+  "outcome",
+  "learning_event",
+  "intervention",
+  "n_interventions",
+  "lessons",
+  "skill_changes",
+  "ask_pi",
+  "interventions",
+  "diagnostic_reruns",
+  "cost",
+  "notes"
+ ],
+ "properties": {
+  "schema": {
+   "const": "latent-campaign-outcome.v1"
   },
-  "definitions": {
+  "record_id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.+-]+_(auto|catalog)/[0-9]+$",
+   "description": "<campaign>/<burst>_<run kind>/<attempt>"
+  },
+  "made_utc": {
+   "type": "string",
+   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+  },
+  "made_by": {
+   "type": "string",
+   "minLength": 1,
+   "description": "the agent and platform that ran the burst's agent steps"
+  },
+  "campaign": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_.-]+$"
+  },
+  "burst": {
+   "type": "string",
+   "minLength": 3,
+   "description": "the request name stem: bn<9 digits> for a GBM trigger, else the event name without spaces"
+  },
+  "event": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "summary.json event"
+  },
+  "run_kind": {
+   "enum": [
+    "auto",
+    "catalog"
+   ]
+  },
+  "purpose": {
+   "enum": [
+    "campaign",
+    "repeat",
+    "regression",
+    "held_out",
+    "demonstration"
+   ],
+   "description": "campaign: the first run of the task in wave order (the learning curve); repeat: the same task again for pass^k; regression: a rerun of the frozen regression set after a skill change; held_out: a burst the skills were never distilled from, run with frozen skills; demonstration: not counted"
+  },
+  "held_out": {
+   "type": "boolean"
+  },
+  "wave": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "order": {
+   "type": "integer",
+   "minimum": 1,
+   "description": "run order index: the order of the agent-side steps across the campaign log (unique per log)"
+  },
+  "attempt": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "run": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "folder",
+    "summary_sha256",
+    "summary_made_utc"
+   ],
+   "properties": {
+    "folder": {
+     "type": "string",
+     "description": "repository-relative run folder"
+    },
+    "summary_sha256": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "summary_made_utc": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "engine": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "commit",
+    "code_sha256",
+    "source"
+   ],
+   "properties": {
+    "commit": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "short hash of the last commit that changed src/agenticlat"
+    },
+    "code_sha256": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "unchanged_since_run": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "source": {
+     "type": "string",
+     "description": "where the commit was read (literature/P0_frozen.json, runs/<campaign>/COMMIT.txt, git)"
+    }
+   }
+  },
+  "skills": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "version",
+    "n_files",
+    "head",
+    "dirty",
+    "frozen_for_wave",
+    "lessons_catalogue_sha256"
+   ],
+   "properties": {
+    "version": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$",
+     "description": "sha256 over the skills/ tree when the record was made: sorted relative paths, each with the sha256 of its bytes"
+    },
+    "n_files": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "head": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "git HEAD (short) when the record was made"
+    },
+    "dirty": {
+     "type": [
+      "boolean",
+      "null"
+     ],
+     "description": "skills/ differs from HEAD (uncommitted changes)"
+    },
+    "frozen_version": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "the version frozen for this wave in runs/<campaign>/skills_freeze.jsonl"
+    },
+    "frozen_for_wave": {
+     "type": [
+      "boolean",
+      "null"
+     ],
+     "description": "version equals the wave's frozen version; null when the wave has no freeze line"
+    },
+    "lessons_catalogue_sha256": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   }
+  },
+  "run_status": {
+   "enum": [
+    "complete",
+    "partial",
+    "refused",
+    "failed",
+    "missing"
+   ]
+  },
+  "verify": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "result",
+    "exit_code",
+    "line"
+   ],
+   "properties": {
+    "result": {
+     "enum": [
+      "PASS",
+      "FAIL",
+      "NOT_RUN"
+     ],
+     "description": "PASS: exit 0, 0 drifted, 0 missing"
+    },
+    "exit_code": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "line": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "drifted": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "missing": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   }
+  },
+  "issues": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "n",
+    "n_needs_PI_action",
+    "kinds"
+   ],
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "n_needs_PI_action": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "kinds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "reproduction": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/definitions/verdicts"
+    }
+   ],
+   "description": "the catalog-window run's REPRODUCTION comparison against the LAT GRB catalog (FERMILGRB); null for an auto run or before the literature step"
+  },
+  "literature": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/definitions/verdicts"
+    }
+   ],
+   "description": "the auto run's literature comparison (BLIND, or NOT-BLIND/PRIOR for lowered labels); null for a catalog-window run or before the literature step"
+  },
+  "catalog_table": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/definitions/catalog_table"
+    }
+   ]
+  },
+  "outcome_success": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "rate (a), rule O1"
+  },
+  "outcome": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "comparable",
+    "all_agree",
+    "tension_counted",
+    "tension_excused",
+    "reasons"
+   ],
+   "properties": {
+    "rule": {
+     "const": "O1"
+    },
+    "comparable": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "all_agree": {
+     "type": [
+      "boolean",
+      "null"
+     ],
+     "description": "strict form: every comparable item AGREE"
+    },
+    "tension_counted": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "TENSION items unresolved or ours"
+    },
+    "tension_excused": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "TENSION items resolved and not ours"
+    },
+    "reasons": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    }
+   }
+  },
+  "learning_event": {
+   "type": "boolean",
+   "description": "rate (b): a new lesson or a skill change"
+  },
+  "intervention": {
+   "type": "boolean",
+   "description": "rate (c): at least one intervention"
+  },
+  "n_interventions": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "sufficient": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "derived: outcome_success and not learning_event"
+  },
+  "lessons": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/lesson"
+   }
+  },
+  "skill_changes": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/skill_change"
+   }
+  },
+  "ask_pi": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/ask_pi_event"
+   }
+  },
+  "interventions": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/intervention"
+   }
+  },
+  "diagnostic_reruns": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "n",
+    "folders",
+    "kinds"
+   ],
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3
+    },
+    "folders": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "kinds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "cost": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "engine_wall_s",
+    "engine_cpus",
+    "engine_cpu_h",
+    "engine_source",
+    "agent_wall_s",
+    "agent_source",
+    "tokens_in",
+    "tokens_out",
+    "tokens_source"
+   ],
+   "properties": {
+    "engine_wall_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "engine_cpus": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1
+    },
+    "engine_cpu_h": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "engine_wall_s x engine_cpus / 3600 (allocated CPU-h)"
+    },
+    "engine_source": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "agent_wall_s": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "agent_source": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "tokens_in": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "tokens_out": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "tokens_source": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "definitions": {
+  "counts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "AGREE",
+    "TENSION",
+    "INCOMPARABLE",
+    "PENDING"
+   ],
+   "properties": {
+    "AGREE": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "TENSION": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "INCOMPARABLE": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "PENDING": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "verdicts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "source",
+    "comparison_sha256",
+    "valid",
+    "scoring",
+    "n_items",
+    "counts",
+    "counts_after_reruns",
+    "tension_items"
+   ],
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "<run>/literature/comparison.json"
+    },
+    "comparison_sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "valid": {
+     "type": [
+      "boolean",
+      "null"
+     ],
+     "description": "bin/agenticlat assemble-report --stage literature exit 0; null when not checked"
+    },
+    "scoring": {
+     "enum": [
+      "BLIND",
+      "REPRODUCTION",
+      "NOT-BLIND",
+      "PRIOR"
+     ]
+    },
+    "n_items": {
+     "type": "integer",
+     "minimum": 0
+    },
     "counts": {
-      "type": "object", "additionalProperties": false, "required": ["AGREE", "TENSION", "INCOMPARABLE", "PENDING"],
-      "properties": {
-        "AGREE": {"type": "integer", "minimum": 0}, "TENSION": {"type": "integer", "minimum": 0},
-        "INCOMPARABLE": {"type": "integer", "minimum": 0}, "PENDING": {"type": "integer", "minimum": 0}
-      }
+     "$ref": "#/definitions/counts",
+     "description": "frozen P3 verdicts"
     },
-    "verdicts": {
-      "type": "object", "additionalProperties": false,
-      "required": ["source", "comparison_sha256", "valid", "scoring", "n_items", "counts", "counts_after_reruns", "tension_items"],
-      "properties": {
-        "source": {"type": "string", "description": "<run>/literature/comparison.json"},
-        "comparison_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "valid": {"type": ["boolean", "null"], "description": "bin/agenticlat assemble-report --stage literature exit 0; null when not checked"},
-        "scoring": {"enum": ["BLIND", "REPRODUCTION", "NOT-BLIND", "PRIOR"]},
-        "n_items": {"type": "integer", "minimum": 0},
-        "counts": {"$ref": "#/definitions/counts", "description": "frozen P3 verdicts"},
-        "counts_after_reruns": {"$ref": "#/definitions/counts", "description": "an item with a rerun verdict_after counts with that verdict (informative; S1 uses counts)"},
-        "tension_items": {"type": "array", "items": {"type": "string"}}
-      }
+    "counts_after_reruns": {
+     "$ref": "#/definitions/counts",
+     "description": "an item with a rerun verdict_after counts with that verdict (informative; the rates use counts)"
     },
-    "catalog_table": {
-      "type": "object", "additionalProperties": false,
-      "required": ["source", "n_windows", "n_measured", "n_index_within_2sigma", "n_flux_within_2sigma", "TS_ratio_min", "TS_ratio_max"],
-      "description": "the engine's own agent-vs-catalog table of a catalog-window run (report/comparison.ecsv), for information: S1 does not use it",
+    "tension_items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "quantity",
+       "P5",
+       "attribution",
+       "excused"
+      ],
       "properties": {
-        "source": {"type": "string"},
-        "n_windows": {"type": "integer", "minimum": 0},
-        "n_measured": {"type": "integer", "minimum": 0, "description": "windows where neither side is an upper limit"},
-        "n_index_within_2sigma": {"type": "integer", "minimum": 0},
-        "n_flux_within_2sigma": {"type": "integer", "minimum": 0},
-        "TS_ratio_min": {"type": ["number", "null"]},
-        "TS_ratio_max": {"type": ["number", "null"]}
+       "id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "quantity": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "P5": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "attribution": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "excused": {
+        "type": "boolean",
+        "description": "P5 EXPLAINED or GENUINE-DISAGREEMENT and P6 their-issue or convention"
+       }
       }
+     }
+    }
+   }
+  },
+  "catalog_table": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "source",
+    "n_windows",
+    "n_measured",
+    "n_index_within_2sigma",
+    "n_flux_within_2sigma",
+    "TS_ratio_min",
+    "TS_ratio_max"
+   ],
+   "description": "the engine's own agent-vs-catalog table of a catalog-window run (report/comparison.ecsv), for information: the rates do not use it",
+   "properties": {
+    "source": {
+     "type": "string"
+    },
+    "n_windows": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "n_measured": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "windows where neither side is an upper limit"
+    },
+    "n_index_within_2sigma": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "n_flux_within_2sigma": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "TS_ratio_min": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "TS_ratio_max": {
+     "type": [
+      "number",
+      "null"
+     ]
+    }
+   }
+  },
+  "lesson": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "status",
+    "key",
+    "source"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^(CAT-[0-9]{3}|S[0-9]+-[0-9]+|[A-Z][A-Z0-9]*-[0-9A-Za-z-]+)$",
+     "description": "the entry of notes/CAT231_LESSONS.md (CAT-NNN literature lessons, S<stage>-<n> cluster lessons)"
+    },
+    "status": {
+     "enum": [
+      "new",
+      "recurrence"
+     ]
+    },
+    "key": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "<event>/<lesson id> of comparison.json, when the lesson came from the literature step"
+    },
+    "source": {
+     "type": "string"
+    }
+   }
+  },
+  "skill_change": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "file",
+    "lesson",
+    "status",
+    "commit"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^SC-[A-Za-z0-9-]+$",
+     "description": "SC-<lesson id> (a second change from one lesson adds a letter: SC-CAT-001b)"
+    },
+    "file": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
     "lesson": {
-      "type": "object", "additionalProperties": false, "required": ["id", "status", "key", "source"],
-      "properties": {
-        "id": {"type": "string", "pattern": "^(CAT-[0-9]{3}|S[0-9]+-[0-9]+|[A-Z][A-Z0-9]*-[0-9A-Za-z-]+)$", "description": "the entry of notes/CAT231_LESSONS.md (CAT-NNN literature lessons, S<stage>-<n> cluster lessons)"},
-        "status": {"enum": ["new", "recurrence"]},
-        "key": {"type": ["string", "null"], "description": "<event>/<lesson id> of comparison.json, when the lesson came from the literature step"},
-        "source": {"type": "string"}
-      }
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "skill_change": {
-      "type": "object", "additionalProperties": false, "required": ["id", "file", "lesson", "status", "commit"],
-      "properties": {
-        "id": {"type": "string", "pattern": "^SC-[A-Za-z0-9-]+$", "description": "SC-<lesson id> (a second change from one lesson adds a letter: SC-CAT-001b)"},
-        "file": {"type": ["string", "null"]},
-        "lesson": {"type": ["string", "null"]},
-        "status": {"enum": ["proposed", "accepted", "rejected", "applied"]},
-        "commit": {"type": ["string", "null"]},
-        "change": {"type": ["string", "null"]}
-      }
+    "status": {
+     "enum": [
+      "proposed",
+      "accepted",
+      "rejected",
+      "applied"
+     ]
     },
-    "citation": {
-      "type": "object", "additionalProperties": false, "required": ["file", "section"],
-      "properties": {
-        "file": {"type": "string", "minLength": 1},
-        "section": {"type": "string", "minLength": 1},
-        "line": {"type": ["integer", "null"], "minimum": 1}
-      }
+    "commit": {
+     "type": [
+      "string",
+      "null"
+     ]
     },
-    "ask_pi_event": {
-      "type": "object", "additionalProperties": false,
-      "required": ["schema", "id", "utc", "campaign", "burst", "run_kind", "step", "question", "outcome", "rung", "citations", "action", "asked_pi", "sent_by_rule", "pi_answer", "closed_by"],
-      "properties": {
-        "schema": {"const": "latent-ask-pi-event.v1"},
-        "id": {"type": "string", "pattern": "^AP-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$"},
-        "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
-        "campaign": {"type": "string"},
-        "burst": {"type": ["string", "null"]},
-        "run_kind": {"enum": ["auto", "catalog", null]},
-        "step": {"enum": ["request", "run", "literature", "report", "issues", "campaign"]},
-        "question": {"type": "string", "minLength": 10, "description": "the question as the PI would read it"},
-        "outcome": {"enum": ["hit", "partial", "miss"], "description": "hit: the skills or the lessons answer it (applied and cited, not asked); partial: the remainder was asked; miss: asked (as a derived proposal when one could be made)"},
-        "rung": {"enum": ["step_skill", "lessons_rulings", "whole_corpus", "derived", "none"], "description": "the search rung that answered (.claude/agents/ask-pi.md)"},
-        "citations": {"type": "array", "items": {"$ref": "#/definitions/citation"}},
-        "action": {"type": "string", "minLength": 1, "description": "what the step does with the answer, or the proposal put to the PI"},
-        "asked_pi": {"type": "boolean"},
-        "sent_by_rule": {"type": "boolean", "description": "an issue-report item AGENTS.md requires to be sent even when the record answers it"},
-        "pi_answer": {"type": ["string", "null"]},
-        "closed_by": {"type": ["string", "null"], "description": "the lesson or skill change that wrote the PI's ruling into the record"},
-        "units_searched": {"type": ["integer", "null"], "minimum": 0}
-      },
-      "allOf": [
-        {"if": {"properties": {"outcome": {"const": "hit"}}},
-         "then": {"properties": {"citations": {"minItems": 1}, "rung": {"enum": ["step_skill", "lessons_rulings", "whole_corpus", "derived"]}}}},
-        {"if": {"properties": {"outcome": {"enum": ["partial", "miss"]}}},
-         "then": {"properties": {"asked_pi": {"const": true}}}},
-        {"if": {"properties": {"outcome": {"const": "partial"}}},
-         "then": {"properties": {"citations": {"minItems": 1}}}},
-        {"if": {"properties": {"outcome": {"const": "hit"}, "sent_by_rule": {"const": false}}},
-         "then": {"properties": {"asked_pi": {"const": false}}}}
-      ]
-    },
-    "intervention": {
-      "type": "object", "additionalProperties": false, "required": ["kind", "ref", "note"],
-      "properties": {
-        "kind": {"enum": ["ask_pi", "issue", "correction", "manual"], "description": "ask_pi: a question that reached the PI; issue: an issue-report item with needs_PI_action; correction: the PI corrected a step; manual: the PI or a person did part of the step"},
-        "ref": {"type": ["string", "null"]},
-        "note": {"type": "string"}
-      }
+    "change": {
+     "type": [
+      "string",
+      "null"
+     ]
     }
+   }
+  },
+  "citation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "file",
+    "section"
+   ],
+   "properties": {
+    "file": {
+     "type": "string",
+     "minLength": 1
+    },
+    "section": {
+     "type": "string",
+     "minLength": 1
+    },
+    "line": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1
+    }
+   }
+  },
+  "ask_pi_event": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "schema",
+    "id",
+    "utc",
+    "campaign",
+    "burst",
+    "run_kind",
+    "step",
+    "question",
+    "outcome",
+    "rung",
+    "citations",
+    "action",
+    "asked_pi",
+    "sent_by_rule",
+    "pi_answer",
+    "closed_by"
+   ],
+   "properties": {
+    "schema": {
+     "const": "latent-ask-pi-event.v1"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^AP-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$"
+    },
+    "utc": {
+     "type": "string",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "campaign": {
+     "type": "string"
+    },
+    "burst": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "run_kind": {
+     "enum": [
+      "auto",
+      "catalog",
+      null
+     ]
+    },
+    "step": {
+     "enum": [
+      "request",
+      "run",
+      "literature",
+      "report",
+      "issues",
+      "campaign"
+     ]
+    },
+    "question": {
+     "type": "string",
+     "minLength": 10,
+     "description": "the question as the PI would read it"
+    },
+    "outcome": {
+     "enum": [
+      "hit",
+      "partial",
+      "miss"
+     ],
+     "description": "hit: the skills or the lessons answer it (applied and cited, not asked); partial: the remainder was asked; miss: asked (as a derived proposal when one could be made)"
+    },
+    "rung": {
+     "enum": [
+      "step_skill",
+      "lessons_rulings",
+      "whole_corpus",
+      "derived",
+      "none"
+     ],
+     "description": "the search rung that answered (.claude/agents/ask-pi.md)"
+    },
+    "citations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/citation"
+     }
+    },
+    "action": {
+     "type": "string",
+     "minLength": 1,
+     "description": "what the step does with the answer, or the proposal put to the PI"
+    },
+    "asked_pi": {
+     "type": "boolean"
+    },
+    "sent_by_rule": {
+     "type": "boolean",
+     "description": "an issue-report item AGENTS.md requires to be sent even when the record answers it"
+    },
+    "pi_answer": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "closed_by": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "the lesson or skill change that wrote the PI's ruling into the record"
+    },
+    "units_searched": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 0
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "outcome": {
+        "const": "hit"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "citations": {
+        "minItems": 1
+       },
+       "rung": {
+        "enum": [
+         "step_skill",
+         "lessons_rulings",
+         "whole_corpus",
+         "derived"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "outcome": {
+        "enum": [
+         "partial",
+         "miss"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "asked_pi": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "outcome": {
+        "const": "partial"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "citations": {
+        "minItems": 1
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "outcome": {
+        "const": "hit"
+       },
+       "sent_by_rule": {
+        "const": false
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "asked_pi": {
+        "const": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  "intervention": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "ref",
+    "note"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "ask_pi",
+      "issue",
+      "correction",
+      "manual"
+     ],
+     "description": "ask_pi: a question that reached the PI; issue: an issue-report item with needs_PI_action; correction: the PI corrected a step; manual: the PI or a person did part of the step"
+    },
+    "ref": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   }
   }
+ }
 }
