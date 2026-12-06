@@ -107,21 +107,26 @@
 \email{[to be added]}
 
 \begin{abstract}
-Analyses of transient events with the \textit{Fermi} Large Area Telescope (LAT) require choices about time bins and
-background treatment, and published analyses do not always state them. We present LATENT, a Fermi-LAT AI agent for
-transient events that guides coding agents, such as Claude Code and Codex, through analyses of LAT event and
-spacecraft files. A Python engine built on the Fermitools performs the standard analysis. Skill files derived from the
-LAT gamma-ray burst (GRB) catalogs guide scientific decisions. Executable checks reject inconsistent requests and bind
-products to their inputs with checksums. The engine bins light curves by fitted photon source probabilities,
-reports spectral curvature as a model preference, fits flux decay with summed profile likelihoods and screens
-for sustained soft spectra. We demonstrate it on GRBs. \chg{For GRB~130427A, a scripted engine run from the trigger
-time and position, without prescribed time bins, wrote its products and summary 31.7 minutes after the data check;
-the time excludes data retrieval (the data were on disk), request writing and any coding-agent session.} In
-GRB~260226A the screen, developed on this burst, flagged a
-sustained soft spectrum. Across 28 windows of ten bursts in the second LAT GRB catalog, the median photon flux ratio
-is 1.006 (27 windows detected in both) and the indices agree within $0.53\sigma$. The median test statistic (TS) ratio
-is 0.81 and moves toward unity when LATENT constrains the isotropic background. We aim to analyze new fixed-position
-LAT transients before human examination.
+\chg{Analyses of transient events with the \textit{Fermi} Large Area Telescope (LAT) require expertise with the
+instrument and its software, and choices of exposure, time bins and background on which the results
+depend. We present LATENT, a Fermi-LAT AI agent for transient events: a harness through which command-line coding
+agents, such as Claude Code and Codex, analyze a new or archival
+fixed-position LAT transient on request. A deterministic Python engine built on the Fermitools performs the standard likelihood analysis,
+skill files approved by a LAT expert guide scientific decisions, and executable checks refuse requests
+inconsistent with the data and bind the products to their inputs with checksums. The engine builds light curves from Bayesian blocks or fitted photon source probabilities, fits the flux decay with summed profile likelihoods,
+compares curved spectral models, measures onset, duration and position, and screens for sustained soft spectra. In
+the published bins of GRB~260226A, LATENT reproduces the 0.1--1\,GeV fluxes with a median ratio of 1.06, and the
+soft-spectrum screen, developed on this burst, flags a sustained soft spectrum. Across ten bursts of the second LAT GRB
+catalog, the median photon-flux ratio is 1.006 over 27 windows detected in both analyses, and the indices agree
+within $0.53\sigma$. The median TS ratio, 0.81, moves to 1.03 when the isotropic background is constrained. Analyzing GRB~130427A without prescribed time bins, it recovers the burst's 94.1\,GeV photon. The curvature in GRB~260226A remains a model preference, and the coverage of the reported uncertainties is untested.}
+% PI 6 Dec 2026: abstract rewritten last (ChatGPT v13 review, Part 5: five questions in order; no run time; no
+% 'derived from the catalogs'; no 'before human examination'). Numbers: runs/v10/Banerjee_bins (median flux ratio 1.06);
+% runs/pilot_v10/compare/catalog_summary.json (median flux ratio 1.0058 over 27 jointly detected windows; index 0.53
+% sigma; median TS ratio 0.811); 1.03 recomputed 6 Dec: median TS_bkg_constrained / TS_cat = 1.028 over the 28 windows
+% (runs/pilot_v10/compare/catalog_windows.ecsv and runs/pilot_v10/bn*_catalog/report/lightcurve.ecsv), Sect. 4.2; runs/pilot_v10/bn130427324_auto/summary.json
+% (max_energy_photon 94116 MeV); runs/curvsim_GRB260226A_INT_r3_*/calibration.json (Sect. 4.4).
+% Earlier abstract comments:
+
 \end{abstract}
 % Abstract word count: see the report (counted with LaTeX commands removed; $...$ counted as one word).
 % v13 restructure (PI decision 1(e)): the automatic example is GRB 130427A; the matched-settings sentence ("reproduces
