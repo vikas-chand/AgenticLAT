@@ -245,9 +245,9 @@ through their skill mechanisms; other agents can read the general instructions i
 
 
 Figure~\ref{fig:roles} shows the division of responsibilities and the safeguards. The coding agent translates the researcher's request, invokes the engine and
-reports its results. \chg{The coding agent asks the researcher only to clarify a request before the run, for
-example when the request asks for a method other than the default background treatment, exposure, binning or
-$T_0$; the run itself asks nothing.} The engine executes accepted requests
+reports its results. \chg{The instructions require the coding agent to clarify a request with the researcher before the run, for
+example when it asks for a method other than the default background treatment, exposure, binning or $T_0$; the run
+itself asks nothing.} The engine executes accepted requests
 without further approval and stops on a refusal or terminal failure.
 % src: AGENTS.md (Rules); skills/fermi-lat-agent/SKILL.md
 % v13: the sentence on asking before a change of method default keeps the v12 wording (an instruction, not a
@@ -369,10 +369,10 @@ instead fit or fix both normalizations, or constrain the isotropic one with a pr
 
 We adopt the gtburst bounds of 0.1 to 10 for the isotropic normalization. In the tested windows shorter than
 about 70\,s, the fit without the burst reached the upper bound, and widening the bounds to 0.001--1000 reduced
-TS by factors of up to 2.6. LATENT therefore also reports \sw{TS\_bkg\_constrained}, from refits of both models with
-a Gaussian prior (mean 1, $\sigma=0.15$) on the isotropic normalization (Appendix~\ref{app:likelihood}); it was
-1.2--1.8 times TS in the tested windows. This statistic is not used for detections or upper limits, and the
-report flags windows in which the two disagree about $\mathrm{TS}\geq10$.
+TS by factors of up to 2.6. To expose this sensitivity, LATENT also reports \sw{TS\_bkg\_constrained}, obtained by refitting both models
+with a Gaussian prior (mean 1, $\sigma=0.15$) on the isotropic normalization (Appendix~\ref{app:likelihood}). In the
+tested windows it was 1.2--1.8 times TS. LATENT flags disagreements at $\mathrm{TS}\geq10$ but uses the original
+statistic for detections and upper limits.
 % v13: wording set by the PI (5 Dec, second set): the example window and the control-interval clause dropped
 % src: notes/REVIEW_20261129_adjudication.md (isotropic-bound table; decisions of 30 Nov;
 % TS_bkg_constrained 1.2-2.1x over both bursts; GRB 260226A alone A03 1.20, A23 1.82, INT 1.39: PI 5 Dec);
@@ -431,20 +431,17 @@ selection.
 % src: runs/pilot_v10/bn090510016_auto.log (P07 failed, "run: partial (failed parent windows: P07)");
 % docs/PLUGIN_CONTRACT.md (parents_per_decade 2); notes/REVIEW_20261129_adjudication.md (#1)
 
-\chg{The light-curve bins come from one of three methods. The first is Bayesian blocks on the photon arrival
-times \citep{2013ApJ...764..167S}, the method of our earlier single-burst analyses, including that of GRB~260226A.
-LATENT builds them with the \sw{bayesian\_blocks} function of Astropy \citep{2022ApJ...935..167A}, with a
-false-alarm probability $p_0=10^{-3}$, from all events of the event file within the ROI, as our earlier analysis did;
-for GRB~260226A its block edges equal those of the nine blocks of that analysis, and the analysis windows extend
-the outer two edges by 1\,ms. The second, the default for
-automatic runs, follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$ to define the bins. LATENT constructs a
-logarithmic grid of 20 bins per decade from the first to the last such photon, then merges adjacent grid bins
-until each contains at least $N$ of these photons. By default, $N=3$ below 100 such photons, $N=5$ from 100 to
-299 and $N=10$ from 300 on. The minimum of $N=3$ follows 2FLGC, corresponding to one photon per free parameter
-(index, normalization and isotropic normalization). The higher minima for brighter bursts, the parent-window
-construction and the 20-per-decade grid are our implementation choices rather than the catalog procedure;
-the complete adaptive scheme has not been tested with injected light curves. The third groups
-every $N$ consecutive photons with $P>0.9$ into a bin.}
+\chg{LATENT offers three methods for constructing the light curve. In our earlier single-burst analyses, including
+that of GRB~260226A, we used Bayesian blocks on the photon arrival times \citep{2013ApJ...764..167S}. LATENT implements
+this method with the \sw{bayesian\_blocks} function of Astropy \citep{2022ApJ...935..167A}, adopting a false-alarm
+parameter $p_0=10^{-3}$ and using events of the event file within the ROI, subject to the time and energy selection.
+For GRB~260226A it recovers the raw edges of the nine blocks of our earlier analysis. The default for automatic runs
+follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$: LATENT constructs a logarithmic grid of 20
+bins per decade between the first and last such photon and merges adjacent bins until each contains at least $N$ of
+them. We set $N=3$ below 100 such photons, $N=5$ from 100 to 299 and $N=10$ from 300 on. The minimum $N=3$ follows
+2FLGC, corresponding to one photon per free parameter (index, normalization and isotropic normalization); the higher
+minima, the parent windows and the 20-per-decade grid are our choices. We have not tested the complete adaptive scheme
+with injected light curves. Alternatively, LATENT can group every $N$ consecutive photons with $P>0.9$ into a bin.}
 % v13: PI 5 Dec: Bayesian blocks first (supplied windows today; automatic Bayesian blocks are the first item of the
 % LAT-systematics step, docs/ROADMAP.md), the catalogue scheme second
 % v13 final runs (PI order: Bayesian blocks, then the catalogue-style default of automatic runs, then the N-photon
