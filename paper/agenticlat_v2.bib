@@ -349,12 +349,14 @@ archivePrefix = {arXiv},
       adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 
-Note: ADS exports the next entry as software; aasjournalv7 has no such type, so it is a MISC entry.
+% Note: ADS exports the next entry as software; aasjournalv7 has no such type, so it is a MISC entry.
+% v14 (Gemini G1.12, 6 Dec): "howpublished" -> "publisher": aasjournalv7's misc puts a comma after the title and
+% another before howpublished ("Tools},, Astrophysics"); with publisher the list reads "Tools}, Astrophysics ..." (tested).
 
 @MISC{2019ascl.soft05011F,
        author = {{Fermi Science Support Development Team}},
         title = "{Fermitools: Fermi Science Tools}",
- howpublished = {Astrophysics Source Code Library, record ascl:1905.011},
+    publisher = {Astrophysics Source Code Library, record ascl:1905.011},
          year = 2019,
         month = may,
           eid = {ascl:1905.011},
@@ -400,17 +402,23 @@ archivePrefix = {arXiv},
 
 
 
-% Not yet indexed by ADS (submitted 2026-11-24); fields copied from the arXiv abstract page, read 2026-11-26.
+% v14 (Gemini G1.12, 6 Dec): re-exported from ADS (API), now indexed with pages and doi; the earlier hand entry
+% (from the arXiv abstract page, 26 Nov) printed a bare URL.
 @ARTICLE{2026arXiv261133324Z,
        author = {{Zhou}, Bei and {Chang}, Po-Wen and {Murase}, Kohta},
         title = "{NuSrcAgent: An AI Agent for High-Energy Neutrino Source Searches}",
       journal = {arXiv e-prints},
+     keywords = {High Energy Astrophysical Phenomena, High Energy Physics - Experiment, High Energy Physics - Phenomenology},
          year = 2026,
         month = nov,
           eid = {arXiv:2611.33324},
+        pages = {arXiv:2611.33324},
+          doi = {10.48550/arXiv.2611.33324},
 archivePrefix = {arXiv},
        eprint = {2611.33324},
- primaryClass = {astro-ph.HE}
+ primaryClass = {astro-ph.HE},
+       adsurl = {https://scixplorer.org/abs/2026arXiv261133324Z},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 @ARTICLE{2026ApJ..1011..148C,
        author = {{Chand}, Vikas and {Negro}, Michela and {Omodei}, Nicola and {Di Lalla}, Niccol{\`o} and {Burns}, Eric and {Razzaque}, Soebur and {Trigg}, Aaron C. and {Principe}, Giacomo},
@@ -597,6 +605,8 @@ archivePrefix = {arXiv},
       adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 
+% v14 (Gemini G1.12, 6 Dec): re-exported from ADS (API) with its arXiv doi; the earlier entry ended inside its
+% abstract field (no closing quote or brace), which BibTeX reported as "Illegal end of database file".
 @ARTICLE{2026arXiv260727650H,
        author = {{Huang}, Yi-Yun and {Zhang}, Hai-Ming and {Liu}, Ruo-Yu and {Wang}, Xiang-Yu},
         title = "{An extra hard spectral component peaking at sub-GeV in the prompt emission of GRB 260226A}",
@@ -606,20 +616,62 @@ archivePrefix = {arXiv},
         month = jul,
           eid = {arXiv:2607.27650},
         pages = {arXiv:2607.27650},
-     abstract = "{The prompt emission spectra of gamma-ray bursts (GRBs) have long been
-        empirically described by the Band function over the keV--MeV
-        range, whereas several \textbackslashtextit\{Fermi\}/LAT-
-        detected GRBs show evidence for an extra hard component at
-        higher energies. Here we present a joint GBM--LAT study of
-        GRB\raisebox{-0.5ex}\textasciitilde260226A, a rare LAT seeded
-        onboard trigger GRB, and find that an extra sub-GeV component is
-        present. In the time-resolved analysis, we find that a cutoff
-        power-law model fits the spectral data of the extra component
-        better than other models at earlier times, while at later times,
-        the broken power-law model is preferred (or at least equally
-        good). Interpreting the early cutoff as the $γγ$ absorption
-        implies that the Lorentz factor at early time is lower and
-        increases with time. The low ratio between the peak energy of
-        the extra component and that of the Band component is difficult
+          doi = {10.48550/arXiv.2607.27650},
+archivePrefix = {arXiv},
+       eprint = {2607.27650},
+ primaryClass = {astro-ph.HE},
+       adsurl = {https://scixplorer.org/abs/2026arXiv260727650H},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
 
+% v14 (Gemini G1.11, 6 Dec): software references for the \software line, BibTeX from the ADS export (API)
+@ARTICLE{2020Natur.585..357H,
+       author = {{Harris}, Charles R. and {Millman}, K. Jarrod and {van der Walt}, St{\'e}fan J. and {Gommers}, Ralf and {Virtanen}, Pauli and {Cournapeau}, David and {Wieser}, Eric and {Taylor}, Julian and {Berg}, Sebastian and {Smith}, Nathaniel J. and {Kern}, Robert and {Picus}, Matti and {Hoyer}, Stephan and {van Kerkwijk}, Marten H. and {Brett}, Matthew and {Haldane}, Allan and {del R{\'\i}o}, Jaime Fern{\'a}ndez and {Wiebe}, Mark and {Peterson}, Pearu and {G{\'e}rard-Marchant}, Pierre and {Sheppard}, Kevin and {Reddy}, Tyler and {Weckesser}, Warren and {Abbasi}, Hameer and {Gohlke}, Christoph and {Oliphant}, Travis E.},
+        title = "{Array programming with NumPy}",
+      journal = {\nat},
+     keywords = {Computer Science - Mathematical Software, Statistics - Computation},
+         year = 2020,
+        month = sep,
+       volume = {585},
+       number = {7825},
+        pages = {357-362},
+          doi = {10.1038/s41586-020-2649-2},
+archivePrefix = {arXiv},
+       eprint = {2006.10256},
+ primaryClass = {cs.MS},
+       adsurl = {https://scixplorer.org/abs/2020Natur.585..357H},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
+
+@ARTICLE{2020NaMet..17..261V,
+       author = {{Virtanen}, Pauli and {Gommers}, Ralf and {Oliphant}, Travis E. and {Haberland}, Matt and {Reddy}, Tyler and {Cournapeau}, David and {Burovski}, Evgeni and {Peterson}, Pearu and {Weckesser}, Warren and {Bright}, Jonathan and {van der Walt}, St{\'e}fan J. and {Brett}, Matthew and {Wilson}, Joshua and {Millman}, K. Jarrod and {Mayorov}, Nikolay and {Nelson}, Andrew R.~J. and {Jones}, Eric and {Kern}, Robert and {Larson}, Eric and {Carey}, C.~J. and {Polat}, {\.I}lhan and {Feng}, Yu and {Moore}, Eric W. and {VanderPlas}, Jake and {Laxalde}, Denis and {Perktold}, Josef and {Cimrman}, Robert and {Henriksen}, Ian and {Quintero}, E.~A. and {Harris}, Charles R. and {Archibald}, Anne M. and {Ribeiro}, Ant{\^o}nio H. and {Pedregosa}, Fabian and {van Mulbregt}, Paul and {SciPy 1.  0 Contributors}},
+        title = "{SciPy 1.0: fundamental algorithms for scientific computing in Python}",
+      journal = {Nature Methods},
+     keywords = {Computer Science - Mathematical Software, Computer Science - Data Structures and Algorithms, Computer Science - Software Engineering, Physics - Computational Physics},
+         year = 2020,
+        month = feb,
+       volume = {17},
+        pages = {261-272},
+          doi = {10.1038/s41592-019-0686-2},
+archivePrefix = {arXiv},
+       eprint = {1907.10121},
+ primaryClass = {cs.MS},
+       adsurl = {https://scixplorer.org/abs/2020NaMet..17..261V},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
+
+@ARTICLE{2007CSE.....9...90H,
+       author = {{Hunter}, John D.},
+        title = "{Matplotlib: A 2D Graphics Environment}",
+      journal = {Computing in Science and Engineering},
+     keywords = {Graphics, Interpolation, Equations, Graphical user interfaces, Packaging, Image generation, User interfaces, Operating systems, Computer languages, Programming profession, scientific programming, Python, scripting languages, application development},
+         year = 2007,
+        month = jan,
+       volume = {9},
+       number = {3},
+        pages = {90-95},
+          doi = {10.1109/MCSE.2007.55},
+       adsurl = {https://scixplorer.org/abs/2007CSE.....9...90H},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
 
