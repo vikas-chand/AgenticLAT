@@ -115,7 +115,7 @@ LAT gamma-ray burst (GRB) catalogs guide scientific decisions. Executable checks
 products to their inputs with checksums. The engine bins light curves by fitted photon source probabilities,
 reports spectral curvature as a model preference, fits flux decay with summed profile likelihoods and screens
 for sustained soft spectra. We demonstrate it on GRBs. \chg{For GRB~130427A, a scripted engine run from the trigger
-time and position, with no prescribed time bins, produced verified products 31.7 minutes after the data check;
+time and position, without prescribed time bins, wrote its products and summary 31.7 minutes after the data check;
 the time excludes data retrieval (the data were on disk), request writing and any coding-agent session.} In
 GRB~260226A the screen, developed on this burst, flagged a
 sustained soft spectrum. Across 28 windows of ten bursts in the second LAT GRB catalog, the median photon flux ratio
@@ -435,7 +435,8 @@ selection.
 times \citep{2013ApJ...764..167S}, the method of our earlier single-burst analyses, including that of GRB~260226A.
 LATENT builds them with the \sw{bayesian\_blocks} function of Astropy \citep{2022ApJ...935..167A}, with a
 false-alarm probability $p_0=10^{-3}$, from all events of the event file within the ROI, as our earlier analysis did;
-for GRB~260226A it reproduces the nine blocks of that analysis exactly. The second, the default for
+for GRB~260226A its block edges equal those of the nine blocks of that analysis, and the analysis windows extend
+the outer two edges by 1\,ms. The second, the default for
 automatic runs, follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$ to define the bins. LATENT constructs a
 logarithmic grid of 20 bins per decade from the first to the last such photon, then merges adjacent grid bins
 until each contains at least $N$ of these photons. By default, $N=3$ below 100 such photons, $N=5$ from 100 to
@@ -534,8 +535,9 @@ and gaps in the good time intervals.
 and takes the statistical radii from its fit, scaling the 68\% radius to 90\% and 95\%.} We chose this
 threshold because \citet{2012ApJS..203....4A} found a localization bias near 100\,MeV, although their study does not
 calibrate our Pass~8 configuration. \chg{A TS map from \sw{gttsmap}, or from our earlier profile-grid code when the
-stock map is capped, cross-checks the radius when the map takes less than ten minutes, and supplies the radius when
-the TS drop at the requested position disagrees with a parabolic TS surface.} The resulting radii are statistical
+stock map is capped, cross-checks the radius when its estimated run time is under ten minutes. When the TS drop at the requested
+position disagrees with a parabolic TS surface, a valid map supplies the radius; otherwise the radius from
+\sw{gtfindsrc} is kept but marked unreliable.} The resulting radii are statistical
 estimates with untested coverage.
 % src: README.md (localization); skills/fermi-lat-agent/SKILL.md (Phase 6); notes/REVIEW4_v3_draft_adjudication.md (F15)
 % v13 final runs: engine 082c1ae (commits cf4b8c9 and 923b77d, PI 5 Dec: existing tools) replaces the engine's own
@@ -934,8 +936,9 @@ with \sw{gtobssim}, simulating 100 data sets under each of two power-law nulls b
 actual pointing: one with a steady index and one with the measured index evolution. The simulations include energy
 dispersion, draw the background from all events weighted by $1-P$, and harden the generated indices by 0.15 to offset
 the softening of the fitted indices (Appendix~\ref{sup:index}). No simulated set reached the observed
-$\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a tail probability of $p\approx0.01$, the
-smallest resolvable with 100 simulations (95\% upper bound 0.03). \sw{BrokenPowerLaw2} reached its observed value of
+$\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a conditional Monte Carlo tail estimate of
+$p\approx0.01$, the smallest resolvable with 100 simulations (95\% upper bound 0.03 on the simulated exceedance
+probability). \sw{BrokenPowerLaw2} reached its observed value of
 4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index, but almost all of
 these harden above the break, the curvature that index evolution produces. Only one simulation, under the steady
 null, reached the observed value while softening as the data do, and none under the evolving null.
@@ -983,7 +986,7 @@ The fits omit energy dispersion, and in the tested simulation configurations the
 % long version are kept at the end of this subsection.
 
 \chg{Two examples show LATENT in use: GRB~260226A, whose published LAT analysis it reproduces before analysing the burst
-automatically, and GRB~130427A, analysed from its trigger time and position alone.} Appendix~\ref{sup:settings} gives
+automatically, and GRB~130427A, analysed from its trigger time and position without prescribed time bins.} Appendix~\ref{sup:settings} gives
 the settings, and the repository holds \chg{the report of each run}, with the outcome of \sw{verify}.
 
 \subsubsection{GRB 260226A} \label{sec:ex260226}
@@ -1023,9 +1026,9 @@ Appendix~\ref{sup:photons} gives the onset, duration, highest-energy photon and 
 \centering
 \includegraphics[width=\textwidth]{figures/v13/fig_260226A_lightcurve_decay.pdf}
 \caption{Light curve and flux decay of GRB~260226A from the automatic run, against time since the GBM trigger, the
-origin of the decay fit. The window times quoted in this caption and in the text count from MET 793795080.000, the
-rounded trigger time of the event file, 0.958\,s before the GBM trigger, so on this axis each window lies 0.958\,s
-earlier. In (a) and (b), each circle is one of the 24 bins of at least 10 photons with $P>0.9$: filled for the 22
+origin of the decay fit. The window boundaries quoted in this caption and in the text count from MET 793795080.000,
+the rounded trigger time of the event file, 0.958\,s before the GBM trigger, so on this axis each window lies
+0.958\,s earlier; the onset, duration and decay fit count from the GBM trigger. In (a) and (b), each circle is one of the 24 bins of at least 10 photons with $P>0.9$: filled for the 22
 windows from the peak on, and open grey for the two earlier windows, which the decay fit leaves out; the horizontal bar
 spans the bin, and the vertical bars are $1\sigma$ errors. Every bin is a detection. (a) Photon flux in
 0.1--100\,GeV. The thick red curve is the profile-likelihood broken power law, the main result
@@ -1045,13 +1048,13 @@ $\alpha_1$ falls from 9.5 to 1.8, while $\alpha_2$ stays between 1.27 and 1.73.}
 
 \chg{For GRB~130427A, the request named only the trigger time and position listed in the LAT GRB catalog, the data
 files and a span of 0--42.2\,ks, the extent of the event file. With two parallel fit jobs, the scripted run took
-31.7\,min from the data check to verified products and built 33 bins, all detections
+31.7\,min from the data check to its products and summary, which \sw{verify} then confirmed, and built 33 bins, all detections
 (Figure~\ref{fig:130427lc}). The time excludes data retrieval and any coding-agent session.}
 % src: runs/pilot_requests_v10/bn130427324_auto.json (FERMILGRB trigger_met and ra/dec; span 0-42239.39 s);
 % runs/pilot_v10/bn130427324_auto (check_data.json 20:51:12Z and summary.json 21:22:54Z, 31.7 min (v8 run 25.2 min);
 % binning 33 bins, all detected)
 
-\chg{The results agree with the published record. The highest-energy photon with $P>0.9$ has 94.1\,GeV and
+\chg{The highest-energy photon with $P>0.9$ has 94.1\,GeV and
 arrived at 243.1\,s, close to the 95\,GeV that \citet{2014Sci...343...42A} reported as the highest photon energy
 then observed from a GRB. The onset at 0.14\,s and the last photon with $P>0.9$ at 34.4\,ks coincide with the
 catalogue's $T_\mathrm{LAT,0}$ and $T_\mathrm{LAT,1}$ (Table~\ref{tab:pilot}), and the fitted position lies
@@ -1250,7 +1253,8 @@ second LAT GRB catalog for ten bursts (median flux ratio 1.006, indices within $
 
 
 \chg{Among the ten bursts with automatic light-curve bins (GRB~260226A and the nine catalogue bursts with bins, among
-them GRB~130427A), the profile-likelihood fits prefer a BPL for six and a PL for four}, with four BPLs retained under
+them GRB~130427A), the profile-likelihood fits prefer a BPL for six and retain the PL for four, including GRB~140402A, for which the
+rule admits only the PL}, with four BPLs retained under
 the AICc check of Section~\ref{sec:decay}. Excluding the partial GRB~090510 run, whose bins omit the photons of a
 failed parent window, leaves five BPL preferences among \chg{nine} bursts (three under AICc). For the pilot bursts, the
 late decay index, $\alpha_2$ or $\alpha$, ranges from 1.04 to 2.18 whether or not GRB~090510 is included,
@@ -1686,7 +1690,7 @@ For the automatic GRB~260226A run we refitted the decay with only the even or on
 profile. The BPL gives $\alpha_2=1.606$ and 1.637 (full grid $1.633\pmud{0.078}{0.101}$), $T_\mathrm{b}=33.86$ and 32.86\,s
 (full grid $32.85\pmud{2.93}{1.37}$\,s) and $\Delta\mathrm{AIC}=194.6$ and 199.2 (full grid 195.2), with no model
 outside a grid. Twenty random starts all reach the same minimum, with $S$ within 0.01 and $\alpha_2$ equal to seven
-digits. The fit is therefore converged in grid density, and its minimum is global within the tested starts. The
+digits. The fit is therefore converged in grid density, and the tested starts recover the same minimum. The
 $T_0$ scan re-evaluates the same summed statistic on the same per-window flux profiles and exposure weights: only the
 window times shift, the window fits are not repeated, and no intervals are computed at the shifted origins. The
 half-grid interval endpoints move by up to 0.03 in $\alpha_2$. Numerical convergence, the calibration of the
@@ -1808,8 +1812,8 @@ requested position.
 % full text width; 0.5\textwidth keeps about the size the figure had in the two-column supplement.
 \includegraphics[width=0.5\textwidth]{figures/v13/fig_260226A_auto_photons.pdf}
 \caption{Energy against time for the 721 photons in the bins of the automatic GRB~260226A run. The colour gives the
-probability $P$ that a photon comes from the burst, on the scale at right. The photons with $P>0.9$ define the bins,
-the onset and the duration. The open red star marks the highest-energy photon with $P>0.9$, 1.10\,GeV at 434.0\,s.
+probability $P$ that a photon comes from the burst, on the scale at right. The photons with $P>0.9$ define the bin
+edges and the onset; the duration uses the $P$-weighted cumulative counts. The open red star marks the highest-energy photon with $P>0.9$, 1.10\,GeV at 434.0\,s.
 $T_0$ is MET 793795080.000, the window origin of the automatic run (Section~\ref{sec:ex260226}).}
 \label{fig:260226photons}
 \end{figure}
