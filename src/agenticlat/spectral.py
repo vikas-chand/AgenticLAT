@@ -107,6 +107,9 @@ def _nominal_sigma(ts, k):
 
 
 
+N_STARTS = 4    # starts of the curvature energy per curved model (PI, 6 Dec 2026)
+
+
 def polish_newminuit(like, neg, fitrec):
     """After a converged Minuit fit (code 0), also run NewMinuit from Minuit's result and keep the better likelihood
     (PI, 6 Dec 2026; cluster pilot lesson S1-10: Minuit returned code 0 at a minimum 0.79 lnL shallower than NewMinuit
@@ -138,7 +141,7 @@ def polish_newminuit(like, neg, fitrec):
     return neg, dict(fitrec, polish=rec)
 
 def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
-    """PL, PLEC and BPL for one window: starts, the PLEC second start, nuisance priors, the retry ladder and the record
+    """PL, PLEC and BPL for one window: multi-start curved fits (N_STARTS), nuisance priors, the retry ladder, the polish and the record
     of each model. Shared by the spectral step and the curvature simulations (hpc/curvature_sims.py), so simulated
     and real data are fitted by the same code (3rd review, finding 7). Returns {label: record}; choose_model() and
     TS_curv are applied by the caller."""
@@ -154,26 +157,30 @@ def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
     else:
         k0 = integral / (e0 * np.log(emax / emin))
     out_models = {}
-    trials = [('PL', None),
-              ('PLEC', _plec_xml(k0, max(gamma + 0.5, -5.5), e0, max(3 * emin, 0.3 * highest_photon_MeV), emin, emax)),
-              ('BPL', _bpl_xml(integral, gamma, float(np.sqrt(emin * max(highest_photon_MeV, 2 * emin))), emin, emax))]
-    retry = {'PLEC': _plec_xml(k0, gamma, e0, 3 * float(highest_photon_MeV), emin, emax)}
-    while trials:
-        label, spec = trials.pop(0)
-        xml = work / f'model_{label}.xml'
-        xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
-        try:
-            like = UnbinnedAnalysis(obs, str(xml), optimizer='Minuit')
-            apply_priors(like, an)                    # the same nuisance priors as the main fit
-            try:                                      # the retry ladder of the window fits (PI, 2 Dec 2026)
-                neg, fitrec = robust_fit(like)
+    hp = float(highest_photon_MeV)
+    # Multi-start for the curved models (PI, 6 Dec 2026; cluster lessons S1-10/S1-15): their likelihood can have
+    # separate minima in the curvature energy, so each is fitted from N_STARTS log-spaced starts of that energy across
+    # the band (inside its bounds) and the best converged -lnL is kept (ties by start order). Every start is recorded.
+    cut_starts = [float(x) for x in np.geomspace(2.0 * emin, min(max(3.0 * hp, 4.0 * emin), 9.0 * emax), N_STARTS)]
+    brk_starts = [float(x) for x in np.geomspace(1.5 * emin, min(max(hp, 3.0 * emin), 0.45 * emax), N_STARTS)]
+    plan = [('PL', [(None, None)]),
+            ('PLEC', [(ec, _plec_xml(k0, max(gamma + 0.5, -5.5), e0, ec, emin, emax)) for ec in cut_starts]),
+            ('BPL', [(eb, _bpl_xml(integral, gamma, eb, emin, emax)) for eb in brk_starts])]
+    for label, starts in plan:
+        tried = []
+        best = None
+        for i, (e_start, spec) in enumerate(starts):
+            xml = work / (f'model_{label}.xml' if e_start is None else f'model_{label}_s{i}.xml')
+            xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
+            entry = dict(start=i, start_energy_MeV=e_start)
+            try:
+                like = UnbinnedAnalysis(obs, str(xml), optimizer='Minuit')
+                apply_priors(like, an)                    # the same nuisance priors as the main fit
+                neg, fitrec = robust_fit(like)            # the retry ladder of the window fits (PI, 2 Dec 2026)
                 neg, fitrec = polish_newminuit(like, neg, fitrec)
-            except RuntimeError as exc:
-                if label in retry:                    # PLEC: one more start before giving up
-                    trials.insert(0, (label, retry.pop(label)))
-                    out_models.setdefault('_retried', []).append(label)
-                    continue
-                out_models[label] = dict(status='failed', error=str(exc)[:400])
+            except Exception as exc:                      # a failed start is recorded, never fatal
+                entry.update(status='failed', error=str(exc)[:300])
+                tried.append(entry)
                 continue
             spec_f = like['GRB'].funcs['Spectrum']
             pars = {}
@@ -187,16 +194,23 @@ def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
                            (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
                     pars[pn] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
                                     bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
-            out_models[label] = dict(status='ok', logL=-neg, optimizer=fitrec['optimizer'],
-                                     optimizer_attempts=fitrec['attempts'], n_free_grb=len(pars), parameters=pars,
-                                     photon_flux=float(like.flux('GRB', emin, emax)),
-                                     energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
-        except Exception as exc:          # a failed alternative model is recorded, never fatal
-            out_models[label] = dict(status='failed', error=repr(exc))
-    retried = out_models.pop('_retried', [])
-    for label in retried:
-        if label in out_models:
-            out_models[label]['second_start'] = True
+            rec = dict(status='ok', logL=-neg, optimizer=fitrec['optimizer'], optimizer_attempts=fitrec['attempts'],
+                       polish=fitrec.get('polish'), n_free_grb=len(pars), parameters=pars,
+                       photon_flux=float(like.flux('GRB', emin, emax)),
+                       energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
+            entry.update(status='ok', logL=-neg, optimizer=fitrec['optimizer'],
+                         polish_kept=bool((fitrec.get('polish') or {}).get('kept')))
+            tried.append(entry)
+            if best is None or rec['logL'] > best[1]['logL'] + 1e-6:   # strictly better; ties keep the earlier start
+                best = (i, rec)
+        if best is None:
+            out_models[label] = dict(status='failed', error='; '.join(f"start {x['start']}: {x.get('error', '')}"
+                                                                      for x in tried)[:400], starts=tried)
+        else:
+            rec = best[1]
+            if starts[0][0] is not None:
+                rec.update(starts=tried, chosen_start=best[0], n_starts=len(starts))
+            out_models[label] = rec
     return out_models
 
 
