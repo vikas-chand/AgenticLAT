@@ -985,9 +985,14 @@ Table~\ref{tab:decay} compares three binnings). The soft-spectrum screen flagged
 mean index of $-3.18\pm0.10$. The null flag rate for these bins is 16.8\%, but none of 10\,000 redraws
 reached the observed score ($p=10^{-4}$); we developed the screen on this burst, so the flag is not an independent
 test. The integrated spectrum prefers \sw{PLSuperExpCutoff} ($\Delta\mathrm{AIC}=2.1$), with a simulated tail
-probability of about 0.01 (Section~\ref{sec:val-calibration}). Whether this soft emission is the component peaking at
+probability of about 0.01 (Section~\ref{sec:val-calibration}). \chg{In the prompt emission,
+\citet{2026arXiv260727650H} find an extra hard component peaking at sub-GeV energies, which a cutoff power law
+describes best at early times.} Whether this soft emission is the component peaking at
 15--60\,MeV that \citet{2026arXiv260726129B} reported cannot be decided from LAT data alone.
 Appendix~\ref{sup:photons} gives the onset, duration, highest-energy photon and position.}
+% Huang et al. 2026 (2026arXiv260727650H, ADS): title "An extra hard spectral component peaking at sub-GeV in the prompt
+% emission of GRB 260226A"; text: "a cutoff power-law model fits the spectral data of the extra component better than
+% other models at earlier times" (runs/v10/GRB260226A_auto/literature/comparison.json Q09; PI 6 Dec).
 % src: runs/v10/GRB260226A_auto/summary.json (binning: 24 bins, N=10; decay profile fit alpha1 7.61, t_b 32.9 s, alpha2
 % 1.633; t0_scan alpha1 9.50..1.76, alpha2 1.27..1.73; soft_component: 9 bins 23.6-65.5 s, mean -3.18 +- 0.10,
 % p_value_trials 9.999e-05, false_flag_rate_at_null 0.1681); runs/v10/GRB260226A_auto/fits/INT_spectra.json (PLEC
@@ -1031,9 +1036,16 @@ photon at 244\,s that \citet{2014Sci...343...42A} reported as the highest-energy
 have not established that the two are the same photon.
 The onset at 0.14\,s and the last photon with $P>0.9$ at 34.4\,ks coincide with the
 catalog's $T_\mathrm{LAT,0}$ and $T_\mathrm{LAT,1}$ (Table~\ref{tab:pilot}), and the fitted position lies
-$0.018^\circ$ from the catalog position, inside the \gpt{statistical} 90\% radius of $0.030^\circ$. After the peak the flux
-decays as a BPL, with $\alpha_2=1.27$ after a break at 365\,s. The soft-spectrum screen did not flag this
+$0.018^\circ$ from the catalog position, inside the \gpt{statistical} 90\% radius of $0.030^\circ$. \chg{After the peak the flux decays as a BPL, with $\alpha_1=0.88\pmud{0.05}{0.05}$ and
+$\alpha_2=1.27\pmud{0.24}{0.07}$ around a break at 365\,s; \citet{2014Sci...343...42A} found the photon flux
+steepening after a few hundred seconds from an index of 0.85 to 1.35 (each $\pm0.08$, in our sign convention),
+in agreement with ours within $0.4\sigma$.} The soft-spectrum screen did not flag this
 burst; its softest span has a mean index of $-2.24\pm0.13$.}
+% PI 6 Dec (step-9 pilot): decay agreement from runs/pilot_v10/bn130427324_auto/literature/comparison.json (Q08 alpha1
+% 0.34 sigma, Q09 alpha2 0.31 sigma; 2 combined sigma tolerance, error on the side facing the other value); BPL.alpha1
+% 0.8819 (+0.0513/-0.0476), alpha2 1.2708 (+0.2397/-0.0654); Ackermann et al. 2014, arXiv:1311.5623v2 p.11: "The
+% temporally extended photon flux light curve is better fit by a broken power law than a power law. We found a break
+% after a few hundred seconds, with the temporal index steepening from -0.85 +- 0.08 to -1.35 +- 0.08".
 % src: runs/pilot_v10/bn130427324_auto/summary.json (max_energy_photon 94116 MeV at 243.13 s, P 0.999999; timing onset
 % 0.14 s, last P>0.9 photon 34.4 ks; localization (gtfindsrc) offset 0.0180 deg, r90 0.0302 deg (v8, Hessian: 0.0172,
 % 0.0268); decay BPL alpha2 1.27, t_b 365 s; soft_component longest_soft_run mean -2.236); runs/pilot_v10/compare
