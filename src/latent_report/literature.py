@@ -980,7 +980,8 @@ def draw(fig_data, event, stem):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from agenticlat.style import COLORS, apply_pub_style, save_fig
+    from latent_plot import COLORS, save_to as save_fig  # the PI's PlotHelper style (PI, 6 Dec 2026)
+    from latent_plot import apply_style as apply_pub_style
     apply_pub_style()
     n = max(1, len(fig_data))
     fig, ax = plt.subplots(figsize=(9.0, 1.4 + 0.6 * n))

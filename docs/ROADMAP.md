@@ -28,3 +28,7 @@ Planned work after the version described in the paper, in the order the PI set (
   the PI's current copies, settle their attribution and licence, and add the literature step's files
   (`skills/latent-literature/`, `scripts/literature_collect.py`, `scripts/vendor/`, `schemas/literature_*.schema.json`)
   to the approved file list of the public repository.
+
+- v1.1: the engine's run figures (src/agenticlat/style.py, report.py) move to the standard PlotHelper style
+  (src/latent_plot, the PI's plot_style.py) used by the paper and the event reports; it changes the engine code hash,
+  so it waits until after the v1.0.0 paper runs (PI, 6 Dec 2026).

@@ -11,7 +11,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.patches import Circle  # noqa: E402
 
-from agenticlat.style import COLORS, apply_pub_style, save_fig  # noqa: E402  (figure style shared with the engine)
+from latent_plot import COLORS, save_to as save_fig  # noqa: E402  (the PI's PlotHelper style; PI, 6 Dec 2026)
+from latent_plot import apply_style as apply_pub_style  # noqa: E402
 
 GTI_COLOR = '#2e8b57'
 SAA_COLOR = '0.55'
