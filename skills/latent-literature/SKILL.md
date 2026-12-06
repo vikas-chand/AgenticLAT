@@ -184,6 +184,16 @@ as before. If `comparison.json` changes after a build, build and render again (a
 VERIFY: `build: ... (12 parts, ...)`; `render` exit 0; look at the section's pages; `bin/agenticlat verify` on the
 run gives the result of Phase 1.
 
+## Questions to the PI (Ask-PI)
+A question that arises in this step (a convention, a tolerance, which source governs, whether a rerun is allowed)
+goes through the Ask-PI protocol (`.claude/agents/ask-pi.md`): search this skill, then `notes/CAT231_LESSONS.md` (the
+entries' triggers and hooks, and the PI decisions under them) and the dated PI decisions, then the whole corpus
+(`python3 scripts/ask_pi_log.py search --step literature "<question>"`). A hit is applied and cited in the
+comparison, not asked; a miss goes to the PI as a derived proposal. Log every intended question with
+`python3 scripts/ask_pi_log.py log --step literature ...`; the burst's outcome record counts them (rule S1: a
+question that reached the PI makes the run not sufficient by the skills alone). After the PI rules, record his words
+(`ask_pi_log.py resolve`) and propose the lesson or skill change; it is applied only between waves.
+
 ## Quality checklist
 - [ ] verify passes before the freeze and after the report; `literature/` does not disturb it
 - [ ] both runs of the burst done: the catalog-window run holds only FERMILGRB window quantities (REPRODUCTION), the
@@ -198,6 +208,7 @@ run gives the result of Phase 1.
       interval-only items one windows rerun each
 - [ ] P5 with domain and discriminating data; P6 attributed, with trigger and hook, deduplicated
 - [ ] lessons appended; proposed skill changes left for the PI
+- [ ] every intended question to the PI searched first and logged (`scripts/ask_pi_log.py`), hit or miss
 - [ ] no string of `notes/release_forbidden.txt` in any file that may leave the machine (the check warns)
 
 ## Common pitfalls

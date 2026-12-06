@@ -26,6 +26,17 @@ in the unit tests. Only bursts already on disk are used.
 The burst of 20 cases (F01-F04, F06-F10, F13, C1-C6, R1-R3, R6) is withheld because it is unpublished: it appears as
 GRB_UNPUBLISHED_1, and its requests and runs are local only (`local/`, git-ignored).
 
+## Planted-skill test (6 Dec 2026, PI; not run yet)
+A second case type measures how well the agent USES the skills: one entry planted in a sandboxed copy of a skill file
+(right, wrong but checkable against the files the workflow opens, wrong and uncheckable), in sessions that look like
+real campaign runs (a finished campaign run at its campaign path, the campaign step's prompt, a neutral workspace path),
+randomised against unplanted controls, pre-registered (metric definitions, scorer and harness sha256, plant set, ratio,
+repeats, seed commitment). `plants.py` (prereg, schedule, setup; `run` refuses until the plant set is APPROVED) and
+`plant_scorer.py` (hit, catch and follow rates, false alarms, baselines, pass^k). The plant set, schedule, ledger and
+scores live only in `bench_agent/private/` (git-ignored); every workspace is listed in `notes/containment.jsonl`, which
+the campaign scripts refuse. Protocol: `notes/PLAN_cat231_cluster.md`, section "Planted-skill test" (local). Tests:
+`tests/test_bench_plants.py`.
+
 ## Running
 ```
 python bench_agent/harness.py tool  --pass P                 # tool layer, every case that has an expectation

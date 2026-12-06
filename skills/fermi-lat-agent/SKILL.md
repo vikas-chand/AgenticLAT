@@ -57,6 +57,15 @@ When the run is partial, refused or failed, or any issue has `needs_PI_action` t
 (or the `issues_<UTC>.md` the run names) and ask for feedback on each request before going further. Results that do not
 depend on the issues may still be reported, labelled with the run status. Do not work around an issue yourself.
 
+## Questions to the PI (Ask-PI; campaign steps)
+Before any question goes to the PI (writing a request, reading an issue report), search the record first: this skill,
+then the lessons catalogue `notes/CAT231_LESSONS.md` and the PI's dated decisions, then the whole corpus
+(`python3 scripts/ask_pi_log.py search --step request "<question>"`). An answer on the record is applied and cited,
+never asked; only a miss (or the remainder of a partial answer) goes to him, as a derived proposal where one can be
+made. Log every intended question, hit or miss (`python3 scripts/ask_pi_log.py log ...`). An issue item with
+`needs_PI_action` is still sent (above), with what the record says, logged with `--sent-by-rule`. Protocol:
+`.claude/agents/ask-pi.md`. The run itself has no human gates; this concerns the agent's own questions.
+
 ## One command
 ```bash
 bin/agenticlat run --request REQ.json --out runs/EVENT --jobs 6 [--t0-met MET --t0-source "..."]

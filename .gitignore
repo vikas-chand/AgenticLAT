@@ -33,3 +33,6 @@ supervision.md
 
 # local-only material (unpublished bursts, machine paths): never in the public repository
 local/
+
+# planted-skill test: plant set, schedule, ledger, scores (never exported, never committed)
+bench_agent/private/
