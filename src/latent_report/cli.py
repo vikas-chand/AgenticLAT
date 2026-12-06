@@ -1,6 +1,14 @@
 """bin/agenticlat assemble-report --out <run> [--stage ...] [--verifier codex|none]
 
 Stages (each refuses rather than guesses; the default `all` runs every stage that can run):
+  freeze    the literature step (skills/latent-literature/SKILL.md; step 9 of the Two_Breaks harness): bind the
+            verified run in <run>/literature/P0_frozen.json (summary.json sha256, engine commit, request, cross-step
+            QC, blindness label with the D1 rule); written once, never overwritten
+  literature  check the agent's <run>/literature/sources.json and comparison.json: schemas, bindings to the freeze,
+            our values at the run files they name, quotes inside their evidence, P3 metrics and verdicts recomputed,
+            diagnostic reruns (at most 3, one request change each) verified and their gaps recomputed
+  lessons   append the comparison's P6 lessons to the campaign catalogue (default notes/CAT231_LESSONS.md); proposed
+            skill changes wait for the PI
   build     verify the run, read its products, draw the presentation figures, write the data record and a prose
             scaffold (assembled_report/prose.json) with the intent of every slot
   render    lint the prose (filled slots, LaTeX-ready, every number in the part's data), write the machine record
@@ -15,9 +23,12 @@ Stages (each refuses rather than guesses; the default `all` runs every stage tha
   release   with a valid stamp of 0 FAIL: sign, fill the stamp lines and compile LATENT_report_<event>.pdf;
             with any FAIL: compile the report marked UNSTAMPED with the FAIL items in its issues section
 
+When <run>/literature/comparison.json exists and passes the literature check, build adds the optional part
+"Comparison with the literature" after the issues; without it the report is built as before.
+
 Exit codes: 0 done, 1 failed, 2 refused (the run does not verify, or a stage's precondition is not met),
-3 the verifier platform is unavailable (the report stays an unstamped draft), 4 waiting for the prose slots,
-5 waiting for the external verifier's stamp.
+3 the verifier platform is unavailable (the report stays an unstamped draft), 4 waiting for agent-written files (the
+prose slots, or the literature files), 5 waiting for the external verifier's stamp.
 """
 import argparse
 import json
@@ -60,7 +71,12 @@ def stage_build(paths, force=False):
               f'folder aside to build a new one.')
         return 2
     paths.out.mkdir(parents=True, exist_ok=True)
-    rec = RC.build(run, paths.out)
+    from . import literature as LT
+    try:
+        rec = RC.build(run, paths.out)
+    except LT.Refused as exc:
+        print(f'assemble-report: REFUSED: {exc}')
+        return 2
     write_json(paths.f('record_data.json'), rec)
     pf = paths.f('prose.json')
     if pf.exists():
@@ -69,12 +85,61 @@ def stage_build(paths, force=False):
         if bad:
             print('assemble-report: the existing prose.json does not fit the new record:\n  ' + '\n  '.join(bad))
             return 2
+        added = PR.add_missing(old, rec)
+        if added:
+            write_json(pf, old)
+            print(f'build: added {len(added)} empty prose slot(s) to {pf}: {", ".join(added)}')
         print(f'build: kept the existing prose slots in {pf}')
     else:
         write_json(pf, PR.scaffold(rec))
         print(f'build: wrote the prose scaffold {pf}')
     print(f'build: record {paths.f("record_data.json")} ({len(rec["parts"])} parts, '
           f'{len(rec["cited_run_files"])} run files read)')
+    return 0
+
+
+def stage_freeze(paths, notes, label=None):
+    from . import literature as LT
+    try:
+        path, p0 = LT.freeze(paths.run, notes, label)
+    except LT.Refused as exc:
+        print(f'freeze: REFUSED: {exc}')
+        return 2
+    print(f'freeze: {path} written (read-only): {p0["P0_STATUS"]} ({p0["P0_STATUS_EVIDENCE"]}); summary.json sha256 '
+          f'{p0["summary_sha256"][:16]}...; engine {p0["engine"]["commit_record"] or "commit not recorded"}, code '
+          f'{"unchanged" if p0["engine"]["unchanged_since_run"] else "CHANGED"} since the run')
+    for d in p0['disclosures']:
+        print(f'freeze: disclosure: {d}')
+    for q in p0['qc']:
+        print(f'freeze: QC {q["status"]:4s} {q["check"]}: {q["detail"]}')
+    print(f'freeze: next: COLLECT (skills/latent-literature/SKILL.md), list only, about {LT.CAP_MINUTES} minutes')
+    return 0
+
+
+def stage_literature(paths):
+    from . import literature as LT
+    bad, notes = LT.check(paths.run)
+    for n in notes:
+        print(f'literature: {n}')
+    if bad:
+        print(f'literature: {len(bad)} problem(s) to fix in {paths.run / "literature"}:')
+        for b in bad:
+            print(f'  {b}')
+        return 4
+    print('literature: valid' + ('' if (paths.run / LT.CF).is_file() else ' so far (no comparison.json yet)'))
+    return 0
+
+
+def stage_lessons(paths, catalogue):
+    from . import literature as LT
+    try:
+        added, skipped, cat = LT.append_lessons(paths.run, catalogue)
+    except LT.Refused as exc:
+        print(f'lessons: REFUSED: {exc}')
+        return 2
+    print(f'lessons: {len(added)} appended to {cat}' + (f': {", ".join(added)}' if added else '')
+          + (f'; {len(skipped)} already there: {", ".join(skipped)}' if skipped else ''))
+    print('lessons: proposed skill changes wait for the PI; none is applied')
     return 0
 
 
@@ -142,7 +207,13 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True, help='the finished, verified run folder')
     ap.add_argument('--stage', default='all',
-                    choices=['build', 'render', 'stamp', 'import-stamp', 'validate', 'release', 'all'])
+                    choices=['freeze', 'literature', 'lessons', 'build', 'render', 'stamp', 'import-stamp', 'validate',
+                             'release', 'all'])
+    ap.add_argument('--note', action='append', default=[],
+                    help='freeze: a disclosure the label alone does not carry (repeatable)')
+    ap.add_argument('--label', choices=['ARCHIVAL_POSTFIT', 'NONBLIND_CONTAMINATED'],
+                    help='freeze: lower the derived blindness label (never raises it); needs a --note saying why')
+    ap.add_argument('--catalogue', help='lessons: the campaign catalogue (default notes/CAT231_LESSONS.md)')
     ap.add_argument('--verifier', default='codex', choices=['codex', 'external', 'none'])
     ap.add_argument('--from', dest='from_zip', help='import-stamp: the zip the external verifier returned')
     ap.add_argument('--report-dir', help=f'write here instead of <run>/{OUT_DIRNAME}')
@@ -151,6 +222,12 @@ def main(argv=None):
     a = ap.parse_args(argv)
     paths = Paths(a.out, a.report_dir)
     try:
+        if a.stage == 'freeze':
+            return stage_freeze(paths, a.note, a.label)
+        if a.stage == 'literature':
+            return stage_literature(paths)
+        if a.stage == 'lessons':
+            return stage_lessons(paths, a.catalogue)
         if a.stage in ('build', 'all'):
             code = stage_build(paths, a.force)
             if code or a.stage == 'build':

@@ -1,0 +1,233 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LATENT literature step: the frozen run (P0)",
+  "description": "Written once by `bin/agenticlat assemble-report --out <run> --stage freeze`, as <run>/literature/P0_frozen.json (step 9 of the Two_Breaks harness, P0 of SpectralFitting.md section G). It binds the verified run (summary.json's SHA-256, the engine commit, the request), records the cross-step sanity checks of the run (QC) and labels how blind the run is with respect to published analyses of the burst. In LATENT the frozen result is a finished, verified run, so what must be blind is the fit, not the reading (A11): reading the literature before the freeze is allowed and disclosed. The file is never edited: a mislabelled freeze gets a dated sidecar literature/P0_status_<UTC>.json that changes the label only (PI ruling E).",
+  "type": "object",
+  "required": [
+    "schema",
+    "event",
+    "run",
+    "frozen_utc",
+    "summary_sha256",
+    "summary_made_utc",
+    "run_status",
+    "verify",
+    "engine",
+    "request",
+    "P0_STATUS",
+    "P0_STATUS_RULE",
+    "P0_STATUS_EVIDENCE",
+    "disclosures",
+    "qc",
+    "literature_files_at_freeze"
+  ],
+  "properties": {
+    "schema": {
+      "const": "latent-literature-p0.v1"
+    },
+    "event": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string",
+      "description": "the run folder's name"
+    },
+    "frozen_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "summary_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "summary_made_utc": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run_status": {
+      "const": "complete"
+    },
+    "verify": {
+      "type": "object",
+      "required": [
+        "exit_code",
+        "output"
+      ],
+      "properties": {
+        "exit_code": {
+          "const": 0
+        },
+        "output": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "required": [
+        "commit_record",
+        "code_sha256",
+        "code_sha256_now",
+        "unchanged_since_run"
+      ],
+      "properties": {
+        "commit_record": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "COMMIT.txt beside the run folder (the batch's record of the engine commit), or null"
+        },
+        "code_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "fits/*.json identity/code_sha256: the engine code the run used"
+        },
+        "code_sha256_now": {
+          "type": "string",
+          "description": "src/agenticlat/*.py hashed at freeze time"
+        },
+        "unchanged_since_run": {
+          "type": "boolean"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "file",
+        "sha256",
+        "windows",
+        "reference_label"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "the request's file name (its path is in check_data.json)"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "equal to summary.json request_sha256, or the freeze refuses"
+        },
+        "windows": {
+          "enum": [
+            "auto",
+            "explicit"
+          ]
+        },
+        "n_windows": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reference_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "P0_STATUS": {
+      "$ref": "#/definitions/P0_STATUS"
+    },
+    "P0_STATUS_RULE": {
+      "type": "string",
+      "minLength": 40,
+      "description": "the Codex-audit D1 rule verbatim, followed by the LATENT definitions (CATALOG_WINDOWS among them)"
+    },
+    "P0_STATUS_EVIDENCE": {
+      "type": "string",
+      "minLength": 10
+    },
+    "disclosures": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "what the label alone does not say, for example that the burst served as a benchmark while the engine's defaults were set"
+    },
+    "qc": {
+      "type": "array",
+      "description": "cross-step sanity of the frozen run (step 9 QC), from summary.json",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "NOTE",
+              "FLAG"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "literature_files_at_freeze": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "literature files that already existed at the freeze (A11: the reading may come first; disclosed)"
+    },
+    "label_override": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "set when --label lowered the derived label (never raises it)",
+      "properties": {
+        "derived": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "P0_STATUS": {
+      "oneOf": [
+        {
+          "const": "BLIND_FROZEN",
+          "description": "Blind-prediction scoring accepts only this label. In LATENT: the run chose its windows and thresholds itself (request analysis.windows = auto), so no published value of this burst entered the request, and the verified run is the frozen result."
+        },
+        {
+          "const": "ARCHIVAL_POSTFIT",
+          "description": "D1: predictions rest on a PREVIOUS production run (allowed as prior, disclosed). In LATENT: the frozen run is a previous production run (for example one made by an earlier engine version, frozen after its comparison was seen). Given only by --label with a --note."
+        },
+        {
+          "const": "NONBLIND_CONTAMINATED",
+          "description": "D1: this burst's own new fit values were visible at freeze time. In LATENT: windows, thresholds or a reference taken from a published analysis of this burst (other than the catalog) entered the request, so agreement with that source is not independent evidence."
+        },
+        {
+          "const": "CATALOG_WINDOWS",
+          "description": "LATENT: the run used the LAT GRB catalog's windows and thresholds (explicit windows; reference labelled as the LAT GRB catalog). It is not blind with respect to 2FLGC: agreement with the catalog in those windows is a reproduction check, not an independent measurement. With respect to other published analyses the request is blind."
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

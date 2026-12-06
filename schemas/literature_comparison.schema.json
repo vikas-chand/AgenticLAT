@@ -1,0 +1,1158 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LATENT literature step: the comparison of one frozen run with published results",
+  "description": "Written by the coding agent at the COMPARE phase of skills/latent-literature/SKILL.md, as <run>/literature/comparison.json: step 9 of the Two_Breaks harness (QC, literature verdict, assembly), scored by the reconciliation rules of SpectralFitting.md section G (items 37-39), adapted to the LAT. P1: a card per compared source (episode and intervals, instrument and event class, energy range, binning, statistic, confidence-level convention, model menu, best model per interval), each entry with a page, section or circular quote, else PENDING; and each published number with its quote. P2: the interval-overlap table (P2.intervals; the overlaps are computed by the code), the comparable subset and its normalisation map (from the items); L1 a trigger is not an episode; L2 compare per camp. P3: AGREE / TENSION / INCOMPARABLE against a stated tolerance, with numbers and by eye (the report draws the figure; L10); PENDING when P1 is PENDING. P4: reconciled by explanation and by at most three capped DIAGNOSTIC reruns (PI, 6 Dec 2026), each a new run folder with exactly one request change toward the paper's setup (band, windows, event class or T0), never touching the frozen run; L7 rule out our own railing first. P5: EXPLAINED(choice) / GENUINE-DISAGREEMENT(evidence) / UNRESOLVED, the better-supported result, the domain of each, the discriminating data. P6: the lesson with attribution, trigger condition and verification hook. `bin/agenticlat assemble-report --stage literature` validates the file against this schema and recomputes what code can check. Sign convention of every difference: delta = literature - ours.",
+  "type": "object",
+  "required": [
+    "schema",
+    "event",
+    "run",
+    "P0",
+    "sources",
+    "comparer",
+    "compared_utc",
+    "tolerance_default",
+    "P1_records",
+    "P2",
+    "items",
+    "reruns",
+    "lessons",
+    "refit_proposals"
+  ],
+  "properties": {
+    "schema": {
+      "const": "latent-literature-comparison.v1"
+    },
+    "event": {
+      "type": "string"
+    },
+    "run": {
+      "type": "string"
+    },
+    "P0": {
+      "type": "object",
+      "required": [
+        "file",
+        "sha256",
+        "P0_STATUS"
+      ],
+      "properties": {
+        "file": {
+          "const": "literature/P0_frozen.json"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "P0_STATUS": {
+          "enum": [
+            "BLIND_FROZEN",
+            "ARCHIVAL_POSTFIT",
+            "NONBLIND_CONTAMINATED",
+            "CATALOG_WINDOWS"
+          ]
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "const": "literature/sources.json"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "comparer": {
+      "type": "string"
+    },
+    "compared_utc": {
+      "type": "string"
+    },
+    "tolerance_default": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/tolerance"
+        },
+        {
+          "type": "object",
+          "required": [
+            "why"
+          ],
+          "properties": {
+            "why": {
+              "type": "string",
+              "minLength": 10
+            }
+          }
+        }
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/item"
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/lesson"
+      }
+    },
+    "refit_proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "items",
+          "change",
+          "why",
+          "status"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^Q\\d{2}$"
+            }
+          },
+          "change": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "status": {
+            "const": "PROPOSED: awaits the PI"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "P1_records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/p1_record"
+      },
+      "description": "one card per source used for comparison"
+    },
+    "P2": {
+      "type": "object",
+      "required": [
+        "intervals",
+        "camps"
+      ],
+      "properties": {
+        "intervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "side",
+              "label",
+              "start_s",
+              "stop_s",
+              "T0_MET"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^I\\d{2}$"
+              },
+              "side": {
+                "type": "string",
+                "pattern": "^(ours|S\\d{2,3})$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "start_s": {
+                "type": "number"
+              },
+              "stop_s": {
+                "type": "number"
+              },
+              "T0_MET": {
+                "type": "number",
+                "description": "the origin of start_s and stop_s, as MET"
+              },
+              "band_MeV": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                }
+              },
+              "event_class": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "camps": {
+          "type": "array",
+          "description": "L2: groups of sources that share a method or data; compare per camp",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "sources"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "reruns": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/definitions/rerun"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "number_or_pair": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "a position: [RA, Dec] in degrees"
+        }
+      ]
+    },
+    "err": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "convention": {
+      "type": "object",
+      "description": "P2: the conventions of one side of a comparison, as that side states them",
+      "properties": {
+        "band_MeV": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        "interval_s": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        "T0": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index_sign": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flux_kind": {
+          "enum": [
+            "photon",
+            "energy",
+            null
+          ]
+        },
+        "cl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius_definition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "tolerance": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "combined_sigma",
+            "absolute",
+            "relative",
+            "position",
+            "limit"
+          ],
+          "description": "combined_sigma: |delta| <= n * sqrt(err_ours^2 + err_lit^2), each error taken on the side facing the other value; absolute: |delta| <= value; relative: |delta| / |literature| <= fraction; position: great-circle separation <= n * sqrt(r_ours^2 + r_lit^2), radii at the same confidence level; limit: the measured side satisfies the other side's limit"
+        },
+        "n": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fraction": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "quantity",
+        "ours",
+        "literature",
+        "alignment",
+        "P3",
+        "P4",
+        "P5",
+        "P6"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^Q\\d{2}$"
+        },
+        "quantity": {
+          "type": "string",
+          "minLength": 3
+        },
+        "ours": {
+          "type": "object",
+          "required": [
+            "value",
+            "err",
+            "cl",
+            "source",
+            "convention"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/definitions/number_or_pair"
+            },
+            "err": {
+              "$ref": "#/definitions/err"
+            },
+            "err_minus": {
+              "$ref": "#/definitions/err"
+            },
+            "err_plus": {
+              "$ref": "#/definitions/err"
+            },
+            "cl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 3
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ],
+              "description": "the run file and key behind the value: file.json#key/path, or file.ecsv#<row name>/<column>; a pair for a position"
+            },
+            "err_source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit": {
+              "enum": [
+                "lower",
+                "upper",
+                null
+              ]
+            },
+            "convention": {
+              "$ref": "#/definitions/convention"
+            },
+            "interval": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^I\\d{2}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "literature": {
+          "type": "object",
+          "required": [
+            "source_id",
+            "locator",
+            "value",
+            "err",
+            "cl",
+            "quote",
+            "evidence_file",
+            "P1",
+            "convention"
+          ],
+          "properties": {
+            "source_id": {
+              "type": "string",
+              "pattern": "^S\\d{2,3}$"
+            },
+            "locator": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "page, section, table or circular paragraph"
+            },
+            "value": {
+              "$ref": "#/definitions/number_or_pair"
+            },
+            "err": {
+              "$ref": "#/definitions/err"
+            },
+            "err_minus": {
+              "$ref": "#/definitions/err"
+            },
+            "err_plus": {
+              "$ref": "#/definitions/err"
+            },
+            "cl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 400,
+              "description": "P1: short and verbatim; it must hold the published number"
+            },
+            "evidence_file": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^literature/evidence/",
+              "description": "the stored text that holds the quote; null = checkable only against the cited source"
+            },
+            "P1": {
+              "enum": [
+                "VERIFIED",
+                "PENDING"
+              ]
+            },
+            "limit": {
+              "enum": [
+                "lower",
+                "upper",
+                null
+              ]
+            },
+            "convention": {
+              "$ref": "#/definitions/convention"
+            },
+            "interval": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^I\\d{2}$"
+            },
+            "camp": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "alignment": {
+          "type": "object",
+          "required": [
+            "status",
+            "differences",
+            "transform",
+            "literature_aligned"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ALIGNED",
+                "NORMALISED",
+                "NOT-ALIGNABLE"
+              ]
+            },
+            "differences": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "transform": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "the normalisation map applied to the published value (NORMALISED only)"
+            },
+            "literature_aligned": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "value": {
+                  "$ref": "#/definitions/number_or_pair"
+                },
+                "err": {
+                  "$ref": "#/definitions/err"
+                },
+                "err_minus": {
+                  "$ref": "#/definitions/err"
+                },
+                "err_plus": {
+                  "$ref": "#/definitions/err"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "P3": {
+          "type": "object",
+          "required": [
+            "verdict",
+            "tolerance",
+            "metric",
+            "note"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "AGREE",
+                "TENSION",
+                "INCOMPARABLE",
+                "PENDING"
+              ]
+            },
+            "tolerance": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/tolerance"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "metric": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "delta, sigma_combined, n_sigma (combined_sigma); delta (absolute); delta, relative (relative); separation_deg, radius_combined_deg, ratio (position); satisfied (limit)"
+            },
+            "shared_primitive": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "the deepest primitive both results share (photons, IRFs, tool); agreement through a shared primitive is one look, not two (rule L23)"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "P4": {
+          "type": "object",
+          "required": [
+            "explanation",
+            "L7_railing",
+            "reruns",
+            "refit_proposal"
+          ],
+          "properties": {
+            "explanation": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "L7_railing": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "L7: our own fit railing (an index at a bound, a fixed index) ruled out, with the run file that shows it"
+            },
+            "reruns": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^R\\d$"
+              }
+            },
+            "refit_proposal": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "a test beyond the cap of three reruns: a proposal for the PI"
+            }
+          },
+          "additionalProperties": false
+        },
+        "P5": {
+          "type": "object",
+          "required": [
+            "verdict",
+            "better_supported",
+            "why",
+            "choice",
+            "evidence",
+            "domain",
+            "discriminating_data"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "EXPLAINED",
+                "GENUINE-DISAGREEMENT",
+                "UNRESOLVED",
+                "NOT-NEEDED"
+              ]
+            },
+            "better_supported": {
+              "enum": [
+                "ours",
+                "theirs",
+                "neither",
+                "both",
+                "n/a"
+              ]
+            },
+            "why": {
+              "type": "string"
+            },
+            "choice": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "EXPLAINED: the choice that explains the difference"
+            },
+            "evidence": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "GENUINE-DISAGREEMENT: the evidence"
+            },
+            "domain": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "the domain in which each result holds"
+            },
+            "discriminating_data": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "what data would discriminate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "P6": {
+          "type": "object",
+          "required": [
+            "attribution",
+            "lesson_id"
+          ],
+          "properties": {
+            "attribution": {
+              "enum": [
+                "our-bug",
+                "their-issue",
+                "convention",
+                "none"
+              ]
+            },
+            "lesson_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^L\\d{2}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "lesson": {
+      "type": "object",
+      "required": [
+        "id",
+        "attribution",
+        "title",
+        "items",
+        "what_happened",
+        "why_it_survived",
+        "detection",
+        "fix",
+        "trigger",
+        "verification_hook",
+        "issue",
+        "separating_test",
+        "normalisation_rule",
+        "proposed_skill_change",
+        "test",
+        "commit",
+        "dedup_of"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^L\\d{2}$"
+        },
+        "attribution": {
+          "enum": [
+            "our-bug",
+            "their-issue",
+            "convention"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^Q\\d{2}$"
+          },
+          "minItems": 1
+        },
+        "what_happened": {
+          "type": "string",
+          "minLength": 10
+        },
+        "why_it_survived": {
+          "type": "string",
+          "minLength": 10
+        },
+        "detection": {
+          "type": "string",
+          "minLength": 10
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 10
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 5,
+          "description": "when X ..."
+        },
+        "verification_hook": {
+          "type": "string",
+          "minLength": 5,
+          "description": "... check Y before claiming Z"
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "our-bug: the issue to open (title and evidence)"
+        },
+        "separating_test": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "their-issue: the test that would separate the two results"
+        },
+        "normalisation_rule": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "convention: the rule that makes the two comparable"
+        },
+        "proposed_skill_change": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "file",
+            "change",
+            "status"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "change": {
+              "type": "string"
+            },
+            "status": {
+              "const": "PROPOSED: awaits the PI"
+            }
+          },
+          "additionalProperties": false
+        },
+        "test": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "our-bug: the test that catches it"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "our-bug: the fixing commit, null until fixed (the issue is open)"
+        },
+        "dedup_of": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^CAT-\\d{3}$",
+          "description": "the catalogue entry this lesson repeats"
+        }
+      },
+      "additionalProperties": false
+    },
+    "card_field": {
+      "type": "object",
+      "required": [
+        "value",
+        "quote",
+        "locator",
+        "evidence_file",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 400
+        },
+        "locator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^literature/evidence/"
+        },
+        "status": {
+          "enum": [
+            "VERIFIED",
+            "PENDING"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "p1_record": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "episode",
+        "intervals",
+        "instrument",
+        "energy_range",
+        "binning",
+        "statistic",
+        "cl_convention",
+        "model_menu",
+        "best_model"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^S\\d{2,3}$"
+        },
+        "episode": {
+          "$ref": "#/definitions/card_field"
+        },
+        "intervals": {
+          "$ref": "#/definitions/card_field"
+        },
+        "instrument": {
+          "$ref": "#/definitions/card_field"
+        },
+        "energy_range": {
+          "$ref": "#/definitions/card_field"
+        },
+        "binning": {
+          "$ref": "#/definitions/card_field"
+        },
+        "statistic": {
+          "$ref": "#/definitions/card_field"
+        },
+        "cl_convention": {
+          "$ref": "#/definitions/card_field"
+        },
+        "model_menu": {
+          "$ref": "#/definitions/card_field"
+        },
+        "best_model": {
+          "$ref": "#/definitions/card_field"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rerun": {
+      "type": "object",
+      "required": [
+        "id",
+        "folder",
+        "kind",
+        "change",
+        "label",
+        "items",
+        "results"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^R\\d$"
+        },
+        "folder": {
+          "type": "string",
+          "description": "the diagnostic run folder, relative to the frozen run's parent folder"
+        },
+        "kind": {
+          "enum": [
+            "band",
+            "windows",
+            "event_class",
+            "T0"
+          ]
+        },
+        "change": {
+          "type": "string",
+          "description": "the ONE request change toward the paper's setup, in words"
+        },
+        "label": {
+          "const": "DIAGNOSTIC"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^Q\\d{2}$"
+          },
+          "minItems": 1
+        },
+        "results": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "value",
+              "err",
+              "source",
+              "delta_before",
+              "delta_after",
+              "gap_before",
+              "gap_after",
+              "moved_toward_theirs",
+              "closes_gap"
+            ],
+            "properties": {
+              "item": {
+                "type": "string",
+                "pattern": "^Q\\d{2}$"
+              },
+              "value": {
+                "$ref": "#/definitions/number_or_pair"
+              },
+              "err": {
+                "$ref": "#/definitions/err"
+              },
+              "err_minus": {
+                "$ref": "#/definitions/err"
+              },
+              "err_plus": {
+                "$ref": "#/definitions/err"
+              },
+              "source": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ],
+                "description": "the file and key in the diagnostic run folder"
+              },
+              "delta_before": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "delta_after": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "gap_before": {
+                "type": "number",
+                "description": "|delta| in units of the tolerance threshold, frozen run"
+              },
+              "gap_after": {
+                "type": "number",
+                "description": "the same with the diagnostic run's value"
+              },
+              "moved_toward_theirs": {
+                "type": "boolean"
+              },
+              "closes_gap": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

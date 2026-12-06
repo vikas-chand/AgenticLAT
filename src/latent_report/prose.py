@@ -41,6 +41,19 @@ def merge(rec, prose):
     return bad
 
 
+def add_missing(prose, rec):
+    """Add to a prose file (in place) the slots of the record it lacks, with empty text, for example the slots of the
+    literature part when the comparison was written after the prose. Returns their names, part/slot."""
+    added = []
+    for k, slots in scaffold(rec).items():
+        have = prose.setdefault(k, {})
+        for s, v in slots.items():
+            if s not in have:
+                have[s] = {'intent': v['intent'], 'text': ''}
+                added.append(f'{k}/{s}')
+    return added
+
+
 def load(path):
     return json.loads(Path(path).read_text())
 

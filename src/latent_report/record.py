@@ -31,6 +31,9 @@ PARTS = [  # (key, title): the fixed order of the report, the order of the pipel
     ('soft', 'Soft-spectrum screen'),
     ('issues', 'Issues and verification'),
 ]
+# Parts that follow the fixed ones only when their inputs exist: the comparison with the literature is built from
+# <run>/literature/ (literature.py) after the literature step of skills/latent-literature/SKILL.md.
+OPTIONAL_PARTS = [('literature', 'Comparison with the literature')]
 
 # Prose slots: name -> intent. The coding agent writes the text; the renderer owns everything else.
 SLOTS = {
@@ -518,6 +521,26 @@ class Builder:
         vals['verify'] = S(verify_now(self.run.root), 'agenticlat verify at report time (engine function)')
         return self.part('issues', 'Issues and verification', vals)
 
+    # ---------------------------------------------------------------- P11 comparison with the literature (optional)
+    def p_literature(self):
+        from . import literature as LT
+        data = LT.part(self.run.root)
+        if data is None:
+            return None
+        values, tables, slots, files, pulls = data
+        self.cited.update(files)
+        figs = []
+        if self.figures_on and pulls:
+            fd = self.out / 'figures'
+            fd.mkdir(parents=True, exist_ok=True)
+            LT.draw(pulls, self.g('summary.json', 'event'), str(fd / 'fig_literature'))
+            figs.append(self.figure_derived('literature', str(fd / 'fig_literature'), [LT.CF]))
+        p = self.part('literature', 'Comparison with the literature', values, tables, figs,
+                      presentation={'pulls': S(pulls, f'{LT.CF}#items (differences in units of the tolerance, '
+                                                      'computed at report time for the figure)')})
+        p['prose'] = {k: {'intent': v, 'text': ''} for k, v in slots.items()}
+        return p
+
     # ---------------------------------------------------------------- summary data
     def summary_values(self):
         h = 'summary.json'
@@ -538,6 +561,10 @@ class Builder:
             p = fn()
             p['id'] = f'P{i}'
             parts.append(p)
+        lit = self.p_literature()
+        if lit is not None:
+            lit['id'] = f'P{len(parts)}'
+            parts.append(lit)
         rec = {'schema': SCHEMA, 'event': self.g('summary.json', 'event'), 'run': self.run.name,
                'run_folder': str(self.run.root), 'made_utc': utc_now().isoformat().replace('+00:00', 'Z'),
                'report_code_sha256': code_sha256(),
@@ -564,8 +591,10 @@ def validate(rec):
     if rec.get('schema') != SCHEMA:
         bad.append(f'schema is {rec.get("schema")!r}, not {SCHEMA}')
     keys = [p.get('key') for p in rec.get('parts', [])]
-    if keys != [k for k, _ in PARTS]:
-        bad.append(f'parts are {keys}, not the fixed order {[k for k, _ in PARTS]}')
+    fixed = [k for k, _ in PARTS]
+    if keys[:len(fixed)] != fixed or keys[len(fixed):] not in ([], [k for k, _ in OPTIONAL_PARTS]):
+        bad.append(f'parts are {keys}, not the fixed order {fixed} (optionally followed by '
+                   f'{[k for k, _ in OPTIONAL_PARTS]})')
 
     def check_values(where, vals):
         for name, sv in (vals or {}).items():

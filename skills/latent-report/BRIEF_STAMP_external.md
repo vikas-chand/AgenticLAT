@@ -23,7 +23,8 @@ outside the run folder sit under `inputs/` and code files (for hashing only) und
 - `part_lines.json` maps each report section to its line range in the unstamped text; `content_lines.json` lists every
   line that carries content, and each one must be covered by at least one claim's location.
 - The run's products and inputs: `summary.json`, `check_data.json`, `prepare/`, `fits/`, `report/`, the FT2 the run
-  used and the other inputs under `inputs/`.
+  used and the other inputs under `inputs/`; with a comparison part, `literature/` (the frozen record, the sources,
+  the comparison and the evidence texts that hold the quotes).
 - `code/` holds the producer's code and the engine's code **only so that you can hash them** for the provenance
   table. Do not import, run or read them to copy their method.
 {{LEFT_OUT}}
@@ -60,6 +61,17 @@ outside the run folder sit under `inputs/` and code files (for hashing only) und
      preference is not a detection; a flag is not a second component; a TS in short windows depends on the background
      treatment). FAIL any overclaim, any statement the files do not support, and any inconsistency between text,
      tables, figures and the record.
+   - **Comparison with the literature (section `literature`, when present).** The published values are not run
+     products. For each quote, check that it appears in the evidence text the record names (`literature/evidence/...`,
+     listed with its sha256 in `literature/sources.json`; whitespace, dash and ligature forms aside) and that the
+     published number is written in it. A quote whose evidence file is null can be checked only against the cited
+     source: PASS-WITH-NOTE "checkable only against <source, locator>", never PASS, and FAIL if anything you hold
+     contradicts it. Check our side against the run file named as its source; recompute every metric (difference =
+     published minus ours, combined sigma with each error on the side facing the other value, great-circle separation
+     and combined radius, gaps of diagnostic reruns) and the interval overlaps from `literature/comparison.json`, and
+     check that each verdict follows from the stated tolerance. The reconciliation prose is interpretation: PASS only
+     when the stated conventions and numbers support it; FAIL a claim that a diagnostic rerun was made when no rerun
+     folder is recorded, or one that treats an INCOMPARABLE item as agreement or tension.
    - **Display rule:** paths are printed repository-relative, with the home folder as `~`; that is not a mismatch.
 3. Record a verdict for each claim: `PASS`, `PASS-WITH-NOTE` (correct, with a caveat worth printing) or `FAIL` (wrong,
    unsupported or unverifiable). Unverifiable counts as FAIL. For each FAIL, state the exact fix.

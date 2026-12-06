@@ -13,7 +13,7 @@ import platform
 from pathlib import Path
 
 from . import AUTHOR, GENAI_STATEMENT, PDF_CREATOR, __version__
-from .util import finite, fnum, fpm, fsci, tex, tex_break, tex_path
+from .util import finite, fnum, fpm, fsci, mant_exp, tex, tex_break, tex_path
 
 RUN_PREFIX = '../'   # the run folder as seen from the report folder; set by render()
 PLACEHOLDERS = ('%%STAMP-STATUS%%', '%%STAMP-ISSUES%%', '%%STAMP-PROV%%', '%%STAMP-CLOSING%%')
@@ -270,7 +270,10 @@ def front_page(rec, parts, made_utc):
         r'\textbf{Status.} Unofficial report; not a \textit{Fermi}-LAT Collaboration result. It presents the products '
         r'of one LATENT run and recomputes no analysis result. Run status: \texttt{' + tex(V(p0, 'run_status'))
         + r'} (\texttt{summary.json}). \texttt{agenticlat verify} at report time: ' + tex(vline.replace('verify: ', ''))
-        + f' (exit code {ver["exit_code"]})' + r'.\\[3pt]',
+        + f' (exit code {ver["exit_code"]})' + r'.'
+        + (r' Section~\ref{sec:literature} compares the run with published results; unlike the rest of the report, '
+           r'it reads sources outside the run (\texttt{literature/}), and it refits nothing.' if 'literature' in parts
+           else '') + r'\\[3pt]',
         PLACEHOLDERS[0],
         r'}}', '',
         r'\section*{Summary}',
@@ -904,6 +907,296 @@ def sec_issues(p, rec):
     return '\n\n'.join(x for x in out if x)
 
 
+# ------------------------------------------------------------------------------------------------ literature
+UNI = {'\u00b1': r'$\pm$', '\u2212': '-', '\u2013': '--', '\u2014': '---', '\u00d7': r'$\times$',
+       '\u2248': r'$\approx$', '\u223c': r'$\sim$', '\u2243': r'$\simeq$', '\u2265': r'$\ge$', '\u2264': r'$\le$',
+       '\u00b0': r'$^\circ$', '\u2032': "'", '\u2033': "''", '\u221d': r'$\propto$', '\u03b1': r'$\alpha$',
+       '\u03b2': r'$\beta$', '\u03b3': r'$\gamma$', '\u0393': r'$\Gamma$', '\u03c3': r'$\sigma$', '\u03bc': r'$\mu$',
+       '\u03bd': r'$\nu$', '\u0394': r'$\Delta$', '\u03b4': r'$\delta$', '\u03b8': r'$\theta$', '\u03c4': r'$\tau$',
+       '\u03b5': r'$\epsilon$', '\u2009': ' ', '\u00a0': ' ', '\u2019': "'", '\u2018': '`', '\u201c': '``',
+       '\u201d': "''", '\u2026': r'\ldots{}', '\ufb01': 'fi', '\ufb02': 'fl', '\u2010': '-', '\u2011': '-'}
+
+
+def texu(s):
+    """Escape a published text (a quote, a title) for LaTeX, with its Unicode symbols in their typeset form; a symbol
+    with no known form prints as a bold ?."""
+    out = []
+    for c in tex(s if s is not None else '--'):
+        if c in UNI:
+            out.append(UNI[c])
+        elif ord(c) < 128 or (ord(c) < 256 and c.isalpha()):
+            out.append(c)
+        else:
+            out.append(r'\textbf{?}')
+    return ''.join(out)
+
+
+def lnum(x):
+    """A number of the comparison file, at up to six significant figures (scientific outside 1e-3..1e6)."""
+    if x is None:
+        return '--'
+    if isinstance(x, bool):
+        return yesno(x)
+    if x != 0 and (abs(x) < 1e-3 or abs(x) >= 1e6):
+        return fsci(x, math_mode=False)
+    return f'{x:.6g}'
+
+
+def lval(side):
+    """One side of a comparison: value with its errors and limit, or a position with its radius."""
+    v = side.get('value')
+    if v is None:
+        return '--'
+    if isinstance(v, list):
+        s = f'RA {v[0]:.6g}$^\\circ$, Dec {v[1]:.6g}$^\\circ$'
+        return s + (f'; $r={lnum(side["err"])}^\\circ$' if side.get('err') is not None else '')
+    lim = {'lower': r'$\ge$\,', 'upper': r'$\le$\,'}.get(side.get('limit'), '')
+    em, ep, e = side.get('err_minus'), side.get('err_plus'), side.get('err')
+    sci = v != 0 and (abs(v) < 1e-3 or abs(v) >= 1e6)
+    if sci:
+        m, k = mant_exp(v)
+        f = lambda x: f'{x / 10 ** k:.3g}'
+        if em is not None and ep is not None:
+            return lim + f'$({f(v)}^{{+{f(ep)}}}_{{-{f(em)}}})\\times10^{{{k}}}$'
+        if e is not None:
+            return lim + f'$({f(v)}\\pm{f(e)})\\times10^{{{k}}}$'
+        return lim + f'${f(v)}\\times10^{{{k}}}$'
+    if em is not None and ep is not None:
+        return lim + f'${v:.6g}^{{+{ep:.6g}}}_{{-{em:.6g}}}$'
+    if e is not None:
+        return lim + f'${v:.6g}\\pm{e:.6g}$'
+    return lim + f'${v:.6g}$'
+
+
+def ltol(tol):
+    if not tol:
+        return '--'
+    k = tol['kind']
+    return {'combined_sigma': lambda: f'$\\le{tol["n"]:g}\\sigma_\\mathrm{{c}}$',
+            'absolute': lambda: f'$|\\Delta|\\le{lnum(tol["value"])}$',
+            'relative': lambda: f'$|\\Delta|/|x_\\mathrm{{lit}}|\\le{lnum(tol["fraction"])}$',
+            'position': lambda: f'sep.\\ $\\le{tol.get("n", 1):g}\\,r_\\mathrm{{c}}$',
+            'limit': lambda: 'limit'}[k]()
+
+
+def lmetric(p3):
+    m, tol = p3.get('metric') or {}, p3.get('tolerance') or {}
+    k = tol.get('kind')
+    if not m:
+        return ''
+    if k == 'combined_sigma':
+        return f'$\\Delta={lnum(m.get("delta"))}$, ${lnum(m.get("n_sigma"))}\\sigma_\\mathrm{{c}}$'
+    if k == 'absolute':
+        return f'$\\Delta={lnum(m.get("delta"))}$'
+    if k == 'relative':
+        return f'$\\Delta={lnum(m.get("delta"))}$, rel.\\ {lnum(m.get("relative"))}'
+    if k == 'position':
+        return (f'sep.\\ {lnum(m.get("separation_deg"))}$^\\circ$, {lnum(m.get("ratio"))}\\,$r_\\mathrm{{c}}$')
+    if k == 'limit':
+        return 'satisfied' if m.get('satisfied') else 'violated'
+    return ''
+
+
+def sec_literature(p, rec):
+    out = [r'\section{Comparison with the literature}\label{sec:literature}', prose(p, 'opening'), '']
+    eng, col, tol = V(p, 'engine') or {}, V(p, 'collect') or {}, V(p, 'tolerance_default') or {}
+    counts = V(p, 'counts') or {}
+    srows, irows = T(p, 'litsources')['rows'], T(p, 'litcompare')['rows']
+    n_used = sum(r['use'] == 'compare' for r in srows)
+    disc = V(p, 'disclosures') or []
+    chans = ', '.join(f'{tex(c["channel"])} ({tex(c["status"])})' for c in V(p, 'channels') or [])
+    cnt = ', '.join(f'{counts[k]} {k}' for k in ('AGREE', 'TENSION', 'INCOMPARABLE', 'PENDING') if counts.get(k))
+    qc = V(p, 'qc') or []
+    nq = {s: sum(q['status'] == s for q in qc) for s in ('PASS', 'NOTE', 'FLAG')}
+    out.append(
+        f'The verified run is the frozen result (\\texttt{{literature/P0\\_frozen.json}}, {tex(V(p, "frozen_utc"))}): '
+        f'\\texttt{{summary.json}} SHA-256 \\texttt{{{V(p, "summary_sha256")[:16]}}}\\ldots, engine commit record '
+        f'``{tex(eng.get("commit_record") or "none")}\'\', engine code '
+        f'{"unchanged" if eng.get("unchanged_since_run") else "changed"} since the run. Its label is '
+        f'\\texttt{{{tex(V(p, "P0_STATUS"))}}}: {tex(V(p, "P0_meaning"))}; the frozen record carries the D1 rule '
+        f'(``{tex(V(p, "P0_rule_D1"))}\'\').'
+        + (' Disclosure: ' + ' '.join(texu(d.rstrip('.')) + '.' for d in disc) if disc else '')
+        + f' The cross-step QC of the run gave {nq["PASS"]} PASS, {nq["NOTE"]} NOTE and {nq["FLAG"]} FLAG '
+        r'(Table~\ref{tab:litqc}). '
+        + f'{texu(V(p, "collector"))} searched {chans} in {lnum(col.get("minutes_spent"))} minutes against a cap of '
+        f'{lnum(col.get("cap_minutes"))}' + (', and the cap stopped the collection' if col.get('cap_hit') else '')
+        + f'; {len(srows)} sources were listed and {n_used} used for comparison (Table~\\ref{{tab:litsources}}). '
+        f'{texu(V(p, "comparer"))} compared {V(p, "n_items")} quantities (Table~\\ref{{tab:litcompare}}): '
+        f'{cnt or "none"}. Default tolerance: {ltol(tol)} ({texu(tol.get("why", ""))}). Every difference is '
+        r'published minus ours; $\sigma_\mathrm{c}$ combines the two errors in quadrature, each on the side facing '
+        r'the other value, and $r_\mathrm{c}$ the two radii. Differences are reconciled by explanation and, at most, '
+        r'capped diagnostic reruns, which never replace the frozen run.')
+    out.append(longtable(r'@{}l l L{0.75\linewidth}@{}', ['Check', 'Status', 'Detail'],
+                         [[tex(q['check']), tex(q['status']), texu(q['detail'])] for q in qc],
+                         'Cross-step sanity of the frozen run (QC at the freeze, from \\texttt{summary.json}).',
+                         'tab:litqc', size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    rows = []
+    for r in srows:
+        ident = ('GCN ' + str(r['gcn'])) if r.get('gcn') else (r.get('bibcode') or r.get('arxiv') or '--')
+        rows.append([tex(r['id']), r'\textbf{' + texu(r['label']) + '}: ' + texu(r['title']), tex_break(ident),
+                     tex(r['use']), texu('; '.join(r['measures']) or '--')])
+    out.append(longtable(r'@{}l L{0.36\linewidth} L{0.17\linewidth} l L{0.3\linewidth}@{}',
+                         ['Id', 'Source', 'Identifier', 'Use', 'Measures (from the abstract or circular)'], rows,
+                         'Sources listed at the collection (\\texttt{literature/sources.json}); the match evidence of '
+                         'each is in that file.', 'tab:litsources', size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    cards = T(p, 'litcards')['rows']
+    if cards:
+        names = {'episode': 'Episode', 'intervals': 'Intervals', 'instrument': 'Instrument, event class',
+                 'energy_range': 'Energy range', 'binning': 'Binning', 'statistic': 'Statistic',
+                 'cl_convention': 'Confidence level', 'model_menu': 'Model menu', 'best_model': 'Best model'}
+        rows = []
+        for c in cards:
+            rows.append(r'\multicolumn{3}{@{}l}{\textbf{' + tex(c['source_id']) + ' ' + texu(c['label']) + r'}}\\')
+            for k, nm in names.items():
+                f = c[k]
+                q = (("``" + texu(f['quote']) + "'' (" + texu(f['locator']) + ')') if f['status'] == 'VERIFIED'
+                     else 'PENDING')
+                rows.append([nm, texu(f['value'] or '--'), q])
+        out.append(longtable(r'@{}L{0.17\linewidth} L{0.3\linewidth} L{0.47\linewidth}@{}',
+                             ['Entry', 'Value', 'Quote and locator (P1)'], rows,
+                             'P1 cards: what each compared source analysed, each entry quoted from the source or '
+                             'PENDING.', 'tab:litcards', size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    ivs = T(p, 'litintervals')['rows']
+    if ivs:
+        rows = [[tex(i['id']), tex(i['side']), texu(i['label']), f'{i["start_s"]:.6g}', f'{i["stop_s"]:.6g}',
+                 f'{i["T0_MET"]:.3f}',
+                 ('--' if not i.get('band_MeV') else '--'.join(f'{x:g}' for x in i['band_MeV'])),
+                 tex_break(i.get('event_class') or '--')] for i in ivs]
+        out.append(longtable(r'@{}l l L{0.2\linewidth} r r r l L{0.15\linewidth}@{}',
+                             ['Id', 'Side', 'Interval', 'Start [s]', 'Stop [s]', '$T_0$ [MET]', 'Band [MeV]',
+                              'Class'], rows, 'P2 intervals: each side\'s intervals with their own $T_0$.',
+                             'tab:litintervals', size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+        ov = T(p, 'litoverlap')['rows']
+        rows = [[tex(o['ours']), tex(o['theirs']), f'{o["overlap_s"]:.6g}', f'{o["fraction_ours"]:.3f}',
+                 f'{o["fraction_theirs"]:.3f}', f'{o["start_offset_s"]:.6g}', f'{o["stop_offset_s"]:.6g}']
+                for o in ov]
+        out.append(longtable(r'@{}l l r r r r r@{}', ['Ours', 'Theirs', 'Overlap [s]', 'Of ours', 'Of theirs',
+                                                     'Start offset [s]', 'Stop offset [s]'], rows,
+                             'P2 interval overlap, computed by the report from the intervals in MET: the overlap, '
+                             'the fraction of each interval it covers, and the offsets of their edges (theirs minus '
+                             'ours). L1: a trigger is not an episode; a mismatch makes a quantity incomparable unless '
+                             'it is normalised.', 'tab:litoverlap', size=r'\footnotesize'))
+    cmpbl = V(p, 'comparable') or []
+    nm = V(p, 'normalisation_map') or []
+    camps = V(p, 'camps') or []
+    out.append('Comparable subset (P2): ' + (tex(', '.join(cmpbl)) if cmpbl else 'none') + '. Normalisation map: '
+               + ('; '.join(tex(x['item']) + ': ' + texu(x['transform']) for x in nm) if nm else 'none') + '.'
+               + (' Camps (L2): ' + '; '.join(texu(c['name']) + ' (' + tex(', '.join(c['sources'])) + ')'
+                                              + (': ' + texu(c['note']) if c.get('note') else '') for c in camps)
+                  + '.' if camps else ''))
+    rows = []
+    for r in irows:
+        a, p3, p5, p6 = r['alignment'], r['P3'], r['P5'], r['P6']
+        lit = r['literature']
+        lit_cell = lval(lit) + r' \newline\textit{' + texu(r['source_label']) + '}'
+        if lit.get('camp'):
+            lit_cell += r' \newline camp: ' + texu(lit['camp'])
+        if a['status'] == 'NORMALISED' and a.get('literature_aligned'):
+            lit_cell += r' \newline aligned: ' + lval(a['literature_aligned'])
+        rows.append([tex(r['id']), texu(r['quantity']), lval(r['ours']), lit_cell, tex(a['status'].lower().replace('-', ' ')),
+                     r'\textbf{' + tex(p3['verdict']) + '}' + (r' \newline ' + lmetric(p3) if p3.get('metric') else '')
+                     + (r' \newline tol.\ ' + ltol(p3.get('tolerance')) if p3.get('tolerance') else ''),
+                     tex(p5['verdict']) + ('' if p5['better_supported'] == 'n/a' else
+                                           r' \newline better: ' + tex(p5['better_supported'])),
+                     tex(p6['attribution']) + (f' ({tex(p6["lesson_id"])})' if p6.get('lesson_id') else '')])
+    out.append(longtable(r'@{}L{0.04\linewidth} L{0.13\linewidth} L{0.13\linewidth} L{0.17\linewidth} '
+                         r'L{0.08\linewidth} L{0.16\linewidth} L{0.12\linewidth} L{0.09\linewidth}@{}',
+                         ['Item', 'Quantity', 'Ours', 'Literature (source)', 'P2', 'P3', 'P5', 'P6'], rows,
+                         'Quantities compared (\\texttt{literature/comparison.json}). Ours: the run file named in that '
+                         'file; literature: the published value as quoted (Table~\\ref{tab:litquotes}) and, where the '
+                         'conventions differ, its aligned form. P2 alignment, P3 verdict with its metric and '
+                         'tolerance, P5 verdict and the better-supported result, P6 attribution and lesson.',
+                         'tab:litcompare', size=r'\scriptsize\setlength{\tabcolsep}{2pt}'))
+    fg = F(p, 'literature')
+    if fg:
+        out.append(figure(fg['file'], 'The comparison by eye (P3, L10): for each item with a P3 verdict, this run '
+                          '(square, at zero) and the aligned published value (circle; red for a tension) as the '
+                          'difference published minus ours in units of the item\'s tolerance threshold; the bars are '
+                          'each side\'s error (on the side facing the other value) in the same units, where the '
+                          'tolerance has them, and the grey band is '
+                          'the tolerance (\\texttt{literature/comparison.json}).', 'fig:literature'))
+    rows = []
+    for r in irows:
+        lit = r['literature']
+        chk = ('PENDING (no quote)' if lit['P1'] == 'PENDING' else
+               (r'evidence \texttt{' + tex_break(lit['evidence_file']) + '}') if lit.get('evidence_file') else
+               'cited source only')
+        rows.append([tex(r['id']), texu(r['source_label']) + ', ' + texu(lit.get('locator') or '--'),
+                     ("``" + texu(lit['quote']) + "''") if lit.get('quote') else '--', chk])
+    out.append(longtable(r'@{}l L{0.2\linewidth} L{0.5\linewidth} L{0.2\linewidth}@{}',
+                         ['Item', 'Source, locator', 'Quote (P1)', 'Checkable against'], rows,
+                         'Published values verified at source (P1): the quote that holds each number, and whether a '
+                         'stored text holds the quote or only the cited source does.', 'tab:litquotes',
+                         size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    rows = []
+    for r in irows:
+        a, p3, p4, p5 = r['alignment'], r['P3'], r['P4'], r['P5']
+        d = '; '.join(texu(x) for x in a['differences']) or 'same conventions'
+        if a.get('transform'):
+            d += r'. Normalised: ' + texu(a['transform'])
+        if p3.get('shared_primitive'):
+            d += r'. Shared primitive: ' + texu(p3['shared_primitive'])
+        parts_ = [texu(p4['explanation']) if p4.get('explanation') else '',
+                  ('L7: ' + texu(p4['L7_railing'])) if p4.get('L7_railing') else '',
+                  ('Reruns: ' + tex(', '.join(p4['reruns'])) + '.') if p4.get('reruns') else '',
+                  ('P5: ' + texu(p5['why'])) if p5.get('why') else '',
+                  ('Choice: ' + texu(p5['choice'])) if p5.get('choice') else '',
+                  ('Evidence: ' + texu(p5['evidence'])) if p5.get('evidence') else '',
+                  ('Domain: ' + texu(p5['domain'])) if p5.get('domain') else '',
+                  ('Would discriminate: ' + texu(p5['discriminating_data'])) if p5.get('discriminating_data') else '',
+                  (r'\textit{Refit proposal (awaits the PI):} ' + texu(p4['refit_proposal']))
+                  if p4.get('refit_proposal') else '',
+                  ('P3 note: ' + texu(p3['note'])) if p3.get('note') else '']
+        rows.append([tex(r['id']), d, ' '.join(x if x.rstrip().endswith(('.', ')', ';', '?')) else x + '.'
+                                               for x in parts_ if x) or '--'])
+    out.append(longtable(r'@{}l L{0.36\linewidth} L{0.56\linewidth}@{}',
+                         ['Item', 'Conventions that differ (P2)', 'Reconciliation (P4) and verdict (P5)'], rows,
+                         'Conventions and reconciliation of each comparison.', 'tab:litconv',
+                         size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    rr = V(p, 'reruns') or []
+    if rr:
+        rows = []
+        for x in rr:
+            for res in x['results']:
+                rows.append([tex(x['id']), tex(x['kind']) + ': ' + texu(x['change']), tex(res['item']), lval(res),
+                             f'{lnum(res["gap_before"])} $\\to$ {lnum(res["gap_after"])}',
+                             yesno(res['moved_toward_theirs']), yesno(res['closes_gap'])])
+        out.append(longtable(r'@{}l L{0.3\linewidth} l L{0.18\linewidth} l l l@{}',
+                             ['Rerun', 'One request change', 'Item', 'Value after', 'Gap', 'Toward', 'Closes'], rows,
+                             'Capped diagnostic reruns (P4; labelled DIAGNOSTIC, each a new run folder with one '
+                             'request change toward the published setup; the frozen run is unchanged). Gap: the '
+                             'difference in units of the tolerance threshold, frozen run then rerun.', 'tab:litreruns',
+                             size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
+    out.append(prose(p, 'reading'))
+    for r in irows:
+        txt = prose(p, f'item_{r["id"]}')
+        if txt:
+            out.append(r'\paragraph{' + tex(r['id']) + ': ' + texu(r['quantity']) + '.} ' + txt)
+    les = V(p, 'lessons') or []
+    if les:
+        items = []
+        for x in les:
+            rule = {'our-bug': ('Issue to open', x.get('issue')), 'their-issue': ('Discriminating test',
+                                                                                 x.get('separating_test')),
+                    'convention': ('Normalisation rule', x.get('normalisation_rule'))}[x['attribution']]
+            psc = x.get('proposed_skill_change')
+            items.append(r'\item \textbf{' + tex(x['id']) + ' (' + tex(x['attribution']) + '; '
+                         + tex(', '.join(x['items'])) + '): ' + texu(x['title']) + '.} ' + rule[0] + ': '
+                         + texu(rule[1]) + '. When: ' + texu(x['trigger']) + ' Check: ' + texu(x['verification_hook'])
+                         + (' Repeats ' + tex(x['dedup_of']) + '.' if x.get('dedup_of') else '')
+                         + (r' \textit{Proposed skill change (awaits the PI):} \texttt{' + tex_break(psc['file'])
+                            + '}: ' + texu(psc['change']) if psc else ''))
+        out.append(r'\paragraph{Lessons (P6).} Each lesson is also appended to the campaign catalogue; a proposed '
+                   r'change to a skill waits for the PI.' + '\n\\begin{enumerate}\n' + '\n'.join(items)
+                   + '\n\\end{enumerate}')
+    rp = V(p, 'refit_proposals') or []
+    out.append(r'\paragraph{Refit proposals beyond the cap.} ' + ('None.' if not rp else 'Not run; each awaits the PI.\n'
+               + '\\begin{itemize}\n' + '\n'.join(r'\item ' + tex(', '.join(x['items'])) + ': ' + texu(x['change'])
+                                                 + ' (' + texu(x['why']) + ')' for x in rp) + '\n\\end{itemize}'))
+    out.append(sources_line(p))
+    return '\n\n'.join(x for x in out if x)
+
+
 def sec_provenance(rec, prov, record_name, record_sha):
     out = [r'\section{Provenance}\label{sec:provenance}', r'\noindent\textbf{GenAI statement.} ' + GENAI_STATEMENT, '']
     import astropy
@@ -1021,6 +1314,9 @@ def render(rec, made_utc, record_name, record_sha, run_prefix='../'):
                     (sec_soft, 'soft'), (sec_issues, 'issues')):
         body.append(f'% ===== PART {parts[key]["id"]} {key} =====')
         body.append(fn(parts[key], rec))
+    if 'literature' in parts:
+        body.append(f'% ===== PART {parts["literature"]["id"]} literature =====')
+        body.append(sec_literature(parts['literature'], rec))
     body.append('% ===== PROVENANCE =====')
     body.append(sec_provenance(rec, rec['provenance'], record_name, record_sha))
     body.append('% ===== APPENDICES =====')

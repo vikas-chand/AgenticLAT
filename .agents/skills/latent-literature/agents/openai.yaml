@@ -1,0 +1,4 @@
+interface:
+  display_name: "LATENT literature"
+  short_description: "Compare one verified LATENT run with the published results on the burst: freeze, collect, compare (P1-P6), distil"
+  default_prompt: "Use $latent-literature to freeze the verified run, list the sources in about ten minutes with scripts/literature_collect.py, write sources.json and comparison.json under the reconciliation rules P1-P6, check them with bin/agenticlat assemble-report --stage literature, append the lessons, and hand the comparison part to the latent-report skill."

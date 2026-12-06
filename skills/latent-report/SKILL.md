@@ -24,7 +24,9 @@ producer: "report-part-generator (Claude Opus 5.5)"   # who writes the prose; ne
 ```
 
 ## Outputs (all in `<run>/assembled_report/`; nothing of the run is modified)
-- `record_data.json` — the data record: one part per pipeline stage, every value `{value, source: "<file>#<key>"}`.
+- `record_data.json` — the data record: one part per pipeline stage, every value `{value, source: "<file>#<key>"}`;
+  a twelfth part, "Comparison with the literature", when the run has a `literature/comparison.json` that passes
+  `--stage literature` (the latent-literature skill); without it the report has the eleven parts as before.
 - `prose.json` — the prose slots with their fixed intents; you write the texts.
 - `figures/fig_navigation.*`, `fig_groundtrack.*`, `fig_sky.*`, `fig_soft.*` — presentation figures (the run's
   figA/figB/figC are shown as they are).
@@ -43,11 +45,17 @@ bin/agenticlat verify --out runs/<EVENT>
 VERIFY: exit 0 and `0 drifted, 0 missing`; `summary.json` `run_status` is `complete`. Otherwise stop: the build
 refuses a run that does not verify, and a partial run gets its issue report first (fermi-lat-agent skill).
 
+## Phase 1b — the literature step (latent-literature skill; before the build)
+The order is: verify, freeze, collect, compare (`skills/latent-literature/SKILL.md`, Phases 2–5), then build, write,
+render and stamp the report with the comparison part. Skip it only when the user asks for the report without one.
+VERIFY: `bin/agenticlat assemble-report --out runs/<EVENT> --stage literature` prints `literature: valid`.
+
 ## Phase 2 — build the record and the figures
 ```bash
 bin/agenticlat assemble-report --out runs/<EVENT> --stage build
 ```
-VERIFY: it prints `build: record ... (11 parts, N run files read)` and writes `prose.json`. Open
+VERIFY: it prints `build: record ... (11 parts, N run files read)` (12 with the literature part) and writes
+`prose.json`; an existing `prose.json` keeps its texts and gains any new slots (the literature ones) empty. Open
 `figures/*.png` and look at them. Run `bin/agenticlat verify --out runs/<EVENT>` again: the same result as Phase 1.
 
 ## Phase 3 — write the prose slots
@@ -145,5 +153,5 @@ the reason.
 - **Verifier unavailable:** exit 3; the report stays an unstamped draft. Do not substitute the producer's platform.
 
 ## Hand-off
-The released PDF and its `.release.json` go to the user (and, for the paper's runs, to `docs/reports/` with a line in
+Upstream of the build: the latent-literature skill (the comparison part). The released PDF and its `.release.json` go to the user (and, for the paper's runs, to `docs/reports/` with a line in
 its README). `stamp/round<N>/STAMP.md` holds the verifier's notes for the PI. Upstream: the fermi-lat-agent skill.

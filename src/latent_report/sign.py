@@ -108,7 +108,8 @@ PART_TITLES = {'front': 'Front page and summary', 'request': 'Request and data c
                'navigation': 'Navigation and good time', 'selection': 'Event selection and the field',
                'windows': 'Windows and binning', 'lightcurve': 'Light curve', 'photons': 'Photons, onset and duration',
                'localization': 'Position', 'decay': 'Flux decay', 'spectra': 'Spectral models',
-               'soft': 'Soft-spectrum screen', 'issues': 'Issues and verification', 'provenance': 'Provenance',
+               'soft': 'Soft-spectrum screen', 'issues': 'Issues and verification',
+               'literature': 'Comparison with the literature', 'provenance': 'Provenance',
                'appendices': 'Appendices', 'closing': 'Closing summary', 'record and other': 'Record and other'}
 
 
