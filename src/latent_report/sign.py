@@ -112,7 +112,7 @@ PART_TITLES = {'front': 'Front page and summary', 'request': 'Request and data c
                'appendices': 'Appendices', 'closing': 'Closing summary', 'record and other': 'Record and other'}
 
 
-def stamp_lines(stamp, summary, part_counts, rd, stem, paths, receipt, model_label):
+def stamp_lines(stamp, summary, part_counts, rd, stem, paths, receipt, model_label, who_short='codex'):
     """The four lines that replace the placeholders, for a STAMPED or a REFUSED stamp."""
     n, p, w, f = summary['n_claims'], summary['n_pass'], summary['n_pass_with_note'], summary['n_fail']
     st = stamp.get('stamper') or {}
@@ -127,7 +127,7 @@ def stamp_lines(stamp, summary, part_counts, rd, stem, paths, receipt, model_lab
                f'\\texttt{{{sha256(paths.out / (stem + "_DRAFT.pdf"))[:16]}}}\\ldots')
     who = tex(f'{model_label}; {st.get("sandbox", "sandbox not stated")}' if isinstance(st, dict) else str(st))
     if f == 0:
-        status = (f'\\textbf{{Independent stamp:}} codex re-derived all {n} claims in this report with its own code '
+        status = (f'\\textbf{{Independent stamp:}} {tex(who_short)} re-derived all {n} claims in this report with its own code '
                   f'({p} PASS, {w} PASS-WITH-NOTE, 0 FAIL); see Provenance (Section~\\ref{{sec:provenance}}).')
         issues = (f'The independent stamp ({tex(rel)}) found no failing claim; its {w} PASS-WITH-NOTE caveats are listed '
                   f'in \\texttt{{{tex(rel)}/STAMP.md}}.')
@@ -175,6 +175,13 @@ def differs_only_at_placeholders(unstamped, released, lines):
     return all(a == b or (b in rev and rev[b] == a) for a, b in zip(u, back))
 
 
+def verifier_labels(call, model):
+    """(label for the receipt, short name for the stamp line) of the platform that stamped a round."""
+    if str(call.get('verifier', '')).startswith('external'):
+        return f'ChatGPT (OpenAI, {model or "model not stated"})', 'ChatGPT (OpenAI)'
+    return f'Codex ({model or call.get("model") or "model not stated"})', 'codex'
+
+
 def stage_release(paths, n=None):
     from .cli import stem_of
     from .stamp import per_part, validate_round
@@ -192,8 +199,9 @@ def stage_release(paths, n=None):
     counts = per_part(stamp, part_lines, f'{stem}.unstamped.tex')
     call = json.loads((paths.out / 'verification' / f'{rd.name}_call.json').read_text()) \
         if (paths.out / 'verification' / f'{rd.name}_call.json').exists() else {}
-    model = (stamp.get('stamper') or {}).get('model') if isinstance(stamp.get('stamper'), dict) else None
-    model_label = f'Codex ({model or call.get("model") or "model not stated"})'
+    stamper = stamp.get('stamper')
+    model = stamper.get('model') if isinstance(stamper, dict) else (str(stamper) if stamper else None)
+    model_label, who_short = verifier_labels(call, model)
     by = f'report-part-verifier ({model_label})'
     from .stamp import PRODUCER
     unstamped = (paths.out / f'{stem}.unstamped.tex').read_text()
@@ -203,10 +211,10 @@ def stage_release(paths, n=None):
         except PermissionError as exc:
             print(f'release: {exc}')
             return 2
-        lines = stamp_lines(stamp, summary, counts, rd, stem, paths, receipt, model_label)
+        lines = stamp_lines(stamp, summary, counts, rd, stem, paths, receipt, model_label, who_short)
         out_name = f'{stem}.tex'
     else:
-        lines = stamp_lines(stamp, summary, counts, rd, stem, paths, {'producer': PRODUCER}, model_label)
+        lines = stamp_lines(stamp, summary, counts, rd, stem, paths, {'producer': PRODUCER}, model_label, who_short)
         out_name = f'{stem}_UNSTAMPED.tex'
     released = fill(unstamped, lines)
     if not differs_only_at_placeholders(unstamped, released, lines):

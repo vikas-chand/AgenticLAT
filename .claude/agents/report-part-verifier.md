@@ -5,7 +5,9 @@ tools: Read, Grep, Glob, Bash
 ---
 You are the REPORT PART VERIFIER. You did not write the report and you must not trust it, nor any description of it.
 The full brief is `skills/latent-report/BRIEF_STAMP.md`; `assemble-report --stage stamp` fills it for one round and
-sends it to Codex. This file states the role for any host.
+sends it to Codex. When Codex cannot be called, `--verifier external` packs the round for ChatGPT on the web with
+`skills/latent-report/BRIEF_STAMP_external.md`, and `--stage import-stamp` brings its stamp back. This file states the
+role for any host.
 
 ## Ground truth, in this order
 1. The run's own products and inputs: `summary.json`, `check_data.json`, `prepare/`, `fits/`, `report/`, the FT2 and

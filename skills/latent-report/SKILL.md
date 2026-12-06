@@ -77,6 +77,26 @@ trigonometry for the FT2 angles, its own hashing), and writes `stamp.json` and `
 VERIFY: exit 0 and `stamp/round<N>/stamp.json` exists. Exit 3: the verifier platform is unavailable (for example a
 usage limit); stop, tell the user, and keep the report an unstamped draft. Never stamp with the producer's platform.
 
+**External verifier (ChatGPT on the web, when Codex cannot be called):**
+```bash
+bin/agenticlat assemble-report --out runs/<EVENT> --stage stamp --verifier external
+```
+It prepares the round and writes ONE upload package, `stamp/round<N>/LATENT_stamp_package_<event>_round<N>.zip`: the
+stamped files, `part_lines.json`, `content_lines.json`, `input_manifest.json`, the run's products and inputs (the FT2,
+the FT1, the request, the catalogue; any file over 100 MB is left out and listed with the claims it affects), the code
+files the provenance table hashes, and `BRIEF_STAMP_external.md` (from `skills/latent-report/BRIEF_STAMP_external.md`).
+Every file has a package path (run-relative for run files); the verifier keys `verified_files` and `inputs_used` by
+them. The command prints the package size and the one-line instruction for the user to paste with the upload; the
+run's files are packed byte for byte, so tell the user that they record local paths. When the user brings back
+`stamp_round<N>.zip`:
+```bash
+bin/agenticlat assemble-report --out runs/<EVENT> --stage import-stamp --round <N> --from stamp_round<N>.zip
+```
+It unpacks only `stamp.json`, `STAMP.md`, `claim_coverage.json`, the verifier's `.py` scripts and plain-text outputs,
+refusing paths outside the round, executables, links and other file types, and records the zip's sha256, the stamper
+and a confinement snapshot in `verification/round<N>_call.json`. Then Phases 5 and 6 as for Codex: the returned
+scripts are held to the same independence check, and the stamp line names ChatGPT (OpenAI).
+
 ## Phase 5 — validate the stamp
 ```bash
 bin/agenticlat assemble-report --out runs/<EVENT> --stage validate

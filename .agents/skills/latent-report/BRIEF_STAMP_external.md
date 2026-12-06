@@ -1,0 +1,1 @@
+../../../skills/latent-report/BRIEF_STAMP_external.md

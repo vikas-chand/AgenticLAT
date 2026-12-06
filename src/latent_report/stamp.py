@@ -204,7 +204,11 @@ def run_codex(paths, timeout_s=6 * 3600):
 
 
 # ------------------------------------------------------------------------------------------------ validation
-def _resolve(path, run_root):
+def _resolve(path, run_root, local_map=None):
+    """The local file behind a key of the stamp: an external round's package path (package_local_map.json), an
+    absolute path, or a path relative to the run folder."""
+    if local_map and str(path) in local_map:
+        return Path(local_map[str(path)])
     p = Path(path)
     return p if p.is_absolute() else Path(run_root) / p
 
@@ -266,8 +270,10 @@ def validate_round(paths, n=None):
             f'{counts["n_pass_with_note"]} pass-with-note, {counts["n_fail"]} fail')
     if first != line:
         bad.append(f'STAMP.md first line is {first!r}, not {line!r}')
-    # binding
-    vf = {str(_resolve(p, paths.run).resolve()): h for p, h in s['verified_files'].items()}
+    # binding (an external round keys its files by the package paths of its manifest)
+    lm_file = rd / 'package_local_map.json'
+    local_map = json.loads(lm_file.read_text()) if lm_file.is_file() else None
+    vf = {str(_resolve(p, paths.run, local_map).resolve()): h for p, h in s['verified_files'].items()}
     for f in stamped_files(paths, rec):
         key = str(Path(f).resolve())
         if key not in vf:
@@ -275,7 +281,7 @@ def validate_round(paths, n=None):
         elif vf[key] != sha256(f):
             bad.append(f'verified_files sha256 of {f} is not the file now (it changed since the stamp)')
     for p, h in s['inputs_used'].items():
-        f = _resolve(p, paths.run)
+        f = _resolve(p, paths.run, local_map)
         if not f.is_file():
             bad.append(f'inputs_used {p} does not exist')
         elif sha256(f) != h:

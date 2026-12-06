@@ -6,13 +6,18 @@ Stages (each refuses rather than guesses; the default `all` runs every stage tha
   render    lint the prose (filled slots, LaTeX-ready, every number in the part's data), write the machine record
             LATENT_report_<event>.json, the unstamped LaTeX and the DRAFT PDF
   stamp     send the stamp brief to the verifier platform (Codex), which re-derives every claim with its own code and
-            writes stamp/round<N>/stamp.json and STAMP.md; every call is recorded under verification/
+            writes stamp/round<N>/stamp.json and STAMP.md; every call is recorded under verification/.
+            With --verifier external: write the upload package stamp/round<N>/LATENT_stamp_package_<event>_round<N>.zip
+            for a verifier the code cannot call (ChatGPT on the web) and stop
+  import-stamp  unpack the zip the external verifier returned (--round N --from ZIP) into round<N>/, expected files
+            only, and record it
   validate  check the stamp record's form and its bindings (validate.json); never its verdicts
   release   with a valid stamp of 0 FAIL: sign, fill the stamp lines and compile LATENT_report_<event>.pdf;
             with any FAIL: compile the report marked UNSTAMPED with the FAIL items in its issues section
 
 Exit codes: 0 done, 1 failed, 2 refused (the run does not verify, or a stage's precondition is not met),
-3 the verifier platform is unavailable (the report stays an unstamped draft), 4 waiting for the prose slots.
+3 the verifier platform is unavailable (the report stays an unstamped draft), 4 waiting for the prose slots,
+5 waiting for the external verifier's stamp.
 """
 import argparse
 import json
@@ -136,8 +141,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog='agenticlat assemble-report', description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True, help='the finished, verified run folder')
-    ap.add_argument('--stage', default='all', choices=['build', 'render', 'stamp', 'validate', 'release', 'all'])
-    ap.add_argument('--verifier', default='codex', choices=['codex', 'none'])
+    ap.add_argument('--stage', default='all',
+                    choices=['build', 'render', 'stamp', 'import-stamp', 'validate', 'release', 'all'])
+    ap.add_argument('--verifier', default='codex', choices=['codex', 'external', 'none'])
+    ap.add_argument('--from', dest='from_zip', help='import-stamp: the zip the external verifier returned')
     ap.add_argument('--report-dir', help=f'write here instead of <run>/{OUT_DIRNAME}')
     ap.add_argument('--round', type=int, help='stamp round to validate or release (default: the latest)')
     ap.add_argument('--force', action='store_true', help='build even if a released report exists in the folder')
@@ -153,10 +160,34 @@ def main(argv=None):
             if code or a.stage == 'render':
                 return code
         from . import stamp as ST
+        if a.stage == 'import-stamp':
+            from . import external as EX
+            if not (a.round and a.from_zip):
+                print('import-stamp: REFUSED: give --round N and --from <the returned zip>')
+                return 2
+            try:
+                meta = EX.import_stamp(paths, a.round, a.from_zip)
+            except (EX.ImportRefused, OSError, ValueError) as exc:
+                print(f'import-stamp: REFUSED: {exc}')
+                return 2
+            print(f'import-stamp: round {a.round}: {len(meta["files_imported"])} file(s) from {meta["returned_zip"]} '
+                  f'(sha256 {meta["returned_zip_sha256"][:16]}...), stamper {meta["stamper"]}; next: --stage validate')
+            return 0 if not meta['files_changed_outside_round'] else 1
         if a.stage in ('stamp', 'all'):
             if a.verifier == 'none':
                 print('assemble-report: --verifier none: the report stays an UNSTAMPED DRAFT (no release).')
                 return 0 if a.stage == 'all' else 2
+            if a.verifier == 'external':
+                from . import external as EX
+                n, zpath, meta = EX.prepare(paths)
+                print(f'stamp: round {n}: upload package {zpath} ({meta["package_bytes"] / 1024 ** 2:.1f} MB, '
+                      f'{meta["files_in_package"]} files)')
+                for x in meta['left_out']:
+                    print(f'stamp: left out {x["package_path"]} ({x.get("bytes")} bytes): {x["reason"]}; affects '
+                          f'{x.get("claims_affected", "its provenance row")}')
+                print(f'stamp: instruction for the verifier: {meta["instruction"]}')
+                print(f'stamp: then: --stage import-stamp --round {n} --from stamp_round{n}.zip')
+                return 0 if a.stage == 'stamp' else 5
             code = ST.run_codex(paths)
             if code or a.stage == 'stamp':
                 return code

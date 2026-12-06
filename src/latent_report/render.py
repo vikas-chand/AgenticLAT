@@ -8,6 +8,7 @@ The document carries four placeholder lines, each a LaTeX comment so the unstamp
 The release differs from the stamped (unstamped) text only at these four lines (sign.release checks it).
 """
 import math
+import re
 import platform
 from pathlib import Path
 
@@ -94,25 +95,124 @@ def prose(part, slot):
     return t
 
 
-def src(part, *names):
-    """A footnote-size source marker naming the run files behind a paragraph."""
-    files = []
-    for n in names:
-        sv = part['values'].get(n) or part['presentation'].get(n)
-        if sv:
-            f = sv['source'].split('#')[0]
-            if f.startswith('FT2 '):
-                f = 'FT2 ' + Path(f[4:].split(' ')[0]).name + ', presentation'
-            elif f.startswith('/'):
-                f = Path(f.split(' ')[0]).name
-            if f not in files:
-                files.append(f)
-    brk = lambda x: tex(x).replace('/', r'/\allowbreak{}').replace(r'\_', r'\_\allowbreak{}')
-    return r'\src{' + '; '.join(brk(f) for f in files) + '}' if files else ''
+# The engine's notes are written for code; the report prints them in words and math. FULL holds the faithful written
+# form of each known note (exact match); any other text is escaped and its code tokens rewritten (TOKENS).
+FULL = {
+    "TS: isotropic normalisation free within [0.1, 10] (gtburst bounds); detections and upper limits use TS. "
+    "TS_bkg_constrained: both models refitted with a Gaussian prior (mean 1, sigma 0.15) on the isotropic template "
+    "normalisation (after the 1st LAT GRB catalog, which puts such a prior on its BKGE background estimate instead). In "
+    "windows of seconds the isotropic normalisation is not constrained by the data, so TS there depends on this "
+    "treatment.":
+        r"TS is computed with the isotropic normalisation free within [0.1, 10] (the gtburst bounds), and detections "
+        r"and upper limits use it. TS$_\mathrm{bkg}$ refits both models with a Gaussian prior of mean 1 and width 0.15 "
+        r"on the normalisation of the isotropic template (after the first LAT GRB catalogue, which puts such a prior on "
+        r"its BKGE background estimate instead). In windows of seconds the data do not constrain the isotropic "
+        r"normalisation, so TS there depends on this treatment.",
+    "the onset photon gets its P from the model fitted in its window (first_photon_window), so another binning can "
+    "move the onset; first_photon_err_s is the catalogue uncertainty (t2 - t1)/2 and does not include that dependence":
+        r"The onset photon takes its probability from the model fitted in its own window, so another binning can move "
+        r"the onset; the quoted uncertainty is the catalogue's $(t_2 - t_1)/2$ and does not include that dependence",
+    "probability-weighted duration, conditional on the analysed windows, the fitted probabilities and the response "
+    "(related to, not the same as, the 1st-catalog estimator)":
+        r"a probability-weighted duration, conditional on the analysed windows, the fitted probabilities and the "
+        r"response (related to, but not the same as, the estimator of the first LAT GRB catalogue)",
+    "T95 is a lower limit when the last analysed window is still a detection":
+        r"$T_{95}$ is a lower limit when the last analysed window is still a detection",
+    "gtfindsrc: 68% radius of the tool's circular paraboloid fit to -lnL (1.51/sqrt(2 AA)), scaled by "
+    "sqrt(chi2_2dof(CL))/1.51":
+        r"the 68\% radius of the circular paraboloid that \texttt{gtfindsrc} fits to $-\ln L$, $1.51/\sqrt{2A}$, scaled "
+        r"to other levels by $\sqrt{\chi^2_2(\mathrm{CL})}/1.51$",
+    "fails when offset > r90 and 4.605 (offset/r90)^2 > 3 max(delta_TS_request, 1)":
+        r"it fails when the offset exceeds $r_{90}$ and $4.605\,(\mathrm{offset}/r_{90})^2 > "
+        r"3\max(\Delta\mathrm{TS}_\mathrm{request}, 1)$",
+    "direct FT2 integration (expCube=None)": "direct integration over the FT2 (no exposure cube)",
+    "direct FT2 integration (expcube=none)": "direct integration over the FT2 (no exposure cube)",
+    "S = sum of -2 Delta lnL from each window's own best flux: for Gaussian windows it is the chi^2; descriptive, not a "
+    "calibrated goodness of fit":
+        r"$S$ is the sum over the windows of $-2\Delta\ln L$ from each window's own best flux; for Gaussian windows it "
+        r"is the $\chi^2$; it is descriptive, not a calibrated goodness of fit",
+    "likelihood-ratio intervals (Delta S = 1): asymptotic, conditional on T0 and the binning; the T0-scan range is a "
+    "separate systematic, not a Gaussian error":
+        r"The errors are likelihood-ratio intervals ($\Delta S = 1$), asymptotic and conditional on $T_0$ and the "
+        r"binning; the range of the T0 scan is a separate systematic, not a Gaussian error",
+    "descriptive; relative preference (AIC) is not adequacy":
+        "descriptive; a relative preference by the AIC is not adequacy",
+    "a model is valid if its fit converged with finite errors and no parameter at a fit limit; an alternative is "
+    "preferred if valid and Delta AIC > 2 against a valid PL (penalty = extra free parameters actually fitted); "
+    "preferred is null when the PL baseline is not valid":
+        r"a model is valid if its fit converged with finite errors and no parameter at a fit limit; an alternative is "
+        r"preferred if it is valid and $\Delta$AIC $> 2$ against a valid PowerLaw2, with the penalty counted from the "
+        r"extra free parameters actually fitted; no model is preferred when the PowerLaw2 baseline is not valid",
+    "Delta AIC > 2 is a model preference, not a detection of curvature; TS_curv_nominal_sigma assumes Wilks and is not "
+    "calibrated":
+        r"A $\Delta$AIC $> 2$ is a model preference, not a detection of curvature; the nominal significance of "
+        r"TS$_\mathrm{curv}$ assumes Wilks' theorem and is not calibrated",
+    "Monte Carlo over the measured indices: each drawn from N(gamma_soft, its error); spans fixed":
+        r"a Monte Carlo over the measured indices, each drawn from a Gaussian with mean $\gamma_\mathrm{soft}$ and the "
+        r"bin's error; spans fixed",
+    "a retrieval flag: sufficient LAT emission with an unusually soft fitted index; not by itself a second component. "
+    "The maximised local score is a ranking statistic; trials.p_value corrects it for the many overlapping spans "
+    "(conditional on the bins and their errors)":
+        r"A retrieval flag: sufficient LAT emission with an unusually soft fitted index, not by itself a second "
+        r"component. The maximised local score is a ranking statistic; the trials-corrected $p$ corrects it for the many "
+        r"overlapping spans (conditional on the bins and their errors).",
+    "no span with mean index <= gamma_mean: nothing to test":
+        r"no span has a mean index at or below $\gamma_\mathrm{mean}$, so there is nothing to test",
+    "informative: TS in these windows is set by the isotropic bounds; TS_bkg_constrained (isotropic prior N(1, 0.15)) "
+    "is reported beside it":
+        r"informative: TS in these windows is set by the isotropic bounds; TS$_\mathrm{bkg}$ (isotropic prior of mean 1 "
+        r"and width 0.15) is reported beside it",
+}
+TOKENS = [(r'TS\_bkg\_constrained', r'TS$_\mathrm{bkg}$'), (r'TS\_curv', r'TS$_\mathrm{curv}$'),
+          ('Delta AIC', r'$\Delta$AIC'), (' >= ', r' $\ge$ '), (' <= ', r' $\le$ '), (' > ', ' $>$ '),
+          (' < ', ' $<$ '), (r'gamma\_soft', r'$\gamma_\mathrm{soft}$'), (r'gamma\_mean', r'$\gamma_\mathrm{mean}$'),
+          (r'profile\_grid.run\_map', r'\texttt{profile\_grid.run\_map}'), ('1st-catalog', 'first LAT GRB catalogue')]
+
+
+def words(s):
+    """An engine note in words and math: its faithful written form when known, else escaped with code tokens rewritten."""
+    if s is None:
+        return '--'
+    s = str(s)
+    if s in FULL:
+        return FULL[s]
+    t = tex(s)
+    for a, b in TOKENS:
+        t = t.replace(a, b)
+    return t
+
+
+def sources_line(part):
+    """One unobtrusive line at the end of a section naming the run files behind it."""
+    names = _files_of(part)
+    if not names:
+        return ''
+    return (r'\par\smallskip\noindent{\footnotesize\textcolor{black!55}{Sources of this section: '
+            + ', '.join(r'\texttt{' + tex_break(n) + '}' for n in names) + '.}}')
 
 
 def gti_text(ivs, nd=2):
     return '; '.join(f'{a:.{nd}f}--{b:.{nd}f}' for a, b in ivs) if ivs else 'none'
+
+
+INDEX_NAMES = {'alpha': r'$\alpha$', 'alpha1': r'$\alpha_1$', 'alpha2': r'$\alpha_2$'}
+BIN_LABELS = {'span': 'Span [s]', 'scheme': 'Scheme', 'min_photons': 'Minimum photons per window',
+              'p_min': r'Probability threshold $p_\mathrm{min}$', 'per_decade': 'Fine bins per decade',
+              'p0': r'Bayesian-block false-alarm probability $p_0$', 'bb_input': 'Bayesian-block input'}
+SOFT_LABELS = {'gamma_soft': r'Soft threshold $\gamma_\mathrm{soft}$', 'gamma_mean': r'Mean-index limit $\gamma_\mathrm{mean}$',
+               't_min_s': 'Minimum duration [s]', 'n_sigma': r'Required significance [$\sigma$]',
+               'min_coverage': 'Minimum measured coverage', 'max_gap_s': 'Largest gap [s]', 'start': 'Start',
+               'measured': 'Measured bins'}
+
+
+def rule_words(ld, meta):
+    """The run's detection rule in words and math, from its structured fields (and its citation, when it names one)."""
+    m = re.search(r'\(([0-9]{4}\S+)\s+Sect\.\s*([\d.]+)\)', str(ld.get('rule', '')))
+    cite = f' after the second LAT GRB catalogue ({tex(m.group(1))}, Sect.~{m.group(2)})' if m else ''
+    return (f'which asks for TS\\,$\\ge$\\,{ld["TS_min"]:g} and at least {ld["n_P_gt_0p9_min"]} photons with $P>0.9$ in '
+            f'one window fixed before the fit{cite}; light-curve points use the weaker threshold TS\\,$\\ge$\\,'
+            f'{meta.get("ts_detect", 10):g}. It is an operational criterion for a window chosen in advance, not an '
+            f'unconditional 5$\\sigma$ claim.')
 
 
 # ------------------------------------------------------------------------------------------------ preamble
@@ -226,7 +326,7 @@ def sec_request(p, rec):
     n_ok = sum(f['level'] == 'ok' for f in fnd)
     out.append(f'The data check (\\texttt{{check-data}}, {tex(V(p, "check_utc"))}) returned status '
                f'\\texttt{{{tex(V(p, "check_status"))}}} with {len(fnd)} findings, {n_ok} of them at level '
-               r'\texttt{ok} (Table~\ref{tab:findings}). ' + src(p, 'check_status'))
+               r'\texttt{ok} (Table~\ref{tab:findings}). ')
     rows = [[tex(f['level']), tex(f['check']), tex_break(f['detail'])] for f in fnd]
     out.append(longtable(r'@{}l l L{0.62\linewidth}@{}', ['Level', 'Check', 'Detail'], rows,
                          'Findings of the data check, as recorded in \\texttt{check\\_data.json}.', 'tab:findings'))
@@ -238,13 +338,13 @@ def sec_request(p, rec):
                f'\\texttt{{{(V(p, "request_sha256_now") or "--")[:16]}}}\\ldots{{}} at report time, '
                + ('the value the run recorded' if same else 'which is NOT the value the run recorded')
                + f'; the resolved settings have SHA-256 \\texttt{{{V(p, "effective_sha256")[:16]}}}\\ldots{{}} '
-               r'(Table~\ref{tab:request}). ' + src(p, 'request_sha256_recorded'))
+               r'(Table~\ref{tab:request}). ')
     out.append(longtable(r'@{}L{0.34\linewidth}L{0.6\linewidth}@{}', ['Field', 'Value'], rows,
                          'The request as written (fields left out take the engine defaults; the resolved values '
                          'appear in the sections that use them).', 'tab:request'))
     st = T(p, 'stages')['rows']
     out.append('Every stage of the run returned an exit code: ' +
-               ', '.join(f'\\texttt{{{tex(s["stage"])}}}~{s["exit"]}' for s in st) + '. ' + src(p, 'run_status'))
+               ', '.join(f'\\texttt{{{tex(s["stage"])}}}~{s["exit"]}' for s in st) + '. ')
     eq = V(p, 'code_sha256') == V(p, 'engine_code_sha256_now')
     out.append(f'All {V(p, "n_fit_records")} fit records carry the engine identity \\texttt{{code\\_sha256}} '
                f'\\texttt{{{V(p, "code_sha256")[:16]}}}\\ldots{{}}'
@@ -253,7 +353,8 @@ def sec_request(p, rec):
                                                                    'has a DIFFERENT value')
                + f'. The Fermitools packages were {tex(lst(V(p, "fermitools")))}.'
                + (f' The batch that made the run recorded ``{tex(V(p, "commit_record"))}\'\'.'
-                  if V(p, 'commit_record') else '') + ' ' + src(p, 'code_sha256', 'commit_record'))
+                  if V(p, 'commit_record') else '') + ' ')
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -279,7 +380,7 @@ def sec_navigation(p, rec):
                           r'\texttt{IN\_SAA}' + (' (none in this span)' if not P(p, 'saa_intervals_s') else '') + '.',
                           'fig:navigation'))
         out.append(figure(trk['file'],
-                          f'Geographic track of \\textit{{Fermi}} over the same span from the FT2 columns '
+                          'Geographic track of \\textit{Fermi} over the same span from the FT2 columns '
                           r'\texttt{LON\_GEO} and \texttt{LAT\_GEO}, coloured by time since $T_0$; green: rows inside '
                           r'the good time; red: rows flagged \texttt{IN\_SAA}'
                           + (' (none in this span)' if not P(p, 'saa_intervals_s') else '') + '. Presentation only.',
@@ -287,13 +388,11 @@ def sec_navigation(p, rec):
         out.append(f'Read from the FT2 for presentation, the boresight angle at $T_0$ was {deg(P(p, "theta_at_T0_deg"), 1)} '
                    f'and the zenith angle {deg(P(p, "zenith_at_T0_deg"), 1)}; over the span $\\theta$ ranged from '
                    f'{deg(P(p, "theta_range_deg")[0], 1)} to {deg(P(p, "theta_range_deg")[1], 1)} and $\\zeta$ from '
-                   f'{deg(P(p, "zenith_range_deg")[0], 1)} to {deg(P(p, "zenith_range_deg")[1], 1)}. '
-                   + src(p, 'theta_at_T0_deg'))
+                   f'{deg(P(p, "zenith_range_deg")[0], 1)} to {deg(P(p, "zenith_range_deg")[1], 1)}. ')
     out.append(f'The run selected good time with \\texttt{{gtmktime}}, filter {tex_path(V(p, "gtmktime_filter"))} '
                f'and \\texttt{{roicut={tex(V(p, "gtmktime_roicut"))}}}, which also removes the times when the '
                f'{V(p, "roi_deg"):g}$^\\circ$ ROI reaches beyond the {V(p, "zmax_deg"):g}$^\\circ$ zenith limit. It '
-               f'kept {len(gtis)} interval' + ('s' if len(gtis) != 1 else '') + ' (Table~\\ref{tab:gtis}). '
-               + src(p, 'gtis_run'))
+               f'kept {len(gtis)} interval' + ('s' if len(gtis) != 1 else '') + ' (Table~\\ref{tab:gtis}). ')
     pres = P(p, 'good_intervals_s') or []
     rows = []
     for i in range(max(len(gtis), len(pres))):
@@ -319,8 +418,9 @@ def sec_navigation(p, rec):
     wg = V(p, 'window_good_time')
     out.append('Good time inside each prepared window: ' + '; '.join(
         f'\\texttt{{{tex(w["name"])}}} ({w["tstart_s"]:.2f}--{w["tstop_s"]:.2f}\\,s): {w["good_time_s"]:.2f}\\,s'
-        for w in wg) + '. ' + src(p, 'window_good_time'))
+        for w in wg) + '. ')
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -345,8 +445,7 @@ def sec_selection(p, rec):
                f'{V(p, "catalog_n_extended_skipped")} extended sources with spatial templates are not modelled, and '
                + ('none of them lies in the field' if not ext else 'these lie in the field: ' + tex(lst(ext)))
                + f'. The {V(p, "n_field_sources")} catalogue sources of the model are listed by separation in '
-               'Appendix~\\ref{app:field}; the ten nearest are in Table~\\ref{tab:field10}. '
-               + src(p, 'n_events_selected', 'n_field_sources'))
+               'Appendix~\\ref{app:field}; the ten nearest are in Table~\\ref{tab:field10}. ')
     fr = T(p, 'field')['rows'][:10]
     rows = [[tex(r_['name']), scol(r_['ra_deg'], 4), scol(r_['dec_deg'], 4), scol(r_['separation_deg'], 3),
              tex(r_['spectrum'])] for r_ in fr]
@@ -354,20 +453,21 @@ def sec_selection(p, rec):
                          ['Source', '{RA [deg]}', '{Dec [deg]}', '{Separation [deg]}', 'Spectrum'], rows,
                          'The ten catalogue sources nearest to the burst in the sky model '
                          '(\\texttt{prepare/catalog\\_sources.ecsv}).', 'tab:field10'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
 def sec_windows(p, rec):
     out = [r'\section{Windows and binning}\label{sec:windows}', prose(p, 'opening'), '']
     pr = V(p, 'params')
-    rows = [[r'\texttt{' + tex(k) + '}', tex(v if not isinstance(v, list) else ', '.join(map(str, v)))]
+    rows = [[BIN_LABELS.get(k, r'\texttt{' + tex(k) + '}'), tex(v if not isinstance(v, list) else ', '.join(map(str, v)))]
             for k, v in pr.items()]
-    rows += [[r'\texttt{n\_min\_used}', str(V(p, 'n_min_used'))],
-             [r'\texttt{n\_photons\_P\_gt\_pmin}', str(V(p, 'n_photons_P_gt_pmin'))],
-             [r'\texttt{parents\_per\_decade}', cell(V(p, 'parents_per_decade'), 1)],
-             [r'\texttt{failed\_parents}', tex(lst(V(p, 'failed_parents')))],
-             [r'\texttt{bayesian\_blocks}', tex(V(p, 'bayesian_blocks')) if V(p, 'bayesian_blocks') else 'none'],
-             [r'\texttt{status}', tex(V(p, 'status'))]]
+    rows += [['Minimum photons used per window', str(V(p, 'n_min_used'))],
+             [r'Photons with $P>p_\mathrm{min}$', str(V(p, 'n_photons_P_gt_pmin'))],
+             ['Parent windows per decade', cell(V(p, 'parents_per_decade'), 1)],
+             ['Failed parent windows', tex(lst(V(p, 'failed_parents')))],
+             ['Bayesian blocks', tex(V(p, 'bayesian_blocks')) if V(p, 'bayesian_blocks') else 'none'],
+             ['Status', tex(V(p, 'status'))]]
     out.append(longtable('@{}l l@{}', ['Parameter', 'Value'], rows,
                          'Binning parameters and outcome (\\texttt{prepare/binning.json}).', 'tab:binning'))
     par = T(p, 'parents')['rows']
@@ -381,12 +481,12 @@ def sec_windows(p, rec):
     win = T(p, 'windows')['rows']
     rows = [[tex(w['name']), scol(w['tstart_s'], 2), scol(w['tstop_s'], 2), str(w['n_events']),
              str(w.get('n_P_gt_pmin_INT', '--')), scol(w['good_time_s'], 2)] for w in win]
-    out.append(f'The merging rule produced {V(p, "n_windows")} light-curve windows (Table~\\ref{{tab:windows}}). '
-               + src(p, 'n_windows'))
+    out.append(f'The merging rule produced {V(p, "n_windows")} light-curve windows (Table~\\ref{{tab:windows}}). ')
     out.append(longtable(r'@{}l S[table-format=5.2] S[table-format=5.2] r r S[table-format=5.2]@{}',
                          ['Window', '{Start [s]}', '{Stop [s]}', 'Events', r'$P>p_\mathrm{min}$', '{Good time [s]}'],
                          rows, f'Light-curve windows (\\texttt{{prepare/binning.json}}); $p_\\mathrm{{min}}={pr.get("p_min")}$.',
                          'tab:windows'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -406,17 +506,16 @@ def sec_lightcurve(p, rec):
     out.append(f'The time-integrated window \\texttt{{{tex(ld["window"])}}} ({ld["span_s"][0]:.2f}--{ld["span_s"][1]:.2f}\\,s) '
                f'gives TS\\,=\\,{ld["TS"]:.1f} (TS\\,=\\,{ld["TS_bkg_constrained"]:.1f} with the isotropic prior) and '
                f'{ld["n_P_gt_0p9"]} photons with $P>0.9$; the run marks the LAT detection \\texttt{{{tex(ld["status"])}}} '
-               f'under its rule: {tex(ld["rule"])}. Over that window the index is {fpm(ti["index"], ti["index_err"])} '
-               f'and the photon flux {fsci(ti["photon_flux"], ti["photon_flux_err"])}\\,cm$^{{-2}}$\\,s$^{{-1}}$. '
-               + src(p, 'lat_detection'))
+               f'under its rule, {rule_words(ld, meta)} Over that window the index is {fpm(ti["index"], ti["index_err"])} '
+               f'and the photon flux {fsci(ti["photon_flux"], ti["photon_flux_err"])}\\,cm$^{{-2}}$\\,s$^{{-1}}$. ')
     out.append(f'Of the {V(p, "n_expected")} expected windows, {V(p, "n_windows")} were fitted and '
                f'{V(p, "n_detected")} pass TS\\,$\\ge$\\,{meta.get("ts_detect"):g}'
                + (f' ({V(p, "n_detected_bkg_constrained")} with the isotropic prior)' if V(p, 'n_detected_bkg_constrained') is not None else '')
                + f'; failed windows: {tex(lst(V(p, "failed")))}; windows without exposure: {tex(lst(V(p, "no_exposure")))}; '
                f'indices fixed: {tex(lst(V(p, "index_fixed")))}; indices at a fit limit: {tex(lst(V(p, "index_at_bound")))}; '
                f'detections that depend on the background treatment: {tex(lst(V(p, "detection_depends_on_background")))}. '
-               f'The largest TS is {V(p, "TS_max"):.1f}. Background treatment: {tex(V(p, "TS_background") or "--")}; '
-               f'exposure: {tex(V(p, "exposure_method") or "--")}. {tex(V(p, "ts_note") or "")} ' + src(p, 'n_windows', 'TS_background'))
+               f'The largest TS is {V(p, "TS_max"):.1f}. Background treatment: {words(V(p, "TS_background"))}; '
+               f'exposure: {words(V(p, "exposure_method"))}. {words(V(p, "ts_note")) if V(p, "ts_note") else ""} ')
     rows_ = T(p, 'lc')['rows']
     r1 = []
     for r in rows_:
@@ -467,6 +566,7 @@ def sec_lightcurve(p, rec):
                          'Warnings of the run (\\texttt{summary.json}, \\texttt{warnings}), grouped where only the '
                          'numbers differ; the first instance is printed.', 'tab:warnings', size=r'\footnotesize'))
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -516,8 +616,7 @@ def sec_photons(p, rec):
                f'$\\pm$\\,{on.get("first_photon_err_s", float("nan")):.3f}\\,s ({on.get("first_photon_energy_MeV", float("nan")):.1f}\\,MeV, '
                f'$P$={on.get("first_photon_P", float("nan")):.4f}, window {tex(on.get("first_photon_window", "--"))}); the '
                f'first photon above 1\\,GeV at {on.get("first_above_1GeV_s", float("nan")):.2f}\\,s. '
-               f'{tex(on.get("binning_note", ""))}. Estimator: {tex(V(p, "timing_estimator"))}. '
-               + src(p, 'timing_onset'))
+               f'{words(on.get("binning_note", ""))}. The durations are {words(V(p, "timing_estimator"))}.')
     rows = [['Photon counts', _dur(c, 'T05'), _dur(c, 'T95'), _dur(c, 'T90'), yesno(c.get('T95_is_lower_limit'))],
             ['Effective-area corrected', _dur(a, 'T05'), _dur(a, 'T95'), _dur(a, 'T90'),
              yesno(a.get('T95_is_lower_limit'))]]
@@ -525,8 +624,9 @@ def sec_photons(p, rec):
                                              '$T_{95}$ lower limit'], rows,
                          'Duration estimates (\\texttt{report/timing.json}), from the timing origin; the run quotes '
                          f'the \\texttt{{{tex(V(p, "duration_estimate") or "--")}}} values in \\texttt{{summary.json}}. '
-                         + tex(c.get('note', '')) + '.', 'tab:durations'))
+                         + words(c.get('note', '')) + '.', 'tab:durations'))
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -555,21 +655,22 @@ def sec_localization(p, rec):
                                    f'$E>{V(p, "emin_MeV"):g}$\\,MeV, {V(p, "n_events")} events'],
             ['Best position (J2000)', f'RA {deg(V(p, "best_ra_deg"))}, Dec {deg(V(p, "best_dec_deg"))}'],
             ['Statistical radii', f'68\\%: {deg(r["0.68"])}; 90\\%: {deg(r["0.9"])}; 95\\%: {deg(r["0.95"])}'],
-            ['Radius definition', tex(V(p, 'radii_definition'))],
+            ['Radius definition', words(V(p, 'radii_definition'))],
             ['Radius source', tex(V(p, 'radius_source')) + f'; reliable: {yesno(V(p, "radius_reliable"))} '
                                                            f'({tex(V(p, "radius_reason"))})'],
-            ['Systematic', tex(V(p, 'systematic'))],
+            ['Systematic', words(V(p, 'systematic'))],
             ['Request position', f'RA {deg(V(p, "request_position_deg")[0])}, Dec {deg(V(p, "request_position_deg")[1])}'],
             ['Offset from request', f'{deg(V(p, "offset_from_request_deg"))} ({V(p, "offset_over_r90"):.3f} $r_{{90}}$)'],
             ['TS at best / request position', f'{V(p, "peak_TS"):.2f} / {V(p, "TS_at_request_position"):.2f} '
                                               f'($\\Delta$TS = {V(p, "delta_TS_request"):.3f})'],
-            ['Parabolic check', ('passed' if pc.get('passed') else 'failed') + f'; rule: {tex(pc.get("rule", ""))}; '
+            ['Parabolic check', ('passed' if pc.get('passed') else 'failed') + f'; {words(pc.get("rule", ""))}; '
                                 f'$\\Delta$TS if parabolic {pc.get("delta_TS_if_parabolic", float("nan")):.3f}'],
             ['\\texttt{gtfindsrc}', f'{V(p, "gtfindsrc_n_trials")} trials, $-\\ln L$ = {V(p, "gtfindsrc_neglogL"):.4f}, '
                                     f'tool $r_{{68}}$ {deg(V(p, "gtfindsrc_r68_tool_deg"))}, wall time '
-                                    f'{V(p, "gtfindsrc_wall_s"):.1f}\\,s, exposure: {tex(V(p, "gtfindsrc_exposure"))}'],
-            ['TS map plan', ('run' if plan.get('run') else 'not run') + f': {tex(plan.get("reason", ""))}'],
-            ['Method', tex(V(p, 'method'))],
+                                    f'{V(p, "gtfindsrc_wall_s"):.1f}\\,s, exposure: {words(V(p, "gtfindsrc_exposure"))}'],
+            ['TS map plan', ('run' if plan.get('run') else 'not run') + ': '
+             + words(re.sub(r'^not run: ', '', str(plan.get('reason', ''))))],
+            ['Method', words(V(p, 'method'))],
             ['Warnings', tex(lst(V(p, 'warnings')))]]
     out.append(longtable(r'@{}L{0.27\linewidth}L{0.68\linewidth}@{}', ['Quantity', 'Value'], rows,
                          'Localization of the run (\\texttt{report/localization.json}).', 'tab:loc'))
@@ -587,6 +688,7 @@ def sec_localization(p, rec):
                              'TS maps of the run (\\texttt{localization.json}, \\texttt{gttsmap}); used for the radius: '
                              + yesno(V(p, 'gttsmap_used_for_radius')) + '.', 'tab:tsmaps', size=r'\footnotesize'))
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -637,16 +739,15 @@ def sec_decay(p, rec):
     t0s = dh.get('T0_scan_range') or {}
     out.append(f'The profile fit used {V(p, "profile_n_windows")} windows ({V(p, "profile_n_detected")} detections, '
                f'{V(p, "profile_n_upper_limits")} upper limits) with reference time {V(p, "profile_t_ref"):.2f}\\,s; '
-               f'method: {tex(V(p, "profile_method"))}; weighting: {tex(w.get("kind", "--"))} ({tex(w.get("tool", ""))}). '
-               f'{tex(V(p, "profile_deviance_note") or "")}. The $\\chi^2$ BPL has $\\chi^2/\\nu$ = '
+               f'method: {words(V(p, "profile_method"))}; weighting: {words(w.get("kind", "--"))} ({words(w.get("tool", ""))}). '
+               f'{words(V(p, "profile_deviance_note")) if V(p, "profile_deviance_note") else ""}. The $\\chi^2$ BPL has $\\chi^2/\\nu$ = '
                f'{fnum(ad.get("chi2_per_dof"), 3)}, nominal $p$ = {fnum(ad.get("p_nominal"), 4)}, AICc = '
                f'{fnum(ad.get("AICc"), 2)}, poor fit: {yesno(ad.get("poor_fit"))}, break at the edge: '
-               f'{yesno(ad.get("break_at_edge"))} ({tex(ad.get("note", ""))}). Over the T0 scan '
+               f'{yesno(ad.get("break_at_edge"))} ({words(ad.get("note", ""))}). Over the T0 scan '
                f'({t0s.get("n_shifts", "--")} shifts from {fnum((t0s.get("shift_range_s") or [None, None])[0], 2)} to '
-               f'{fnum((t0s.get("shift_range_s") or [None, None])[1], 2)}\\,s) the profile-fit {tex(t0s.get("index", "--"))} '
+               f'{fnum((t0s.get("shift_range_s") or [None, None])[1], 2)}\\,s) the profile-fit {INDEX_NAMES.get(t0s.get("index"), tex(t0s.get("index", "--")))} '
                f'ranges from {fnum(t0s.get("min"), 3)} to {fnum(t0s.get("max"), 3)}; its statistical error is '
-               f'{fnum(t0s.get("statistical_err"), 3)}. {tex(dh.get("errors_note", ""))}. '
-               + src(p, 'profile_PL', 'decay_headline'))
+               f'{fnum(t0s.get("statistical_err"), 3)}. {words(dh.get("errors_note", ""))}.')
     sc = T(p, 't0scan_profile')['rows']
     rows = [[scol(r['t0_shift_s'], 2), scol(r['alpha_PL'], 3), scol(r['alpha1'], 3), scol(r['alpha2'], 3),
              scol(r['t_break'], 2), tex(r.get('preferred')), yesno(r.get('converged_PL')) + '/' +
@@ -673,6 +774,7 @@ def sec_decay(p, rec):
                          'extension of the flux profile below its grid (\\texttt{evolution.json}).', 'tab:tails',
                          size=r'\footnotesize'))
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -683,10 +785,10 @@ def sec_spectra(p, rec):
     out.append(f'The run compared models in {hd.get("n_windows")} windows; preferred counts: '
                + ', '.join(f'{tex(k)} {v}' for k, v in pc.items())
                + f'. Windows preferring curvature: {tex(lst(hd.get("windows_preferring_curvature")))}; windows without '
-               f'a valid baseline: {tex(lst(hd.get("windows_without_valid_baseline")))}. Rule: {tex(V(p, "rule") or "--")}. '
-               f'{tex(V(p, "preference_note") or "")}.'
+               f'a valid baseline: {tex(lst(hd.get("windows_without_valid_baseline")))}. Rule: {words(V(p, "rule"))}. '
+               f'{words(V(p, "preference_note")) if V(p, "preference_note") else ""}.'
                + (f' The table file lists window(s) {tex(lst(V(p, "repeated_windows")))} twice with identical values; '
-                  'both rows are printed.' if V(p, 'repeated_windows') else '') + ' ' + src(p, 'headline', 'rule'))
+                  'both rows are printed.' if V(p, 'repeated_windows') else '') + ' ')
     sm = T(p, 'spectral_models')['rows']
     rows = [[tex(r['window']), tex(r['preferred']), scol(r['TS_curv_PLEC'], 2), scol(r['TS_curv_PLEC_nominal_sigma'], 2),
              scol(r['TS_curv_BPL'], 2), fpm(r['cutoff_MeV'], r['cutoff_err_MeV'], 0) if finite(r['cutoff_MeV']) else '--',
@@ -722,6 +824,7 @@ def sec_spectra(p, rec):
                          'when its fit is valid and $\\Delta$AIC $>2$. $^\\dagger$ a parameter at its fit limit.',
                          'tab:bpl', size=r'\footnotesize'))
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -742,7 +845,8 @@ def sec_soft(p, rec):
                           f'({run.get("t_start", float("nan")):.2f}--{run.get("t_stop", float("nan")):.2f}\\,s, '
                           '\\texttt{report/soft\\_component.json}). Drawn for presentation from the run\'s files.',
                           'fig:soft', width=r'0.9\linewidth'))
-    rows = [[r'\texttt{' + tex(k) + '}', tex(v)] for k, v in crit.items()]
+    rows = [[SOFT_LABELS.get(k, r'\texttt{' + tex(k) + '}'), words(v) if isinstance(v, str) else tex(v)]
+            for k, v in crit.items()]
     out.append(longtable(r'@{}l L{0.7\linewidth}@{}', ['Criterion', 'Value'], rows,
                          'Criteria of the soft-spectrum screen (\\texttt{soft\\_component.json}).', 'tab:softcrit'))
     if run:
@@ -754,7 +858,7 @@ def sec_soft(p, rec):
                 ['Mean index', f'{fpm(run["mean_index"], run["mean_index_err"], 3)}; '
                                f'{fnum(run.get("softer_than_threshold_sigma"), 2)}$\\sigma$ softer than '
                                f'$\\gamma_\\mathrm{{soft}}$ (local)'],
-                ['Trials', f'{tex(tr.get("method", "--"))}; {tr.get("n_mc", "--")} sets, seed {tr.get("seed", "--")}, '
+                ['Trials', f'{words(tr.get("method", "--"))}; {tr.get("n_mc", "--")} sets, seed {tr.get("seed", "--")}, '
                            f'{tr.get("n_candidate_spans", "--")} candidate spans, {tr.get("n_measured_bins", "--")} '
                            f'measured bins'],
                 ['Trials-corrected $p$', (f'{tr["p_value"]:.3g}' if finite(tr.get('p_value')) else '--')
@@ -765,11 +869,12 @@ def sec_soft(p, rec):
             rows.append(['After the peak, overall', f'{ap.get("n_bins")} bins, {ap["t_start"]:.2f}--{ap["t_stop"]:.2f}\\,s, '
                                                      f'mean index {fpm(ap["mean_index"], ap["mean_index_err"], 3)}'])
         out.append(longtable(r'@{}L{0.27\linewidth}L{0.68\linewidth}@{}', ['Quantity', 'Value'], rows,
-                             'Outcome of the screen (\\texttt{soft\\_component.json}). ' + tex(V(p, 'note') or ''),
+                             'Outcome of the screen (\\texttt{soft\\_component.json}). ' + words(V(p, 'note') or ''),
                              'tab:softres'))
     else:
-        out.append(f'The screen status is \\texttt{{{tex(st)}}}: {tex(V(p, "reason") or V(p, "note") or "")}.')
+        out.append(f'The screen status is \\texttt{{{tex(st)}}}: {words(V(p, "reason") or V(p, "note") or "")}.')
     out.append(prose(p, 'reading'))
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -783,10 +888,10 @@ def sec_issues(p, rec):
     items = []
     for i, x in enumerate(iss, 1):
         items.append(r'\item \textbf{' + tex(x.get('kind')) + '} (step ' + tex(x.get('step')) + ', ' + tex(x.get('window'))
-                     + '). Error: ' + tex(x.get('error')) + '. Handled: ' + tex(x.get('handled')) + '. Needs the PI: '
+                     + '). Error: ' + words(x.get('error')) + '. Handled: ' + words(x.get('handled')) + '. Needs the PI: '
                      + yesno(x.get('needs_PI_action')) + '.' + (' Windows: ' + tex(lst(x.get('windows'))) + '.'
                                                                 if x.get('windows') else '')
-                     + (' Request: ' + tex(x['request']) + '.' if x.get('request') else ''))
+                     + (' Request: ' + words(x['request']) + '.' if x.get('request') else ''))
     if items:
         out.append('\\begin{enumerate}\n' + '\n'.join(items) + '\n\\end{enumerate}')
     ver = V(p, 'verify') or {}
@@ -795,6 +900,7 @@ def sec_issues(p, rec):
                + '\n\\end{quote}')
     out.append(f'The run also recorded {V(p, "warnings_n")} warnings (Table~\\ref{{tab:warnings}}).')
     out.append(PLACEHOLDERS[1])
+    out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
 
 
@@ -875,9 +981,11 @@ def _files_of(p):
     srcs += [f['file'] for f in p['figures']]
     for s_ in srcs:
         f = s_.split('#')[0].split(' (')[0].split(';')[0].strip()
-        if not f or f.startswith(('FT2 ', 'agenticlat ', 'src/', 'no COMMIT')) or '*' in f or '<' in f:
+        if f.startswith('FT2 '):
+            f = 'FT2 ' + Path(f[4:].strip()).name + ' (presentation)'
+        elif not f or f.startswith(('agenticlat ', 'src/', 'no COMMIT')) or '*' in f or '<' in f:
             continue
-        n = Path(f).name
+        n = Path(f).name if f.startswith(('/', '~')) else f
         if n not in names:
             names.append(n)
     return names

@@ -34,6 +34,14 @@ from the run's files and the FT2, using a different primitive from the report's 
 gives each a verdict: PASS, PASS-WITH-NOTE or FAIL (unverifiable counts as FAIL). It writes `stamp.json` and
 `STAMP.md`. Every call is recorded under `assembled_report/verification/` (prompt, output, command, model, version).
 
+When Codex cannot be called, `--stage stamp --verifier external` writes one upload package for a verifier on the
+web (ChatGPT with its Python tool): the stamped files, the run's products and inputs with a manifest of package paths
+and sha256 (files over 100 MB are left out and listed with the claims they affect), the code files the provenance
+table hashes, and the brief `skills/latent-report/BRIEF_STAMP_external.md`. The user uploads it with a one-line
+instruction and brings back `stamp_round<N>.zip`; `--stage import-stamp --round <N> --from <zip>` unpacks only the
+expected files (stamp, notes, coverage, the verifier's scripts) and records the zip's sha256 and the stamper. The run's
+files are packed byte for byte, so the package carries the local paths those files record.
+
 `--stage validate` checks the stamp's form and binding, never its verdicts: complete claims, consistent counts,
 STAMPED only with 0 FAIL, the SHA-256 of every stamped file equal to the file now, every text location and excerpt
 exact, every content line of the text covered by a claim, no producer code imported, no file outside the round
@@ -60,9 +68,10 @@ result, with the run status and the `verify` result at report time.
 | --- | --- |
 | `build` | refuses a run that does not verify; writes the data record, the presentation figures and the prose scaffold |
 | `render` | lints the prose; writes the machine record, the unstamped text and the draft PDF |
-| `stamp` | sends the brief to Codex and records the call |
+| `stamp` | sends the brief to Codex and records the call; with `--verifier external`, writes the upload package |
+| `import-stamp` | unpacks the stamp an external verifier returned (`--round N --from ZIP`) |
 | `validate` | checks the stamp record |
 | `release` | signs and compiles the release PDF (0 FAIL), or the UNSTAMPED PDF with the FAIL items |
 
 `--stage all` (the default) runs them in order and stops where one cannot go on. Exit codes: 0 done, 1 failed,
-2 refused, 3 verifier unavailable, 4 waiting for the prose slots. The method is in `skills/latent-report/SKILL.md`.
+2 refused, 3 verifier unavailable, 4 waiting for the prose slots, 5 waiting for the external stamp. The method is in `skills/latent-report/SKILL.md`.

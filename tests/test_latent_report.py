@@ -11,6 +11,7 @@ from pathlib import Path
 
 from latent_report import GENAI_STATEMENT, PDF_CREATOR
 from latent_report import cli as CLI
+from latent_report import external as EX
 from latent_report import navigation as NAV
 from latent_report import prose as PR
 from latent_report import record as RC
@@ -214,6 +215,16 @@ class TestRender(Base):
             self.assertIn(key, pl)
         self.assertEqual(pl['front'][0], 1)
 
+    def test_rules_and_notes_are_written_in_words_and_sources_close_each_section(self):
+        text, rec = self.render()
+        body = text.split(r'\begin{document}', 1)[1]
+        self.assertNotIn(' >= ', body)
+        self.assertNotIn('TS\\_bkg\\_constrained', body)
+        self.assertNotIn(r'\src{', body)
+        self.assertIn(r'which asks for TS\,$\ge$\,25 and at least 3 photons with $P>0.9$', body)
+        self.assertEqual(body.count('Sources of this section:'), len(RC.PARTS))
+        self.assertIn(r'TS$_\mathrm{bkg}$ refits both models', body)
+
     def test_tsmap_table_appears_when_the_run_made_one(self):
         text, rec = self.render('bn130427324_auto')
         self.assertIn(r'\label{tab:tsmaps}', text)
@@ -348,6 +359,110 @@ class TestStampValidation(StampCase):
         self.assertIn('Claude', brief)
         self.assertIn('different primitive', brief)
         self.assertNotIn('Template.', brief)
+
+
+class TestExternal(StampCase):
+    def returned_zip(self, paths, rec, stem, text, n, extra=None, mutate=None):
+        """A stand-in for the zip ChatGPT returns: a stamp keyed by package paths and one script."""
+        rd = paths.out / 'stamp' / f'round{n}'
+        man = json.loads((rd / 'package_manifest.json').read_text())
+        lines = text.split('\n')
+        name = f'{stem}.unstamped.tex'
+        claims = [{'id': f'C{i + 1:03d}', 'location': f'{name}:{ln}', 'part': 'x', 'text': 'line',
+                   'value_in_report': lines[ln - 1], 'kind': 'NUMBER', 'independent_method': 'own code',
+                   'recomputed': lines[ln - 1], 'verdict': 'PASS', 'note': '', 'source_excerpt': lines[ln - 1]}
+                  for i, ln in enumerate(ST.content_lines(text))]
+        counts = {'n_claims': len(claims), 'n_pass': len(claims), 'n_pass_with_note': 0, 'n_fail': 0}
+        stamped = {k: v['sha256'] for k, v in man['files'].items() if v['role'] == 'stamped'}
+        s = {'stamp_version': 1, 'stamper': {'model': 'GPT-test Thinking', 'reasoning_effort': 'high',
+                                             'sandbox': 'ChatGPT Python tool'},
+             'started_utc': 'a', 'finished_utc': 'b', 'verified_files': stamped,
+             'inputs_used': {'report/lightcurve.ecsv': man['files']['report/lightcurve.ecsv']['sha256']},
+             'claims': claims, 'summary': counts, 'verdict': 'STAMPED'}
+        if mutate:
+            mutate(s)
+        z = self.base / f'stamp_round{n}.zip'
+        import zipfile
+        with zipfile.ZipFile(z, 'w') as zf:
+            zf.writestr('stamp_round/stamp.json', json.dumps(s))
+            zf.writestr('stamp_round/STAMP.md', f'STAMP: STAMPED; {len(claims)} claims, {len(claims)} pass, '
+                                                f'0 pass-with-note, 0 fail\n')
+            zf.writestr('stamp_round/claim_coverage.json', '{}')
+            zf.writestr('stamp_round/recompute.py', 'import json\nprint(1)\n')
+            for k, v in (extra or {}).items():
+                if isinstance(v, zipfile.ZipInfo):
+                    zf.writestr(v, 'x')
+                else:
+                    zf.writestr(k, v)
+        return z
+
+    def test_package_holds_the_stamped_files_and_inputs_by_package_path(self):
+        paths, rec, stem, text = self.make_report()
+        n, zpath, meta = EX.prepare(paths)
+        import zipfile
+        with zipfile.ZipFile(zpath) as z:
+            names = set(z.namelist())
+            brief = z.read('BRIEF_STAMP_external.md').decode()
+            man = json.loads(z.read('package_manifest.json'))
+        for f in ('assembled_report/' + stem + '.unstamped.tex', 'assembled_report/' + stem + '.json',
+                  'report/lightcurve.ecsv', 'summary.json', 'check_data.json', 'part_lines.json',
+                  'content_lines.json', 'input_manifest.json', 'code/latent_report/render.py'):
+            self.assertIn(f, names)
+        self.assertEqual(set(man['files']) | {'BRIEF_STAMP_external.md', 'package_manifest.json', 'part_lines.json',
+                                              'content_lines.json', 'input_manifest.json'}, names)
+        self.assertNotIn(str(Path.home()), brief)
+        self.assertNotIn(str(paths.run), brief)
+        self.assertIn(f'stamp_round{n}.zip', brief)
+        self.assertIn('package paths', brief)
+        self.assertTrue(meta['left_out'])                 # the fixture's FT1/FT2 are not on disk: listed, not hidden
+        call = json.loads((paths.out / 'verification' / f'round{n}_call.json').read_text())
+        self.assertEqual(call['verifier'], EX.VERIFIER)
+        self.assertEqual(call['package_sha256'], sha256(zpath))
+
+    def test_import_validate_and_release_accept_the_external_platform(self):
+        paths, rec, stem, text = self.make_report()
+        n, zpath, meta = EX.prepare(paths)
+        z = self.returned_zip(paths, rec, stem, text, n)
+        m = EX.import_stamp(paths, n, z)
+        self.assertEqual(m['files_changed_outside_round'], [])
+        self.assertEqual(m['returned_zip_sha256'], sha256(z))
+        self.assertIn('recompute.py', m['files_imported'])
+        bad, counts, rd = ST.validate_round(paths, n)
+        self.assertEqual(bad, [])
+        label, short = SG.verifier_labels(json.loads((paths.out / 'verification' / f'round{n}_call.json').read_text()),
+                                          'GPT-test Thinking')
+        self.assertEqual(short, 'ChatGPT (OpenAI)')
+        self.assertIsNone(SG.refuse_same_party(f'report-part-verifier ({label})', ST.PRODUCER))
+        receipt = SG.sign(paths, stem, rd, f'report-part-verifier ({label})', ST.PRODUCER, counts, {})
+        self.assertTrue(SG.signature_state(paths, stem).startswith('SIGNED by report-part-verifier (ChatGPT'))
+        lines = SG.stamp_lines(json.loads((rd / 'stamp.json').read_text()), counts, {}, rd, stem, paths, receipt,
+                               label, short)
+        self.assertIn('ChatGPT (OpenAI) re-derived all', lines['%%STAMP-STATUS%%'])
+
+    def test_import_refuses_unsafe_or_incomplete_zips(self):
+        import zipfile
+        paths, rec, stem, text = self.make_report()
+        n, zpath, meta = EX.prepare(paths)
+        exe = zipfile.ZipInfo('stamp_round/run.py')
+        exe.external_attr = 0o755 << 16
+        for extra in ({'../evil.py': 'x'}, {'stamp_round/tool.sh': 'x'}, {'stamp_round/x.exe': 'x'},
+                      {'exe': exe}, {'stamp_round/part_lines.json': '{"other": 1}'}):
+            z = self.returned_zip(paths, rec, stem, text, n, extra=extra)
+            with self.assertRaises(EX.ImportRefused, msg=str(extra)):
+                EX.import_stamp(paths, n, z)
+            self.assertFalse((paths.out / 'stamp' / f'round{n}' / 'stamp.json').exists())
+        z2 = self.base / 'incomplete.zip'
+        with zipfile.ZipFile(z2, 'w') as zf:
+            zf.writestr('stamp.json', '{}')
+        with self.assertRaises(EX.ImportRefused):
+            EX.import_stamp(paths, n, z2)
+
+    def test_the_returned_scripts_are_held_to_independence(self):
+        paths, rec, stem, text = self.make_report()
+        n, zpath, meta = EX.prepare(paths)
+        z = self.returned_zip(paths, rec, stem, text, n, extra={'stamp_round/check.py': 'from latent_report import record\n'})
+        EX.import_stamp(paths, n, z)
+        self.assertTrue(any('imports latent_report' in b for b in ST.validate_round(paths, n)[0]))
 
 
 class TestSignature(StampCase):
