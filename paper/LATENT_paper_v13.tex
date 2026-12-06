@@ -516,14 +516,13 @@ reflects the photon spacing, not the uncertainty associated with the probability
 % src: docs/PLUGIN_CONTRACT.md (timing); notes/REVIEW3_round3_adjudication.md (onset citation); 2FLGC Sect. 3.6.2
 % ("delta T_LAT,0 = Delta t_1,2 / 2")
 
-We estimate the duration from the 5\% and 95\% points of the cumulative probability-weighted counts, both
-with and without a window-dependent effective-area correction, using bins that span the first to the last
-photon with $P>0.9$. This differs from the 1FLGC estimator, and our $T_{95}$ is distinct from the catalog
-quantity $T_\mathrm{LAT,1}$, defined by the last photon with $P>0.9$. If the final bin remains a detection,
-LATENT reports $T_{95}$ as a lower limit: adding non-negative fluence beyond the end of a fixed cumulative
-fluence curve cannot shift the 95\% point earlier. This completeness flag is not a calibrated bound and does
-not estimate the missing fluence. The duration is also sensitive to the photon probabilities, finite counts
-and gaps in the good time intervals.
+We estimate the duration from the 5\% and 95\% points of the cumulative probability-weighted counts in bins spanning
+the first to the last photon with $P>0.9$, with and without a window-dependent effective-area correction. The
+estimator differs from that of 1FLGC, and the percentile time $T_{95}$ is distinct from the catalog's
+$T_\mathrm{LAT,1}$, the arrival time of the last photon with $P>0.9$. If the final bin remains a detection, LATENT marks
+$T_{95}$ as a lower limit because adding non-negative fluence beyond an otherwise fixed cumulative curve cannot move its
+95\% point earlier. This completeness flag neither supplies a calibrated bound nor estimates missing fluence; the
+duration also depends on the photon probabilities, finite counts and gaps in good time.
 % src: docs/PLUGIN_CONTRACT.md (timing: T95_is_lower_limit); notes/REVIEW3_round3_adjudication.md (question g);
 % skills/fermi-lat-agent/SKILL.md (Phase 6); 2FLGC Sect. 3.6.2 (T_LAT,1 = last event with p > 0.9);
 % notes/REVIEW4_v3_draft_adjudication.md (F13)
@@ -619,15 +618,14 @@ download or a change to a method default; the resulting request is checked again
 
 \paragraph{During the analysis.} \sublabel{sec:during}
 
-\chg{The coding agent starts the analysis with a single command.} The request selects an
-automatic analysis from the trigger time and position, specified windows (e.g., to reproduce published
-results), or catalog windows. LATENT checks and prepares the data, fits the full span, constructs bins
-in automatic mode, and performs the light-curve fits, spectral comparisons, photon-probability calculation,
-decay fit, timing, soft-spectrum screen and localization. \chg{It writes the report without further approval.}
-\chg{With three parallel fit jobs per run and four to six runs sharing the development machine, the automatic
-analysis of GRB~260226A took 45\,min from data check to report; that of GRB~130427A, with two parallel fit jobs on the
-same shared machine, took 31.7\,min. These times exclude data retrieval, request preparation and any
-coding-agent session.}
+\chg{The coding agent invokes the engine with a single command.} Depending on the request, the engine uses automatic
+bins, specified windows (e.g., to reproduce published results), or catalog windows. After checking and preparing the
+data, LATENT fits the full span, constructs bins in automatic mode and fits the light curve. From the spectral fits and
+photon probabilities it derives the spectral comparisons, decay, timing, soft-spectrum screen and localization,
+\chg{then writes the report without further approval.} \chg{On the shared development machine, the automatic
+GRB~260226A run took 45\,min from the data check to report generation, with three parallel fit jobs per run and four
+to six concurrent runs. The GRB~130427A run took 31.7\,min with two parallel fit jobs. These times exclude data
+retrieval, request preparation and any coding-agent session.}
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md (run chain; exit codes; no human approval gates);
 % runs/v10/GRB260226A_auto/summary.json (stages); runs/v10/run_all.sh (--jobs 3, four runs at a time);
 % runs/v10/GRB260226A_auto/check_data.json (utc 20:08:10Z) and summary.json (made_utc 20:53:33Z): 45.4 min;
@@ -665,10 +663,11 @@ agent; the repository gives installation instructions and examples.}\sublabel{se
 % ---------------------------------------------------------------------------
 \section{Agent Reliability} \label{sec:reliability}
 
-\chg{The behavior of a coding agent depends on the decisions of its language model, and identical requests need not
-lead to identical actions or answers: in our pilot the two hosts failed on different cases among the same 23 requests.
-LATENT therefore leaves every number to a deterministic engine and checks the work at several stages rather than
-relying on the final answer. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood
+\chg{Because identical requests can lead to different actions and answers from a language model, and because a
+coding agent writes fluent text in which a wrong or fragile number can read like a finding, LATENT assigns the
+numerical analysis to a deterministic engine and checks its products at several stages rather than relying on the
+final answer. The need for these checks is evident in our pilot, in which the two hosts failed on different cases
+among the same 23 requests. Repeated automatic analyses of GRB~260226A on two engine commits with the same likelihood
 code gave identical results to the last printed digit, from TS (3499.47) to the soft-screen probability.}
 % src: bench_agent/RESULTS_p3.md (23 cases, two hosts); runs/v7 and runs/v8 GRB260226A_auto/summary.json (identical,
 % commits 1be86e0 and ef404e1); PI 5 Dec 2026: Agent Reliability as short paragraphs, no subsections
