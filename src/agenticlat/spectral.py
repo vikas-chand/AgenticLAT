@@ -106,6 +106,37 @@ def _nominal_sigma(ts, k):
     return float(norm.isf(chi2.sf(ts, k) / 2))
 
 
+
+def polish_newminuit(like, neg, fitrec):
+    """After a converged Minuit fit (code 0), also run NewMinuit from Minuit's result and keep the better likelihood
+    (PI, 6 Dec 2026; cluster pilot lesson S1-10: Minuit returned code 0 at a minimum 0.79 lnL shallower than NewMinuit
+    found on another platform, flipping a marginal model preference). Applied to every model of the spectral comparison
+    (PowerLaw2 too, so TS_curv compares like with like). A fit already finished by NewMinuit (a ladder fallback) is kept.
+    If NewMinuit does not improve -lnL (or fails), the Minuit state is restored and its covariance recomputed.
+    Returns (-lnL, record) with record['polish'] describing what happened."""
+    if fitrec.get('optimizer') != 'Minuit':
+        return neg, dict(fitrec, polish=dict(tried=False, reason='fit already finished by ' + str(fitrec.get('optimizer'))))
+    from LikelihoodState import LikelihoodState
+    saved = LikelihoodState(like)
+    rec = dict(tried=True)
+    neg2, code = None, None
+    try:
+        neg2 = float(like.fit(verbosity=0, covar=True, optimizer='NewMinuit'))
+        code = int(like.optObject.getRetCode())
+        rec.update(return_code=code, negloglike_minuit=neg, negloglike_newminuit=neg2)
+    except RuntimeError as exc:
+        rec.update(error=str(exc)[:200])
+    if code == 0 and neg2 is not None and neg2 < neg - 1e-6:
+        rec['kept'] = True
+        return neg2, dict(fitrec, optimizer='Minuit+NewMinuit', polish=rec)
+    saved.restore()
+    rec['kept'] = False
+    try:                                                   # covariance at the restored Minuit minimum
+        float(like.fit(verbosity=0, covar=True, optimizer='Minuit'))
+    except RuntimeError as exc:
+        rec['covariance_refit_error'] = str(exc)[:200]
+    return neg, dict(fitrec, polish=rec)
+
 def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
     """PL, PLEC and BPL for one window: starts, the PLEC second start, nuisance priors, the retry ladder and the record
     of each model. Shared by the spectral step and the curvature simulations (hpc/curvature_sims.py), so simulated
@@ -136,6 +167,7 @@ def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
             apply_priors(like, an)                    # the same nuisance priors as the main fit
             try:                                      # the retry ladder of the window fits (PI, 2 Dec 2026)
                 neg, fitrec = robust_fit(like)
+                neg, fitrec = polish_newminuit(like, neg, fitrec)
             except RuntimeError as exc:
                 if label in retry:                    # PLEC: one more start before giving up
                     trials.insert(0, (label, retry.pop(label)))
