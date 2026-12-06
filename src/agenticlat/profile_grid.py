@@ -2,8 +2,8 @@
 # SOURCE: the PI's earlier analysis tools (profile_grid.py); md5 72671d4179f2d0daf666eb663f5fef5f of the original
 # SOURCE MD5: 72671d4179f2d0daf666eb663f5fef5f (SHA256 41aac7fa948c5ad2cee32c4ad27f8609cb4fee47be4baa6daca4bed683b343cc)
 # Everything below this header is lines 4-95 of the source, byte for byte (MD5 99b38ff91e8be79ebf99e4c850ea2e22).
-# Lines 1-3 of the source are a comment recording its own earlier port source (29 Oct 2026); line 1 names a burst
-# listed in notes/release_forbidden.txt, so these three comment lines are not copied. No code line is changed.
+# Lines 1-3 of the source are a provenance comment about an unpublished analysis and are not copied.
+# No code line is changed.
 # Called by agenticlat.localize.profile_grid_map, which holds the interface glue (tests/test_dec5b_round.py).
 """Native TsMap scan with the imported project's GRB spectrum/bounds.
 
