@@ -1069,11 +1069,13 @@ the settings.
 of 1.06 (0.90--1.39) for the 0.1--1\,GeV energy fluxes, while the freely fitted indices agree within $0.37\sigma$
 (Figure~\ref{fig:banerjee}). A $\chi^2$ fit to the energy fluxes from the peak onward locates the break at 30.3\,s in
 both light curves, with $\alpha_2=1.84\pm0.10$ for the published fluxes and $1.76\pm0.10$ for ours.}
-\gpt{\chg{The median TS is 11\% lower than published, but fixing both diffuse normalizations as in the reference analysis raises the median TS ratio to 1.35. The background prescription therefore changes TS by tens of percent in these windows.}}
+\gpt{\chg{The median TS is 11\% lower than published. On the 30-s spacecraft file, where our default background gives a
+median TS ratio of \tbu{0.90}, fixing both diffuse normalizations as in the reference analysis raises it to 1.35. The background prescription therefore changes TS by tens of percent in these windows.}}
 % src: runs/v10/Banerjee_bins/summary.json and report/comparison.ecsv (median flux ratio 1.06, 0.9016-1.3938; 12 free
 % interior fits, max 0.3682 sigma; median_TS_ratio 0.8872); runs/v10/banerjee_decay_check.txt
 % (scripts/banerjee_decay_check.py on runs/v10/Banerjee_bins: alpha2 1.84 +- 0.10 reference, 1.76 +- 0.10 agent, t_b
 % 30.3 s; identical to runs/v8/banerjee_decay_check.txt); runs/v10/Banerjee_bins_bkgfixed/summary.json
+% PI 6 Dec: the 30-s file named in the text (galfixed = default background on that file: 0.8994);
 % (median_TS_ratio 1.3482, diffuse fixed; the 26 Nov run runs/Banerjee2026_GRB260226A_bkgfixed gave 1.3472: 1.35 either
 % way); examples/Banerjee2026_GRB260226A/reference.ecsv (meta: fixed normalisations)
 
