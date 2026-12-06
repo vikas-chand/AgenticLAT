@@ -1359,15 +1359,14 @@ planned work.
 % TODO (PI): acknowledgements.
 
 \section*{Software and data availability}
-\chg{The LATENT code is public at \todo{repository URL} under the BSD-3-Clause license; this paper describes the
-tagged version v1.0.0, and the code keeps being developed after it. The repository holds the installation and
-usage instructions (\sw{README.md}, \sw{docs/quickstart.md}, \sw{install.sh}), the extensions guide
-(\sw{extensions/README.md}), the per-run reports with their \sw{verify} stamps (\sw{docs/reports/README.md}), the
-code versions and hosts (\sw{docs/versions.md}), the roadmap (\sw{docs/ROADMAP.md}) and the exact conda package
-list of the environment. On request, referees also receive the run folders behind every number (requests, fits,
-flux profiles, exposure kernels, \sw{summary.json} with SHA-256 hashes and the \sw{verify} output), the simulation
-records and the session transcripts of the agent pilot.} The analyses used Fermitools 2.2.0. LATENT uses the Fermitools \citep{2019ascl.soft05011F}, including GtBurst, NumPy, SciPy,
-Astropy \citep{2022ApJ...935..167A} and Matplotlib. The LAT data are public.
+\chg{LATENT is public at \todo{repository URL} under the BSD-3-Clause license; this paper uses version v1.0.0, whose
+repository includes the installation instructions, the skill files, the tests and the example requests. The LAT event
+and spacecraft data are public from the \textit{Fermi} Science Support Center and the HEASARC. The run folders behind
+every number, with their checksums, the simulation records and the session transcripts of the agent pilot are
+available from the authors on request.}
+% PI 6 Dec 2026: concise, after Astro-COLIBRI (arXiv:2608.23270v2, Sect. XII); README inventory dropped. Monday: add the
+% stamped event reports only if the stamps are done; repository URL.
+% Earlier text's comments:
 % src: environment/README.md; runs/v10/GRB260226A_auto/check_data.json (software: fermitools-2.2.0); grep of src/,
 % scripts/, bin/, hpc/ on 5 Dec: no import of threeML or astromodels; src/agenticlat imports numpy, scipy, astropy,
 % matplotlib and the Fermitools (pyLikelihood, GtBurst); scripts/make_referee_package.py (commit 7c7282f: code, runs,
@@ -1394,6 +1393,9 @@ software provided by the \textit{Fermi} Science Support Center. \todo{Funding ac
 % PI 5 Dec 2026: acknowledgements placed as in AAS papers (after the closing statements, before the appendices).
 % src: HEASARC, "Acknowledging the Use of HEASARC Data", https://heasarc.gsfc.nasa.gov/docs/heasarc/acknow.html
 % (read 5 Dec 2026); the FSSC gives no acknowledgement text (docs/data_attribution.md)
+
+\software{Fermitools v2.2.0 including gtburst \citep{2019ascl.soft05011F}, Astropy \citep{2022ApJ...935..167A},
+NumPy, SciPy, Matplotlib}
 
 \appendix
 
