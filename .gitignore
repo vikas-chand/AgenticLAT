@@ -36,3 +36,6 @@ local/
 
 # planted-skill test: plant set, schedule, ledger, scores (never exported, never committed)
 bench_agent/private/
+
+# public-release staging (the fresh LATENT repository and the review zip): never in this repository
+release/

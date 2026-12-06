@@ -168,7 +168,7 @@ def catalogue(path):
     return rows
 
 
-def fetch(bn, r, root):
+def fetch(bn, r, root, span_end=None):
     d = root / bn
     if (d / 'FETCH.json').exists():
         print(f'{bn}: already fetched')
@@ -177,10 +177,14 @@ def fetch(bn, r, root):
     t0 = float(r['trigger_met'])
     tl1 = float(r['tl1']) if r.get('tl1') not in (None, '', 'nan') else 0.0
     tmin, tmax = t0 - 100.0, t0 + max(10000.0, 1.2 * max(tl1, 0.0) + 1000.0)
+    if span_end is not None:          # --span-end: the query ends span_end s after T0 instead (one burst, PI OK)
+        tmax = t0 + float(span_end)
     q = dict(destination='query', coordfield=f"{float(r['ra']):.5f}, {float(r['dec']):.5f}", coordsystem='J2000',
              shapefield='15', timefield=f'{tmin:.3f}, {tmax:.3f}', timetype='MET', energyfield='100, 100000',
              photonOrExtendedOrNone='Extended', spacecraft='on')
     rec = dict(bn=bn, query=q, files=[], made_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+    if span_end is not None:
+        rec['span_end_override_s'] = float(span_end)
     resp = requests.post(FSSC, data=q, timeout=120)
     resp.raise_for_status()
     link = re.search(r'The results of your query may be found at <a href="(.*?)">', resp.text)
@@ -220,8 +224,12 @@ def main(argv=None):
     ap.add_argument('--root', default=str(REPO / 'data' / 'sample'))
     ap.add_argument('--weekly-1s', action='store_true', help='also cut 1-s pointing from the weekly files')
     ap.add_argument('--cache', default=str(REPO / 'data' / 'weekly_1s'))
+    ap.add_argument('--span-end', type=float, default=None,
+                    help='end the query this many seconds after T0 (overrides max(10 ks, 1.2 tl1 + 1 ks)); one burst')
     ap.add_argument('bns', nargs='+')
     a = ap.parse_args(argv)
+    if a.span_end is not None and len(a.bns) != 1:
+        ap.error('--span-end applies to one burst at a time')
     cat = catalogue(a.catalog)
     total = 0
     listing = requests.get(WEEKLY_1S, timeout=120).text if a.weekly_1s else None
@@ -230,7 +238,7 @@ def main(argv=None):
             print(f'{bn}: not in the catalogue table')
             continue
         try:
-            rec = fetch(bn, cat[bn], Path(a.root))
+            rec = fetch(bn, cat[bn], Path(a.root), a.span_end)
             total += sum(x['bytes'] for x in rec['files'])
             if a.weekly_1s:
                 q = [float(x) for x in rec['query']['timefield'].split(',')]

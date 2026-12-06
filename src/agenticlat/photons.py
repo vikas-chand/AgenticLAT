@@ -35,16 +35,24 @@ def run(req, out, p_min=0.9):
             ev = h['EVENTS'].data
             assert 'GRB' in ev.columns.names, f'{pf}: no GRB probability column'
             parts.append(Table(dict(window=[d['window']] * len(ev), t=ev['TIME'] - T0,
-                                    energy_MeV=ev['ENERGY'].astype(float), P_GRB=ev['GRB'].astype(float))))
+                                    energy_MeV=ev['ENERGY'].astype(float), P_GRB=ev['GRB'].astype(float),
+                                    _ts=[float(d.get('TS') or 0.0)] * len(ev))))
     if not parts:
         print('photons: no probability files')
         return 1
     ph = vstack(parts)
-    ph.sort('t')
-    # overlapping windows (e.g. catalog GBM/LAT/BEST) hold the same photon more than once: keep it once
-    from astropy.table import unique
-    ph = unique(ph, keys=['t', 'energy_MeV'], keep='first')
-    ph.sort('t')
+    # Overlapping windows (e.g. catalog GBM/LAT/BEST, or INT and parents without bins) hold the same photon more than
+    # once. Keep it once, deterministically on every platform: the copy from the window with the highest TS (the
+    # catalogue's BEST notion), ties broken by window name (PI, 6 Dec 2026; cluster pilot lesson S1-8: the former
+    # unstable sort kept a platform-dependent copy). np.lexsort is stable; the last key is the primary one.
+    order = np.lexsort((np.asarray(ph['window']).astype(str), -np.asarray(ph['_ts'], dtype=float),
+                        np.asarray(ph['energy_MeV'], dtype=float), np.asarray(ph['t'], dtype=float)))
+    ph = ph[order]
+    tt, ee = np.asarray(ph['t'], dtype=float), np.asarray(ph['energy_MeV'], dtype=float)
+    first = np.ones(len(ph), bool)
+    first[1:] = (tt[1:] != tt[:-1]) | (ee[1:] != ee[:-1])
+    ph = ph[first]
+    ph.remove_column('_ts')
     assert np.all(np.isfinite(ph['P_GRB'])) and np.all((ph['P_GRB'] >= -1e-6) & (ph['P_GRB'] <= 1 + 1e-6))
     ph.meta.update(event=name, T0_MET=T0, time_convention='t in s from T0_MET',
                    note="P_GRB from gtsrcprob with each window's best-fit model")
