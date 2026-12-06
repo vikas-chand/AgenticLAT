@@ -72,10 +72,14 @@ def make_literature(run, freeze=True):
     t_lit = round(t_ours + 20, 1)
     a1 = round(h['decay']['BPL']['alpha1'], 4)
     a1_lit = round(a1, 2)
-    (ev / 'row.json').write_text(json.dumps({'ext_emission_max_ene': str(e_lit), 'tl0': '0.14'}, indent=1) + '\n')
+    idx_lit = round(h['time_integrated']['index'], 3)
+    (ev / 'row.json').write_text(json.dumps({'ext_emission_max_ene': str(e_lit), 'tl0': '0.14',
+                                             'like_lat_grbindex': str(idx_lit), 'like_lat_grbindex_error': '0.04'},
+                                            indent=1) + '\n')
     (ev / 'gcn_1.txt').write_text(f'GCN 1\nThe extended emission light curve can be fit by a broken power-law that has '
                                   f'a power-law index = -{a1_lit} +/- 0.04 at early times.\nThe highest energy photon '
-                                  f'occurs at {t_lit} s after the trigger.\n')
+                                  f'occurs at {t_lit} s after the trigger.\nThe photon index is -2.0 +/- 0.1 '
+                                  'between 10 and 50 s.\n')
     E = 'literature/evidence/'
     src = {'schema': 'latent-literature-sources.v1', 'event': json.loads((run / 'summary.json').read_text())['event'],
            'grb_name': 'GRB 130427A', 'trigger': {'name': 'bn130427324', 'met': 388741629.42, 'forms': ['GRB 130427A']},
@@ -85,7 +89,7 @@ def make_literature(run, freeze=True):
                          'queries': [{'query': 'full:"GRB 130427A"', 'hits': 3, 'first_hit': 'x'}], 'note': ''},
                         {'channel': 'gcn', 'status': 'BLOCKED', 'probe': None, 'queries': [], 'note': 'offline test'}],
            'sources': [
-               {'id': 'S01', 'label': '2FLGC', 'kind': 'catalog', 'bibcode': '2019ApJ...878...52A', 'gcn': None,
+               {'id': 'S01', 'label': 'LAT GRB catalog (FERMILGRB)', 'kind': 'catalog', 'bibcode': '2019ApJ...878...52A', 'gcn': None,
                 'title': 'catalog row', 'match': 'row name and trigger_met', 'measures': ['max energy'],
                 'use': 'compare', 'evidence': [{'file': E + 'row.json', 'sha256': sh(ev / 'row.json'), 'what': 'row'}]},
                {'id': 'S02', 'label': 'GCN 1', 'kind': 'gcn', 'bibcode': None, 'gcn': 1, 'title': 'LAT refined',
@@ -154,7 +158,8 @@ def make_literature(run, freeze=True):
                 'proposed_skill_change': None, 'dedup_of': None}]
     p0 = run / LT.P0F
     cmp_ = {'schema': 'latent-literature-comparison.v1', 'event': src['event'], 'run': run.name,
-            'P0': {'file': LT.P0F, 'sha256': sha256(p0) if p0.exists() else '0' * 64, 'P0_STATUS': 'BLIND_FROZEN'},
+            'P0': {'file': LT.P0F, 'sha256': sha256(p0) if p0.exists() else '0' * 64,
+                   'P0_STATUS': json.loads(p0.read_text())['P0_STATUS'] if p0.exists() else 'BLIND_FROZEN'},
             'sources': {'file': LT.SF, 'sha256': sha256(run / LT.SF)}, 'comparer': 'test', 'compared_utc': 'z',
             'tolerance_default': {'kind': 'combined_sigma', 'n': 2, 'why': 'two combined standard deviations'},
             'P1_records': [{'source_id': 'S01', **{k: card() for k in LT.CARD}},
@@ -185,7 +190,8 @@ class TestSchemas(unittest.TestCase):
         s = json.loads((ROOT / 'schemas' / LT.SCHEMAS['p0']).read_text())
         labels = {x['const']: x['description'] for x in s['definitions']['P0_STATUS']['oneOf']}
         self.assertEqual(set(labels), {'BLIND_FROZEN', 'ARCHIVAL_POSTFIT', 'NONBLIND_CONTAMINATED', 'CATALOG_WINDOWS'})
-        self.assertIn('2FLGC', labels['CATALOG_WINDOWS'])
+        self.assertIn('FERMILGRB', labels['CATALOG_WINDOWS'])
+        self.assertIn('REPRODUCTION', labels['CATALOG_WINDOWS'])
         self.assertIn(LT.D1, LT.RULE)
         self.assertIn('CATALOG_WINDOWS', LT.RULE)
 
@@ -235,6 +241,16 @@ class TestHelpers(unittest.TestCase):
         self.assertIn(LT.norm_text('the ﬁrst  occultation\n(T0 + 710 s)'), 'before the first occultation (T0 + 710 s), we')
         self.assertEqual(LT.same_number(1.95, -(-1.9517)), True)
         self.assertEqual(LT.same_number(1.9, 1.9517), False)
+
+    def test_vendored_tools_are_byte_copies_of_their_source(self):
+        import re
+        for name in ('ads_sweep.py', 'gcn_identity.py'):
+            with self.subTest(tool=name):
+                raw = (ROOT / 'scripts' / 'vendor' / 'two_breaks' / name).read_bytes()
+                head, body = raw.split(b'\n', 6)[:6], raw.split(b'\n', 6)[6]
+                md5 = re.search(rb'SOURCE MD5: ([0-9a-f]{32})', b'\n'.join(head)).group(1).decode()
+                self.assertEqual(hashlib.md5(body).hexdigest(), md5)
+                self.assertFalse(any(w.encode() in raw for w in LT.forbidden_words()))
 
     def test_collect_driver_identity_forms(self):
         spec = importlib.util.spec_from_file_location('literature_collect', ROOT / 'scripts' / 'literature_collect.py')
@@ -378,6 +394,56 @@ class TestCheck(Base):
             del c['P2']
         self.assertTrue(any(b.startswith('comparison:') for b in self.problems(m)))
 
+    def window_item(self, c, verdict_ok=True):
+        h = json.loads((self.run / 'summary.json').read_text())['headline']['time_integrated']
+        idx = round(h['index'], 4)
+        idx_lit = round(h['index'], 3)
+        it = {'id': 'Q05', 'quantity': 'photon index, LAT window',
+              'ours': {'value': idx, 'err': round(h['index_err'], 4), 'err_minus': None, 'err_plus': None, 'cl': None,
+                       'source': 'summary.json#headline/time_integrated/index', 'err_source': None, 'limit': None,
+                       'interval': None, 'convention': {}},
+              'literature': {'source_id': 'S01', 'locator': 'row', 'value': idx_lit, 'err': 0.04, 'err_minus': None,
+                             'err_plus': None, 'cl': None, 'quote': f'"like_lat_grbindex": "{idx_lit}"',
+                             'evidence_file': 'literature/evidence/row.json', 'P1': 'VERIFIED', 'limit': None,
+                             'interval': None, 'camp': None, 'convention': {}},
+              'alignment': {'status': 'ALIGNED', 'differences': [], 'transform': None, 'literature_aligned': None},
+              'P3': {'verdict': None, 'tolerance': {'kind': 'combined_sigma', 'n': 2}, 'metric': None,
+                     'shared_primitive': None, 'note': ''},
+              'P4': {'explanation': None, 'L7_railing': None, 'reruns': [], 'refit_proposal': None},
+              'P5': {'verdict': 'NOT-NEEDED', 'better_supported': 'n/a', 'why': '', 'choice': None, 'evidence': None,
+                     'domain': None, 'discriminating_data': None},
+              'P6': {'attribution': 'none', 'lesson_id': None}}
+        return finish(it)
+
+    def test_a_window_quantity_is_not_scored_in_the_auto_run(self):
+        def m(c):
+            c['items'].append(self.window_item(c))
+        self.assertTrue(any('catalog-window run' in b for b in self.problems(m)))
+
+    def test_the_catalog_window_run_is_a_reproduction_check(self):
+        (self.base / 'cat').mkdir()
+        run = fixture_run('GRB260226A_auto', self.base / 'cat')
+        req = json.loads((run / 'request.json').read_text())
+        req['analysis']['windows'] = [{'name': 'LAT', 't0': 0.0, 't1': 100.0}]
+        req['reference'] = {'table': 'ref.ecsv', 'label': 'LAT GRB catalog'}
+        (run / 'request.json').write_text(json.dumps(req))
+        c = make_literature(run)
+        self.assertEqual(json.loads((run / LT.P0F).read_text())['P0_STATUS'], 'CATALOG_WINDOWS')
+        self.run = run
+        bad = LT.check(run)[0]
+        self.assertTrue(any('compares only window quantities' in b for b in bad))
+        c['items'] = [self.window_item(c)]
+        c['lessons'] = []
+        write(run, c)
+        bad, notes = LT.check(run)
+        self.assertEqual(bad, [])
+        self.assertIn('scoring: 1 REPRODUCTION', notes)
+        (run / 'assembled_report').mkdir()
+        rec = RC.build(Run(run), run / 'assembled_report', figures=False)
+        lit = rec['parts'][-1]
+        self.assertEqual(lit['values']['scoring']['value'], {'REPRODUCTION': {'AGREE': 1}})
+        self.assertEqual(lit['tables'][-1]['rows'][0]['scoring'], 'REPRODUCTION')
+
     def test_a_P1_card_is_required_for_each_compared_source(self):
         def m(c):
             c['P1_records'] = c['P1_records'][:1]
@@ -407,7 +473,7 @@ class TestReruns(Base):
                         'results': [{'item': 'Q04', 'value': t, 'err': None, 'source': 'summary.json#headline/max_energy_photon/t',
                                      'delta_before': rnd(lit - t), 'delta_after': rnd(lit - t),
                                      'gap_before': rnd(abs(lit - t)), 'gap_after': rnd(abs(lit - t)),
-                                     'moved_toward_theirs': False, 'closes_gap': False}]}]
+                                     'moved_toward_theirs': False, 'closes_gap': False, 'verdict_after': 'TENSION'}]}]
         write(self.run, c)
         return LT.check(self.run)
 
@@ -422,12 +488,52 @@ class TestReruns(Base):
         bad, _ = self.rerun(two)
         self.assertTrue(any('exactly ONE change' in b for b in bad))
 
+    def interval_rerun(self, kind='windows', interval_only=True):
+        h = json.loads((self.rr / 'summary.json').read_text())['headline']['time_integrated']
+        req = json.loads((self.rr / 'request.json').read_text())
+        req['analysis']['windows'] = [{'name': 'P', 't0': 10.0, 't1': 50.0}] if kind == 'windows' else req['analysis'].get('windows')
+        if kind == 'band':
+            req['analysis']['emin_mev'] = 300
+        (self.rr / 'request.json').write_text(json.dumps(req))
+        c = copy.deepcopy(self.cmp)
+        it = c['items'][2]
+        it['ours'].update(err=round(h['index_err'], 4), err_source='summary.json#headline/time_integrated/index_err')
+        it['literature'].update(P1='VERIFIED', locator='para 3', quote='The photon index is -2.0 +/- 0.1 between 10 and 50 s.',
+                                evidence_file='literature/evidence/gcn_1.txt', err=0.1)
+        it['alignment']['interval_only'] = interval_only
+        it['P3'].update(verdict='INCOMPARABLE', tolerance={'kind': 'combined_sigma', 'n': 2})
+        it['P5'].update(verdict='EXPLAINED', why='interval', choice='the interval', domain='each its own interval')
+        it['P4']['reruns'] = ['R1']
+        v, e = round(h['index'], 4), round(h['index_err'], 4)
+        m, verdict, _ = LT.p3_metric({'value': v, 'err': e}, {'value': -2.0, 'err': 0.1}, {'kind': 'combined_sigma', 'n': 2})
+        c['reruns'] = [{'id': 'R1', 'folder': 'diag/bn130427324_auto', 'kind': kind, 'change': "the paper's interval",
+                        'label': 'DIAGNOSTIC', 'items': ['Q03'],
+                        'results': [{'item': 'Q03', 'value': v, 'err': e, 'source': 'summary.json#headline/time_integrated/index',
+                                     'delta_before': None, 'delta_after': rnd(m['delta']), 'gap_before': None,
+                                     'gap_after': rnd(m['n_sigma'] / 2), 'moved_toward_theirs': None,
+                                     'closes_gap': verdict == 'AGREE', 'verdict_after': verdict}]}]
+        write(self.run, c)
+        return LT.check(self.run)
+
+    def test_an_interval_only_item_gets_one_windows_rerun(self):
+        bad, notes = self.interval_rerun()
+        self.assertEqual(bad, [])
+        self.assertTrue(any('R1/Q03: recomputed' in n and 'verdict_after=' in n for n in notes))
+
+    def test_an_interval_rerun_must_change_the_windows(self):
+        bad, _ = self.interval_rerun(kind='band')
+        self.assertTrue(any('changes the windows' in b for b in bad))
+
+    def test_an_incomparable_item_needs_interval_only_for_a_rerun(self):
+        bad, _ = self.interval_rerun(interval_only=False)
+        self.assertTrue(any('a rerun tests a TENSION' in b for b in bad))
+
     def test_the_cap_of_three(self):
         c = copy.deepcopy(self.cmp)
         rr = {'id': 'R1', 'folder': 'x', 'kind': 'band', 'change': 'c', 'label': 'DIAGNOSTIC', 'items': ['Q04'],
               'results': [{'item': 'Q04', 'value': 1.0, 'err': None, 'source': 's#k', 'delta_before': 1.0,
                            'delta_after': 1.0, 'gap_before': 1.0, 'gap_after': 1.0, 'moved_toward_theirs': False,
-                           'closes_gap': False}]}
+                           'closes_gap': False, 'verdict_after': 'TENSION'}]}
         c['reruns'] = [dict(rr, id=f'R{i}') for i in range(1, 5)]
         self.assertTrue(LT.schema_problems(c, 'comparison'))
 

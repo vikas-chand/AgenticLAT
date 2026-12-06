@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "LATENT literature step: the comparison of one frozen run with published results",
-  "description": "Written by the coding agent at the COMPARE phase of skills/latent-literature/SKILL.md, as <run>/literature/comparison.json: step 9 of the Two_Breaks harness (QC, literature verdict, assembly), scored by the reconciliation rules of SpectralFitting.md section G (items 37-39), adapted to the LAT. P1: a card per compared source (episode and intervals, instrument and event class, energy range, binning, statistic, confidence-level convention, model menu, best model per interval), each entry with a page, section or circular quote, else PENDING; and each published number with its quote. P2: the interval-overlap table (P2.intervals; the overlaps are computed by the code), the comparable subset and its normalisation map (from the items); L1 a trigger is not an episode; L2 compare per camp. P3: AGREE / TENSION / INCOMPARABLE against a stated tolerance, with numbers and by eye (the report draws the figure; L10); PENDING when P1 is PENDING. P4: reconciled by explanation and by at most three capped DIAGNOSTIC reruns (PI, 6 Dec 2026), each a new run folder with exactly one request change toward the paper's setup (band, windows, event class or T0), never touching the frozen run; L7 rule out our own railing first. P5: EXPLAINED(choice) / GENUINE-DISAGREEMENT(evidence) / UNRESOLVED, the better-supported result, the domain of each, the discriminating data. P6: the lesson with attribution, trigger condition and verification hook. `bin/agenticlat assemble-report --stage literature` validates the file against this schema and recomputes what code can check. Sign convention of every difference: delta = literature - ours.",
+  "description": "Written by the coding agent at the COMPARE phase of skills/latent-literature/SKILL.md, as <run>/literature/comparison.json: step 9 of the Two_Breaks harness (QC, literature verdict, assembly), scored by the reconciliation rules of SpectralFitting.md section G (items 37-39), adapted to the LAT. P1: a card per compared source (episode and intervals, instrument and event class, energy range, binning, statistic, confidence-level convention, model menu, best model per interval), each entry with a page, section or circular quote, else PENDING; and each published number with its quote. P2: the interval-overlap table (P2.intervals; the overlaps are computed by the code), the comparable subset and its normalisation map (from the items); L1 a trigger is not an episode; L2 compare per camp. P3: AGREE / TENSION / INCOMPARABLE against a stated tolerance, with numbers and by eye (the report draws the figure; L10); PENDING when P1 is PENDING. P4: reconciled by explanation and by at most three capped DIAGNOSTIC reruns per burst (PI, 6 Dec 2026), each a new run folder with exactly one request change toward the paper's setup (band, windows, event class or T0), never touching the frozen run: for a TENSION (L7: rule out our own railing first), or ONE windows rerun with the paper's interval for an item INCOMPARABLE only because of its interval (alignment.interval_only). Scoring (PI, 6 Dec 2026), derived by the code from the frozen label and the source: BLIND for a BLIND_FROZEN run; REPRODUCTION for a CATALOG_WINDOWS run, whose items must be window quantities of the LAT GRB catalog (FERMILGRB like_* columns), kept apart from blind comparisons; NOT-BLIND and PRIOR for the other labels. P5: EXPLAINED(choice) / GENUINE-DISAGREEMENT(evidence) / UNRESOLVED, the better-supported result, the domain of each, the discriminating data. P6: the lesson with attribution, trigger condition and verification hook. `bin/agenticlat assemble-report --stage literature` validates the file against this schema and recomputes what code can check. Sign convention of every difference: delta = literature - ours.",
   "type": "object",
   "required": [
     "schema",
@@ -613,6 +613,10 @@
                 }
               },
               "additionalProperties": false
+            },
+            "interval_only": {
+              "type": "boolean",
+              "description": "true when the interval is the only convention that differs (L1): the item may get ONE windows rerun with the paper's interval"
             }
           },
           "additionalProperties": false
@@ -904,7 +908,11 @@
               "type": "string"
             },
             "status": {
-              "const": "PROPOSED: awaits the PI"
+              "enum": [
+                "PROPOSED: awaits the PI",
+                "ACCEPTED by the PI",
+                "REJECTED by the PI"
+              ]
             }
           },
           "additionalProperties": false
@@ -1086,7 +1094,8 @@
               "gap_before",
               "gap_after",
               "moved_toward_theirs",
-              "closes_gap"
+              "closes_gap",
+              "verdict_after"
             ],
             "properties": {
               "item": {
@@ -1134,18 +1143,32 @@
                 ]
               },
               "gap_before": {
-                "type": "number",
-                "description": "|delta| in units of the tolerance threshold, frozen run"
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "|delta| in units of the tolerance threshold, frozen run; null for an item INCOMPARABLE by its interval"
               },
               "gap_after": {
                 "type": "number",
                 "description": "the same with the diagnostic run's value"
               },
               "moved_toward_theirs": {
-                "type": "boolean"
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "null when there is no frozen gap (interval rerun)"
               },
               "closes_gap": {
                 "type": "boolean"
+              },
+              "verdict_after": {
+                "enum": [
+                  "AGREE",
+                  "TENSION"
+                ],
+                "description": "the diagnostic verdict with the rerun's value; the item's own P3 stays the frozen run's"
               }
             },
             "additionalProperties": false

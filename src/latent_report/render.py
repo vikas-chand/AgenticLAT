@@ -1022,7 +1022,12 @@ def sec_literature(p, rec):
         f'{lnum(col.get("cap_minutes"))}' + (', and the cap stopped the collection' if col.get('cap_hit') else '')
         + f'; {len(srows)} sources were listed and {n_used} used for comparison (Table~\\ref{{tab:litsources}}). '
         f'{texu(V(p, "comparer"))} compared {V(p, "n_items")} quantities (Table~\\ref{{tab:litcompare}}): '
-        f'{cnt or "none"}. Default tolerance: {ltol(tol)} ({texu(tol.get("why", ""))}). Every difference is '
+        f'{cnt or "none"}. Scoring: '
+        + '; '.join(f'{tex(k)} ' + ', '.join(f'{n} {tex(v)}' for v, n in sorted(d.items()))
+                    for k, d in sorted((V(p, 'scoring') or {}).items()))
+        + (' (a REPRODUCTION item tests the reproduction of the catalog analysis and is kept apart from blind '
+           'comparisons)' if 'REPRODUCTION' in (V(p, 'scoring') or {}) else '')
+        + f'. Default tolerance: {ltol(tol)} ({texu(tol.get("why", ""))}). Every difference is '
         r'published minus ours; $\sigma_\mathrm{c}$ combines the two errors in quadrature, each on the side facing '
         r'the other value, and $r_\mathrm{c}$ the two radii. Differences are reconciled by explanation and, at most, '
         r'capped diagnostic reruns, which never replace the frozen run.')
@@ -1095,7 +1100,8 @@ def sec_literature(p, rec):
             lit_cell += r' \newline aligned: ' + lval(a['literature_aligned'])
         rows.append([tex(r['id']), texu(r['quantity']), lval(r['ours']), lit_cell, tex(a['status'].lower().replace('-', ' ')),
                      r'\textbf{' + tex(p3['verdict']) + '}' + (r' \newline ' + lmetric(p3) if p3.get('metric') else '')
-                     + (r' \newline tol.\ ' + ltol(p3.get('tolerance')) if p3.get('tolerance') else ''),
+                     + (r' \newline tol.\ ' + ltol(p3.get('tolerance')) if p3.get('tolerance') else '')
+                     + r' \newline \textit{' + tex(r.get('scoring', '').lower()) + '}',
                      tex(p5['verdict']) + ('' if p5['better_supported'] == 'n/a' else
                                            r' \newline better: ' + tex(p5['better_supported'])),
                      tex(p6['attribution']) + (f' ({tex(p6["lesson_id"])})' if p6.get('lesson_id') else '')])
@@ -1160,12 +1166,15 @@ def sec_literature(p, rec):
             for res in x['results']:
                 rows.append([tex(x['id']), tex(x['kind']) + ': ' + texu(x['change']), tex(res['item']), lval(res),
                              f'{lnum(res["gap_before"])} $\\to$ {lnum(res["gap_after"])}',
-                             yesno(res['moved_toward_theirs']), yesno(res['closes_gap'])])
-        out.append(longtable(r'@{}l L{0.3\linewidth} l L{0.18\linewidth} l l l@{}',
-                             ['Rerun', 'One request change', 'Item', 'Value after', 'Gap', 'Toward', 'Closes'], rows,
+                             yesno(res['moved_toward_theirs']), yesno(res['closes_gap']), tex(res['verdict_after'])])
+        out.append(longtable(r'@{}l L{0.27\linewidth} l L{0.16\linewidth} l l l l@{}',
+                             ['Rerun', 'One request change', 'Item', 'Value after', 'Gap', 'Toward', 'Closes',
+                              'Verdict'], rows,
                              'Capped diagnostic reruns (P4; labelled DIAGNOSTIC, each a new run folder with one '
-                             'request change toward the published setup; the frozen run is unchanged). Gap: the '
-                             'difference in units of the tolerance threshold, frozen run then rerun.', 'tab:litreruns',
+                             'request change toward the published setup, for a tension or for an item incomparable '
+                             'only by its interval; the frozen run and its verdicts are unchanged). Gap: the '
+                             'difference in units of the tolerance threshold, frozen run (none for an interval rerun) '
+                             'then rerun; Verdict: the diagnostic verdict with the rerun\'s value.', 'tab:litreruns',
                              size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
     out.append(prose(p, 'reading'))
     for r in irows:

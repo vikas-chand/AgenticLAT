@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """COLLECT of the literature step (skills/latent-literature/SKILL.md, Phase 2): list the sources, extract nothing.
 
-A thin driver over the PI's existing tools of the Two_Breaks harness, imported, not copied:
-  dev/ads_sweep.py     the ADS token lookup, the known-bibcode probe and the full-text query of each identity form
-  dev/gcn_identity.py  the GCN archive search with its known-positive recipe check (G3, G5)
-plus the local 2FLGC row (data/catalog/fermilgrb.csv) and the HEASARC description of its columns. It writes:
+A thin driver over the PI's existing tools of the Two_Breaks harness, imported from their byte copies in
+scripts/vendor/two_breaks/ (source and MD5 in each header; --tools points at another copy, e.g. the live dev/):
+  ads_sweep.py     the ADS token lookup, the known-bibcode probe and the full-text query of each identity form
+  gcn_identity.py  the GCN archive search with its known-positive recipe check (G3, G5)
+plus the local row of the LAT GRB catalog (FERMILGRB: the HEASARC table, the 2FLGC analysis supplemented with later
+bursts; data/catalog/fermilgrb.csv) and the HEASARC description of its columns. It writes:
   <run>/literature/collect/collect_log.json  every query with its hit count and first hit (LiteratureHarvest rule 5)
-  <run>/literature/evidence/                 ADS abstracts, LAT circular bodies, the 2FLGC row, verbatim
+  <run>/literature/evidence/                 ADS abstracts, LAT circular bodies, the FERMILGRB row, verbatim
   <run>/literature/sources.draft.json        sources.json with the channels filled in and every candidate listed
                                              with use "context"; the agent curates it into sources.json
 Identity forms (rule 2): the GRB name, the GBM trigger name, the bare fraction of day, the trigger number and the
-dotted form. Standard library only besides the two Two_Breaks modules. The ADS token (ADS_DEV_KEY in the environment
+dotted form. Standard library only. The ADS token (ADS_DEV_KEY in the environment
 or the repository's .env) is never printed.
 
-  python3 -I scripts/literature_collect.py --out runs/<run> [--two-breaks <Two_Breaks repo>] [--cap 10]
+  python3 -I scripts/literature_collect.py --out runs/<run> [--tools <dir with the two modules>] [--cap 10]
 """
 import argparse
 import csv
@@ -82,7 +84,8 @@ def save(evdir, fname, text):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True, help='the frozen run folder')
-    ap.add_argument('--two-breaks', default=str(Path.home() / 'Desktop/Projects/SingleRest/Two_Breaks'))
+    ap.add_argument('--tools', default=str(REPO / 'scripts' / 'vendor' / 'two_breaks'),
+                    help='folder holding ads_sweep.py and gcn_identity.py (default: the vendored byte copies)')
     ap.add_argument('--cap', type=float, default=10.0, help='minutes; the driver stops starting channels after it')
     ap.add_argument('--rows', type=int, default=50)
     a = ap.parse_args(argv)
@@ -97,7 +100,9 @@ def main(argv=None):
     short = name.split()[-1]
     forms = forms_of(name, trig, met)
     print(f'collect: {name} ({trig or "no GBM trigger name"}, MET {met:.3f}); forms {forms}')
-    sys.path.insert(0, str(Path(a.two_breaks) / 'dev'))
+    sys.path.insert(0, str(Path(a.tools)))
+    tools = {n: hashlib.md5((Path(a.tools) / n).read_bytes()).hexdigest()[:12] for n in ('ads_sweep.py', 'gcn_identity.py')
+             if (Path(a.tools) / n).is_file()}
     log, channels, sources = {'forms': forms, 'queries': []}, [], []
 
     def over_cap():
@@ -109,7 +114,7 @@ def main(argv=None):
         kw.setdefault('year', None)
         sources.append({'id': f'S{len(sources) + 1:02d}', **kw})
 
-    # ---- channel: the 2FLGC row (local), with the HEASARC description of its columns
+    # ---- channel: the LAT GRB catalog row (FERMILGRB, local), with the HEASARC description of its columns
     row = None
     if CATALOG.is_file() and trig:
         with open(CATALOG) as f:
@@ -122,19 +127,19 @@ def main(argv=None):
                 + ('' if row else f'; the burst (MET {met:.0f}) is not a member: compare its date with the range'))
         ev = []
         if row:
-            ev.append(dict(save(evdir, '2FLGC_row.json', json.dumps(row, indent=1) + '\n'),
-                           what='the 2FLGC row (HEASARC fermilgrb, local copy data/catalog/fermilgrb.csv)'))
+            ev.append(dict(save(evdir, 'FERMILGRB_row.json', json.dumps(row, indent=1) + '\n'),
+                           what='the LAT GRB catalog row (HEASARC FERMILGRB, local copy data/catalog/fermilgrb.csv)'))
             try:
                 page = get(FIELDS_URL, raw=True)
                 text = html.unescape(re.sub(r'<[^>]+>', ' ', page))
                 text = re.sub(r'[ \t]+', ' ', text)
                 text = '\n'.join(l.strip() for l in text.splitlines() if l.strip())
-                ev.append(dict(save(evdir, '2FLGC_fields.txt', f'SOURCE: {FIELDS_URL}\nFETCHED: {utc()}\n\n{text}\n'),
+                ev.append(dict(save(evdir, 'FERMILGRB_fields.txt', f'SOURCE: {FIELDS_URL}\nFETCHED: {utc()}\n\n{text}\n'),
                                what='HEASARC description of the fermilgrb columns (units, definitions)'))
             except Exception as exc:                       # the row stays usable; its column meanings are PENDING
                 note += f'; column description not fetched ({type(exc).__name__})'
-            add_source(label='2FLGC', kind='catalog', bibcode='2019ApJ...878...52A', gcn=None,
-                       title='The Second Fermi Large Area Telescope Gamma-Ray Burst Catalog (HEASARC fermilgrb row)',
+            add_source(label='LAT GRB catalog (FERMILGRB)', kind='catalog', bibcode='2019ApJ...878...52A', gcn=None,
+                       title='LAT GRB catalog, HEASARC FERMILGRB row (the 2FLGC analysis, supplemented with later bursts)',
                        authors='Ajello, M. et al.', year=2019,
                        match=f'row name GRB{trig[2:]}, gcn_name {row["gcn_name"]}, trigger_met {row["trigger_met"]}',
                        measures=['LAT windows, TS, photon index, fluxes, onset and duration, highest-energy photon, '
@@ -198,7 +203,7 @@ def main(argv=None):
                        match=f'title or abstract names {name} and the LAT (ADS abstract)', measures=[],
                        use='context', evidence=[dict(ev, what='ADS abstract')])
         channels.append({'channel': 'ads', 'status': 'RUN', 'probe': probe, 'queries': qs,
-                         'note': f'{len(seen)} distinct works from the targeted queries ({n_gcn_ads} GCN circulars '
+                         'note': f'tools {tools}; {len(seen)} distinct works from the targeted queries ({n_gcn_ads} GCN circulars '
                                  'indexed by ADS); listed: refereed papers and e-prints whose title or abstract names '
                                  'the burst and the LAT'})
         log['queries'] += qs

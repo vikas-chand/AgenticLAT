@@ -20,3 +20,11 @@ Planned work after the version described in the paper, in the order the PI set (
 ## 3. Evaluation and governance
 - Human scoring of the agent behaviour pilot; repeated passes per host for a reliability estimate.
 - Repository governance for outside contributions (pull-request review, protection against automated contributions).
+
+## Before the public release (checklist)
+- Vendored tools of the PI's Two_Breaks harness used by the literature step (PI, 6 Dec 2026): `ads_sweep.py` and
+  `gcn_identity.py` are byte copies in `scripts/vendor/two_breaks/` (copied 6 Dec 2026; source and MD5 in each header,
+  checked by `tests/test_literature.py`; no string of `notes/release_forbidden.txt`). At release: compare the MD5s with
+  the PI's current copies, settle their attribution and licence, and add the literature step's files
+  (`skills/latent-literature/`, `scripts/literature_collect.py`, `scripts/vendor/`, `schemas/literature_*.schema.json`)
+  to the approved file list of the public repository.

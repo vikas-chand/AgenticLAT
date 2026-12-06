@@ -35,18 +35,20 @@ D1 = ("blind-prediction scoring MUST accept only BLIND_FROZEN. ARCHIVAL_POSTFIT 
       "production run (allowed as prior, disclosed). NONBLIND_CONTAMINATED = this burst's own new fit values were "
       "visible at freeze time")
 RULE = (D1 + ". LATENT: the frozen result is a finished, verified run. BLIND_FROZEN = its request let the engine "
-        "choose the windows and thresholds (windows auto). CATALOG_WINDOWS = the run used the LAT GRB catalog's "
-        "windows and thresholds, so it is not blind with respect to 2FLGC: agreement with the catalog in those windows "
-        "is a reproduction check, not an independent measurement. A mislabelled frozen file is never edited: a dated "
-        "sidecar literature/P0_status_<UTC>.json carries the corrected label.")
+        "choose the windows and thresholds (windows auto). CATALOG_WINDOWS = the run used the windows and thresholds "
+        "of the LAT GRB catalog (FERMILGRB), so it is not blind with respect to the catalog: its comparison holds the "
+        "catalog's window quantities only and is scored as a REPRODUCTION check, kept apart from blind comparisons. A "
+        "mislabelled frozen file is never edited: a dated sidecar literature/P0_status_<UTC>.json carries the corrected "
+        "label.")
 MEANING = {
     'BLIND_FROZEN': 'the engine chose the windows and thresholds itself, so no published value of this burst entered '
                     'the request',
     'ARCHIVAL_POSTFIT': 'the frozen run is a previous production run; it counts as a prior, not as a blind result',
     'NONBLIND_CONTAMINATED': 'published choices for this burst entered the request, so agreement with their source is '
                              'not independent evidence',
-    'CATALOG_WINDOWS': "the run used the LAT GRB catalog's windows and thresholds, so agreement with the catalog in "
-                       'those windows tests the reproduction of the catalog analysis, not an independent measurement',
+    'CATALOG_WINDOWS': 'the run used the windows and thresholds of the LAT GRB catalog (FERMILGRB), so agreement '
+                       'with the catalog in those windows tests the reproduction of the catalog analysis (scored as '
+                       'REPRODUCTION, apart from blind comparisons), not an independent measurement',
 }
 LOWER = ('ARCHIVAL_POSTFIT', 'NONBLIND_CONTAMINATED')     # labels --label may set (it never raises a label)
 CATALOGUE = REPO / 'notes' / 'CAT231_LESSONS.md'
@@ -56,6 +58,11 @@ RERUN_KEYS = {'band': ('analysis/emin_mev', 'analysis/emax_mev'),
               'windows': ('analysis/windows', 'analysis/binning'),
               'event_class': ('analysis/irf_key', 'analysis/evclass', 'analysis/evtype'),
               'T0': ('event/t0_met', 'event/t0_source', 'evolution/t0_met', 'evolution/t0_source')}
+# Scoring class of an item (PI, 6 Dec 2026), from the frozen label and the kind of the source compared.
+SCORING = {'BLIND_FROZEN': 'BLIND', 'CATALOG_WINDOWS': 'REPRODUCTION', 'NONBLIND_CONTAMINATED': 'NOT-BLIND',
+           'ARCHIVAL_POSTFIT': 'PRIOR'}
+# A window quantity of the LAT GRB catalog: a likelihood column of the FERMILGRB row (GBM, LAT, BEST, extended window).
+WINDOW_COLUMN = re.compile(r'"like_(gbm|lat|best|ext)_')
 CARD = ('episode', 'intervals', 'instrument', 'energy_range', 'binning', 'statistic', 'cl_convention', 'model_menu',
         'best_model')
 
@@ -281,6 +288,17 @@ def effective_label(root, p0):
     return label, src
 
 
+def is_window_quantity(it, sources):
+    """Is the published side a window quantity of the LAT GRB catalog (a like_* column of the FERMILGRB row)?"""
+    s = sources.get(it['literature']['source_id']) or {}
+    return s.get('kind') == 'catalog' and bool(WINDOW_COLUMN.search(it['literature'].get('quote') or ''))
+
+
+def scoring(label, it, sources):
+    """BLIND, REPRODUCTION, NOT-BLIND or PRIOR (PI, 6 Dec 2026): a CATALOG_WINDOWS run reproduces the catalog."""
+    return SCORING.get(label, 'NOT-BLIND')
+
+
 def flatten(d, prefix=''):
     out = {}
     if isinstance(d, dict):
@@ -473,7 +491,7 @@ def freeze(root, notes=(), label=None):
 
 
 # ------------------------------------------------------------------------------------------------ check
-def check_item(root, it, sources, lessons, intervals, camps):
+def check_item(root, it, sources, lessons, intervals, camps, label='BLIND_FROZEN'):
     q, bad, notes = it['id'], [], []
     o, lit, a, p3, p4, p5, p6 = (it[k] for k in ('ours', 'literature', 'alignment', 'P3', 'P4', 'P5', 'P6'))
     bad += value_problems(root, o['value'], o['source'], f'{q}: ours')
@@ -514,6 +532,17 @@ def check_item(root, it, sources, lessons, intervals, camps):
                        'not an episode; normalise or call it INCOMPARABLE)')
     if camps and lit.get('camp') not in camps:
         bad.append(f'{q}: literature camp {lit.get("camp")!r} is not one of the P2 camps (L2)')
+    # scoring (PI, 6 Dec 2026): catalog window quantities belong to the catalog-window run, all else to the auto run
+    win = is_window_quantity(it, sources)
+    if label == 'CATALOG_WINDOWS' and not win:
+        bad.append(f'{q}: a CATALOG_WINDOWS run compares only window quantities of the LAT GRB catalog (FERMILGRB '
+                   'like_* columns, scored as REPRODUCTION); compare this one in the burst\'s auto run')
+    if label != 'CATALOG_WINDOWS' and win and p3['verdict'] in ('AGREE', 'TENSION'):
+        bad.append(f'{q}: a window quantity of the LAT GRB catalog is compared in the burst\'s catalog-window run '
+                   '(REPRODUCTION); here it can only be INCOMPARABLE, pointing there')
+    if a.get('interval_only') and not (a['status'] == 'NOT-ALIGNABLE' and p3['verdict'] == 'INCOMPARABLE'
+                                       and io in intervals and il in intervals):
+        bad.append(f'{q}: interval_only needs alignment NOT-ALIGNABLE, P3 INCOMPARABLE and both P2 intervals')
     # P3: the metric and the verdict follow from the numbers and the tolerance
     if p3['verdict'] in ('AGREE', 'TENSION'):
         if not (p3.get('tolerance') and p3.get('metric')):
@@ -596,26 +625,33 @@ def check_rerun(root, rr, items, frozen_req):
             continue
         bad += value_problems(folder, res['value'], res['source'], f'{r}/{res["item"]}: value')
         tol = it['P3'].get('tolerance')
-        if not tol or it['P3']['verdict'] not in ('AGREE', 'TENSION'):
-            bad.append(f'{r}/{res["item"]}: a rerun can only test an item with a P3 verdict and a tolerance')
+        interval = it['P3']['verdict'] == 'INCOMPARABLE' and it['alignment'].get('interval_only')
+        if not tol or not (it['P3']['verdict'] == 'TENSION' or interval):
+            bad.append(f'{r}/{res["item"]}: a rerun tests a TENSION, or an item INCOMPARABLE only by its interval '
+                       '(interval_only), and needs the item\'s tolerance')
             continue
+        if interval and rr['kind'] != 'windows':
+            bad.append(f'{r}/{res["item"]}: an interval rerun changes the windows to the paper\'s interval, not the '
+                       f'{rr["kind"]}')
         lit = published_side(it)
         after = dict(it['ours'], value=res['value'], err=res.get('err'), err_minus=res.get('err_minus'),
                      err_plus=res.get('err_plus'))
-        m0, v0, e0 = p3_metric(it['ours'], lit, tol)
         m1, v1, e1 = p3_metric(after, lit, tol)
-        if e0 or e1 or gap(m0, tol) is None:
+        m0, v0, e0 = (None, None, None) if interval else p3_metric(it['ours'], lit, tol)
+        if e0 or e1 or gap(m1, tol) is None or (m0 is not None and gap(m0, tol) is None):
             bad.append(f'{r}/{res["item"]}: the gap cannot be computed ({e0 or e1 or "a limit has no gap"})')
             continue
-        want = {'delta_before': m0.get('delta'), 'delta_after': m1.get('delta'), 'gap_before': gap(m0, tol),
-                'gap_after': gap(m1, tol), 'moved_toward_theirs': gap(m1, tol) < gap(m0, tol),
-                'closes_gap': v0 == 'TENSION' and v1 == 'AGREE'}
+        g0 = None if interval else gap(m0, tol)
+        want = {'delta_before': None if interval else m0.get('delta'), 'delta_after': m1.get('delta'),
+                'gap_before': g0, 'gap_after': gap(m1, tol),
+                'moved_toward_theirs': None if interval else gap(m1, tol) < g0,
+                'closes_gap': v1 == 'AGREE' and (interval or v0 == 'TENSION'), 'verdict_after': v1}
         notes.append(f'{r}/{res["item"]}: recomputed ' + ', '.join(
             f'{k}={v:.4g}' if isinstance(v, float) else f'{k}={v}' for k, v in want.items()))
         for k, v in want.items():
             w = res.get(k)
-            ok = (w is v) if isinstance(v, bool) else (v is None and w is None) or (
-                is_num(w) and v is not None and same_number(w, v))
+            ok = (w is v) if isinstance(v, bool) or v is None else (w == v) if isinstance(v, str) else (
+                is_num(w) and same_number(w, v))
             if not ok:
                 bad.append(f'{r}/{res["item"]}: {k}={w!r} is not the recomputed {v!r} rounded as written')
     return bad, notes
@@ -747,7 +783,7 @@ def check(root):
                 bad.append(f'refit_proposals: {q} is not an item')
     items = {it['id']: it for it in cmp_['items']}
     for it in cmp_['items']:
-        b, n = check_item(root, it, sources, lessons, intervals, camps)
+        b, n = check_item(root, it, sources, lessons, intervals, camps, label)
         bad += b
         notes += n
         for r in it['P4']['reruns']:
@@ -761,6 +797,14 @@ def check(root):
     rids = [rr['id'] for rr in cmp_['reruns']]
     for r in sorted({r for r in rids if rids.count(r) > 1}):
         bad.append(f'reruns: duplicate id {r}')
+    for it in cmp_['items']:
+        if it['alignment'].get('interval_only') and len(it['P4']['reruns']) > 1:
+            bad.append(f'{it["id"]}: an item INCOMPARABLE by its interval gets ONE diagnostic rerun at most')
+    cls = {}
+    for it in cmp_['items']:
+        k = scoring(label, it, sources)
+        cls[k] = cls.get(k, 0) + 1
+    notes.append('scoring: ' + ', '.join(f'{v} {k}' for k, v in sorted(cls.items())))
     for rr in cmp_['reruns']:
         for q in rr['items']:
             if q not in items or rr['id'] not in items[q]['P4']['reruns']:
@@ -890,10 +934,17 @@ def part(root):
               'arxiv': s.get('arxiv'), 'title': s['title'], 'use': s['use'], 'measures': s['measures'],
               'match': s['match']} for s in src['sources']]
     irows = []
+    srcmap = {s['id']: s for s in src['sources']}
     for it in cmp_['items']:
         row = {k: it[k] for k in ('id', 'quantity', 'ours', 'literature', 'alignment', 'P3', 'P4', 'P5', 'P6')}
         row['source_label'] = labels.get(it['literature']['source_id'], it['literature']['source_id'])
+        row['scoring'] = scoring(label, it, srcmap)
         irows.append(row)
+    sc = {}
+    for r_ in irows:
+        sc.setdefault(r_['scoring'], {}).setdefault(r_['P3']['verdict'], 0)
+        sc[r_['scoring']][r_['P3']['verdict']] += 1
+    values['scoring'] = S(sc, f'{CF}#items (scoring class from {label_src} and the source kind; PI, 6 Dec 2026)')
     crows = [dict(rec, label=labels.get(rec['source_id'], rec['source_id'])) for rec in cmp_['P1_records']]
     tables = [
         {'id': 'litsources', 'caption': 'Sources listed at the collection', 'source': f'{SF}#sources',

@@ -59,7 +59,7 @@
         "required": ["id", "label", "kind", "bibcode", "gcn", "title", "match", "measures", "use", "evidence"],
         "properties": {
           "id": {"type": "string", "pattern": "^S\\d{2,3}$"},
-          "label": {"type": "string", "minLength": 3, "description": "short citation label for tables: Ackermann et al. 2014, GCN 14473, 2FLGC"},
+          "label": {"type": "string", "minLength": 3, "description": "short citation label for tables: Ackermann et al. 2014, GCN 14473, LAT GRB catalog (FERMILGRB)"},
           "kind": {"enum": ["refereed", "eprint", "gcn", "catalog", "other"]},
           "bibcode": {"type": ["string", "null"]},
           "gcn": {"type": ["integer", "null"], "description": "GCN circular number"},
