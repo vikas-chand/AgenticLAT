@@ -1297,10 +1297,9 @@ requested position lies outside the 90\% radius and the radius predicts there a 
 observed one (or more than 3, if the observed drop is smaller). It flagged none of the 24 runs in which
 \sw{gtfindsrc} moved from the requested position; in the other five, all with catalogue positions, \sw{gtfindsrc}
 stayed there, so the check holds trivially. The check is one-sided: an observed drop larger than predicted, as for
-GRB~190114C, does not flag the radius.}
+GRB~190114C, does not flag the radius.} Coverage against precise counterparts remains untested.
 % src: runs/pilot_v10/localization_consistency.json (29 rows; offset_deg 0 in runs/v10/bn180720598_catalog and
-% runs/pilot_v10/bn{090510016,130427324,140402007,180720598}_catalog; all 29 parabolic at factor 3) Coverage against precise counterparts remains
-untested.
+% runs/pilot_v10/bn{090510016,130427324,140402007,180720598}_catalog; all 29 parabolic at factor 3)
 % src: Section 7.3 sources (v12 numbering; Sect. 5.3 here); runs/v10/bn190114873_catalog_limb/summary.json (offset
 % 0.107, r90 0.065, radius_source gtfindsrc, radius_reliable true); src/agenticlat/localize.py at 082c1ae (gtfindsrc
 % from the request position, one search; radius from the tool's paraboloid fit);
