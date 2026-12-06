@@ -678,13 +678,13 @@ code gave identical results to the last printed digit, from TS (3499.47) to the 
 \chg{\citet{2026arXiv261123334B} describes properties that make AI-assisted numerical work trustworthy, among
 them containment, decomposition, verification, observability, reproducibility, falsifiability, enforcement and
 replayability, and grades such work by provenance, reproducibility, openness, oversight and falsifiability
-(PROOF). LATENT shares most of these: runs write only into their own folders, each step requires the previous one,
-\sw{verify} re-hashes every product, the engine gives identical results on repeated runs, planted faults test the
-checks, executable checks enforce the skill files, and the code and agent instructions are public. Because LATENT
-runs a fixed analysis rather than writing new code, it adds four safeguards: the deterministic engine computes
-every reported number, the data check refuses requests inconsistent with the data, the Stop hook sends the coding
-agent back once to run \sw{verify} when it quotes numbers from a run it has neither made nor verified, and a bounded run sets aside a failed step and reports it to the
-researcher with a request for action.}
+(PROOF). LATENT adopts most of these elements: runs write only into their own folders, prerequisites govern their steps,
+\sw{verify} re-hashes the products bound to a run, repeated analyses test reproducibility, planted faults exercise the
+checks, executable checks enforce part of the skill files, and the code and agent instructions are public. Because
+LATENT runs a fixed analysis rather than writing new code, it adds four safeguards: the deterministic engine computes
+the numerical products, the data check refuses requests inconsistent with the data, the Stop hook sends the coding
+agent back once to run \sw{verify} when it quotes numbers from a run it has neither made nor verified, and a bounded
+run sets aside a failed step and reports it to the researcher with a request for action.}
 % src: Barnes 2026, arXiv:2611.23334 (local PDF ~/Downloads/Barnes_2026_arXiv2611.23334.pdf), Sect. 3 'The PROOF
 % Ladder': Levels 1 Self-Consistent (git, input data declared, unit tests pass, sign-off), 2 Published, 3
 % Reproducible, 4 Traceable, 5 Regenerated, 6 Attested; LATENT mapping: PI decision 5 Dec 2026
@@ -927,18 +927,18 @@ its null rate.
 % src: runs/v10/GRB260226A_auto/summary.json, runs/v10/Banerjee_bins/summary.json, runs/v10/GRB260226A_bb/summary.json
 % (soft_component: p_value_trials 9.999e-05; false_flag_rate_at_null 0.1681, 0.0411, 0.0003)
 
-\paragraph{Spectral curvature.} \chg{We calibrated $\mathrm{TS}_\mathrm{curv}$ for the integrated GRB~260226A spectrum
-with \sw{gtobssim}, simulating 100 data sets under each of two power-law nulls built from the run's 24 bins and the
-actual pointing: one with a steady index and one with the measured index evolution. The simulations include energy
-dispersion, draw the background from all events weighted by $1-P$, and harden the generated indices by 0.15 to offset
-the softening of the fitted indices (Appendix~\ref{sup:index}). No simulated set reached the observed
-$\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff} under either null, a conditional Monte Carlo tail estimate of
-$p\approx0.01$, the smallest resolvable with 100 simulations (95\% upper bound 0.03 on the simulated exceedance
-probability). \sw{BrokenPowerLaw2} reached its observed value of
-4.4 in 14 of 96 converged simulations with a steady index and in 62 of 97 with an evolving index, but almost all of
-these harden above the break, the curvature that index evolution produces. Only one simulation, under the steady
-null, reached the observed value while softening as the data do, and none under the evolving null.
-The cutoff remains a preference rather than a detection, and it lies below the $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
+\paragraph{Spectral curvature.} \chg{To examine the integrated GRB~260226A spectrum, we simulated 100 data sets with \sw{gtobssim} under each of two
+power-law nulls constructed from the run's 24 bins and the actual pointing, one with a steady index and the other with
+the measured index evolution. The simulations include energy dispersion and draw the background from all events
+weighted by $1-P$. We harden the generated indices by 0.15 to offset the softening of the fitted indices in the tested
+configuration (Appendix~\ref{sup:index}). Under either null, no simulated set reached the observed
+$\mathrm{TS}_\mathrm{curv}=4.1$ of \sw{PLSuperExpCutoff}: the plus-one conditional tail estimate is $p\approx0.01$, the
+smallest resolvable with 100 simulations (95\% upper bound 0.03). For \sw{BrokenPowerLaw2}, 14 of 96 converged
+simulations with a steady index and 62 of 97 with an evolving index reached the observed value of 4.4. Almost all of
+these spectra harden above the break, as expected for intrinsic mixtures of power laws with evolving indices; only
+one, under the steady null, softens as the observed spectrum does. Thus the simulations seldom reproduce curvature in
+the observed direction under these nulls. The cutoff remains a preference, not a detection, and falls below the
+$\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
 % v13 restructure: paragraph replaced by the PI's wording of 5 Dec on the round-3 simulations (calibrated preference)
 % PI 5 Dec (later): BPL sentence corrected: simulated BPLs reaching TS_curv >= 4.42 that also soften above the break
 % (Index2 < Index1, as observed -3.09 -> -3.79): steady 1 of 14, evolving 0 of 62 (models.BPL.parameters in sim_*.json;
@@ -1288,13 +1288,13 @@ asymptotic likelihood-ratio intervals remains untested. We have not tested upper
 % src: notes/REVIEW_20261129_adjudication.md (answer g: 625.0 s and 6029.0 s photons, 5400-s gap, TL1 625.02 s);
 % runs/pilot_v10/compare/catalog_tl0_tl1.ecsv and runs/pilot_v10/bn*_auto/report/photons.ecsv (090510, 160625B, 180720B)
 
-\chg{The curvature calibration rests on 100 simulations per null for a single window of one burst.} The fits omit energy dispersion, and in the tested
-simulations the fitted indices were about 0.15 softer than generated; we apply no correction. The
-soft-spectrum screen yields candidates at a conditional null rate that depends on the bins, not detections
-of physical components. \chg{Localization starts once at the input position and takes statistical radii from
+\chg{The curvature simulations use 100 realizations per null for a single window of one burst.} The fits omit energy
+dispersion; in the tested configurations they return indices about 0.15 softer than generated, and we apply no
+general correction. The soft-spectrum screen selects candidates at a bin-dependent conditional null rate rather than
+detecting physical components. \chg{Localization starts once at the input position and takes statistical radii from
 the paraboloid fit of \sw{gtfindsrc}, without special handling near the celestial poles. Our check flags a radius only when the
 requested position lies outside the 90\% radius and the radius predicts there a TS drop more than three times the
-observed one (or more than 3, if the observed drop is smaller). It flagged none of the 24 runs in which
+observed one (or more than 3 when the observed drop is below 1). It flagged none of the 24 runs in which
 \sw{gtfindsrc} moved from the requested position; in the other five, all with catalog positions, \sw{gtfindsrc}
 stayed there, so the check holds trivially. The check is one-sided: an observed drop larger than predicted, as for
 GRB~190114C, does not flag the radius.} Coverage against precise counterparts remains untested.
