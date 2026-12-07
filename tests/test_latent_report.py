@@ -510,3 +510,26 @@ class TestSignature(StampCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestCheckoutPath(unittest.TestCase):
+    """A run made in another checkout (e.g. a cluster) and copied here: recorded paths outside the run folder map to
+    the same relative path under this checkout (7 Dec 2026, campaign lesson: cluster runs could not be frozen)."""
+
+    def test_maps_cluster_paths_to_this_checkout(self):
+        import json as _json
+        import tempfile as _tf
+        from latent_report.reader import Run
+        with _tf.TemporaryDirectory() as tmp:
+            tmp = str(Path(tmp).resolve())                       # macOS: /var is /private/var
+            here = Path(tmp) / 'repo' / 'runs' / 'batch' / 'bnX_auto'
+            here.mkdir(parents=True)
+            (here / 'summary.json').write_text(_json.dumps({'out_dir': '/cluster/u/repo/runs/batch/bnX_auto'}))
+            req = Path(tmp) / 'repo' / 'runs' / 'batch' / 'requests' / 'bnX_auto.json'
+            req.parent.mkdir(parents=True)
+            req.write_text('{}')
+            run = Run(here)
+            self.assertEqual(run.checkout_path('/cluster/u/repo/runs/batch/requests/bnX_auto.json'), req)
+            self.assertEqual(run.checkout_path('/cluster/u/repo/data/x.fits'), Path(tmp) / 'repo' / 'data' / 'x.fits')
+            self.assertEqual(run.checkout_path(str(req)), req)                        # an existing path is kept
+            self.assertEqual(run.checkout_path('/elsewhere/file.fits'), Path('/elsewhere/file.fits'))   # not mapped

@@ -54,6 +54,27 @@ class Run:
         r = self.rel(recorded)
         return self.root / r if r is not None else Path(str(recorded))
 
+    def checkout_path(self, recorded):
+        """A recorded path outside the run folder (request, input data), on this machine. The path itself when it
+        exists; else, for a run made in another checkout of the repository (e.g. on a cluster) and copied here, the
+        same relative path under this checkout: the run's recorded folder and this folder share their trailing parts
+        (runs/<batch>/<run>), and the recorded prefix before them is replaced by this checkout's. Callers that need
+        the identical file still compare its SHA-256 with the value the run recorded (request, check_data files)."""
+        p = Path(str(recorded))
+        if p.exists() or not self.made_in:
+            return p
+        rec, here = Path(self.made_in).parts, self.root.parts
+        n = 0
+        while n < min(len(rec), len(here)) and rec[-1 - n] == here[-1 - n]:
+            n += 1
+        if n == 0 or n >= len(rec):
+            return p
+        try:
+            rel = p.relative_to(Path(*rec[:len(rec) - n]))
+        except ValueError:
+            return p
+        return Path(*here[:len(here) - n]) / rel
+
     # ---------------------------------------------------------------- loaders
     def json(self, rel):
         key = ('json', rel)
@@ -100,7 +121,7 @@ class Run:
 
     def request_path(self):
         cd = self.json('check_data.json')
-        return Path(cd['request']) if cd.get('request') else None
+        return self.checkout_path(cd['request']) if cd.get('request') else None
 
     def request(self):
         """(request dict or None, path, sha256 now, sha256 the run recorded)."""
@@ -121,5 +142,5 @@ class Run:
         cd = self.json('check_data.json')
         for f in cd.get('files', []):
             if f.get('role') == 'ft2':
-                return Path(f['path']), f.get('sha256')
+                return self.checkout_path(f['path']), f.get('sha256')
         return None, None

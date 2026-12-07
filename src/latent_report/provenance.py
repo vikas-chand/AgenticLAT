@@ -18,7 +18,7 @@ def _row(kind, label, path, recorded=None):
 def build(run, rec):
     rows = []
     for f in run.json('check_data.json').get('files', []):
-        rows.append(_row('input', f['role'], f['path'], f.get('sha256')))
+        rows.append(_row('input', f['role'], run.checkout_path(f['path']), f.get('sha256')))
     req, rpath, _, rsha = run.request()
     if rpath is not None:
         rows.append(_row('input', 'request', rpath, rsha))

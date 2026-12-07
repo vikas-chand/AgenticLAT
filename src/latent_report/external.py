@@ -66,7 +66,7 @@ def package_entries(paths, rec, run):
     for rel in ('prepare/selected_gti.fits', 'prepare/catalog_roi.xml'):
         add(rel, run.path(rel), 'run file')
     for f in run.json('check_data.json').get('files', []):
-        p = Path(f['path'])
+        p = run.checkout_path(f['path'])
         pkg = f'inputs/{f["role"]}/{p.name}'
         if p.is_file() and p.stat().st_size > MAX_FILE:
             left.append({'package_path': pkg, 'role': f['role'], 'bytes': p.stat().st_size,
