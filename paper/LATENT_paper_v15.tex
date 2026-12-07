@@ -424,7 +424,8 @@ GRB~260226A} shorter than
 about 70\,s, the fit without the burst reached the upper bound, and widening the bounds to 0.001--1000 reduced
 TS by factors of up to 2.6. \chg{To expose this sensitivity, LATENT also reports our statistic $\mathrm{TS}_\mathrm{bkg}$
 (\sw{TS\_bkg\_constrained} in the run products), obtained by refitting both models with a Gaussian prior of mean 1 and
-standard deviation 0.15 on the isotropic normalization; there it was 1.2--1.8 times TS. LATENT uses this penalized
+standard deviation 0.15 on the isotropic normalization; \chg{in the automatic bins and the integrated window of
+GRB~260226A} it was 1.2--1.8 times TS. LATENT uses this penalized
 statistic only to flag windows in which the two statistics disagree on whether $\mathrm{TS}\geq10$; detections and
 upper limits use TS.}
 % v14 Gemini review (G1.7): the tested windows are GRB 260226A's (PI 5 Dec, isotropic-bound table A03, A10, A20; ratio
@@ -454,7 +455,7 @@ We treat a window with $\mathrm{TS}\geq10$ as a detected light-curve point and o
 limit on the photon flux from the likelihood profile, following the time-resolved procedure of 2FLGC
 \citep{2019ApJ...878...52A}. \chg{With the photon index fixed at $-2$ and the isotropic normalization refitted, the
 profile-likelihood limit of the Fermitools module \sw{UpperLimits} gives the flux above the best fit at which
-$-2\Delta\ln L$ increases by 2.71.} The detection threshold and
+\chg{$-2\ln L$} increases by 2.71.} The detection threshold and
 confidence level follow 2FLGC, whereas we chose the fixed index of $-2$. For comparison, LATENT retains the
 Fermitools' Bayesian 95\% limit (Appendix~\ref{app:likelihood}). We assess whether the burst itself is detected in the LAT using a separate, stricter criterion.
 % src: 2FLGC text Sect. 3.6.2 ("in case of a TS-value <10, we calculate the flux upper limit (95%) by profiling the
@@ -496,7 +497,7 @@ overlapping windows keeps its $P$ from the window with the highest TS.}
 \chg{LATENT builds the light curve in one of three ways. The first, used in our earlier single-burst analyses
 including that of GRB~260226A, applies Bayesian blocks to the photon arrival times \citep{2013ApJ...764..167S}: LATENT
 calls the \sw{bayesian\_blocks} function of Astropy \citep{2022ApJ...935..167A} with a false-alarm parameter
-$p_0=10^{-3}$ on the events of the event file within the ROI that pass the time and energy selection, and for
+$p_0=10^{-3}$ on the events \chg{of all event classes} in the event file within the ROI that pass the time and energy selection, and for
 GRB~260226A it recovers the raw edges of the nine blocks of our earlier analysis. The second, the default for
 automatic runs, follows 2FLGC \citep{2019ApJ...878...52A} in using photons with $P>0.9$: it merges adjacent bins of a
 logarithmic grid, 20 per decade between the first and last such photon, until each contains at least $N$ of them, with
@@ -578,7 +579,7 @@ selected peak and binning; their coverage has not been assessed with simulations
 \chg{With a scan of our design, LATENT assesses sensitivity to $T_0$ by repeating the fit for 15 evenly spaced shifts
 from $-0.5\,t_1$ to $+0.9\,t_1$, where $t_1$ is the first fitted window's start relative to the default $T_0$.}
 \gpt{It reports the resulting
-range of $\alpha_2$ separately from the statistical error, because this range measures sensitivity to the
+range of $\alpha_2$ \chg{($\alpha$ for a PL)} separately from the statistical error, because this range measures sensitivity to the
 assumed origin. For comparison with the $\chi^2$ light-curve fits of 2FLGC, we also fit the logarithm of the
 detected fluxes by $\chi^2$ (Appendix~\ref{app:likelihood}).}
 % src: src/agenticlat/evolution.py (np.linspace(-0.5 * t_first, 0.9 * t_first, 15); t_first = start of the first
@@ -647,8 +648,8 @@ profile-grid code replaces it.} The resulting radii are statistical estimates.
 
 \paragraph{Soft-spectrum screen.} \sublabel{sec:soft}
 \chg{The photon indices of GRB~260226A were softer than $-3$ in 11 of the 13 LAT bins between 23.6 and 103\,s,
-motivating a screen for sustained soft spectra. The screen examines consecutive bins after the highest detected
-flux, with gaps of at most 1\,s, using only measured indices, from detections with a free index inside its fit range
+motivating a screen for sustained soft spectra. The screen examines consecutive bins \chg{from the bin with the highest detected
+flux onward}, with gaps of at most 1\,s, using only measured indices, from detections with a free index inside its fit range
 and a finite error. From each eligible bin it takes the shortest span that lasts at least 40\,s, contains
 at least three measured indices and begins and ends at one, and keeps it if measured bins cover at
 least half its duration. For each kept span it computes the error-weighted mean index $\mu\pm\sigma_\mu$ and the
@@ -762,7 +763,9 @@ integration, took \chg{50.4}\,min. These times exclude data retrieval, request p
 \gpt{The \chg{run's} report combines the principal measurements, figures, warnings and verification status.
 \chg{From a verified run, \sw{bin/agenticlat assemble-report} builds an event report that presents every product of
 the run and recomputes nothing. It is released only after a coding agent on a second AI platform has re-derived
-each claim from the run files with its own code and found none failing; otherwise it stays an unstamped draft.}
+each claim from the run files with its own code and found none failing; otherwise it stays an unstamped draft.} \chg{No report shown in this paper has yet been through this step.}
+% v15 Gemini final review (7 Dec 2026, G13; PI: yes): stamping not yet exercised on the paper's reports (the round-1
+% stamp packages of GRB 260226A and GRB 130427A have not come back; V14 G1.1: no claim that stamped reports exist)
 \label{sec:extensions}For methods outside LATENT's scope, the \chg{coding} agent may
 propose a labeled ``unreviewed extension''; extensions enter the engine through the repository's review
 procedure. \chg{The repository also provides installation instructions and examples for running the same
@@ -1290,7 +1293,7 @@ the catalog position, inside the statistical 90\% radius of $0.030^\circ$. The h
 94.1\,GeV, arrived at 243.1\,s, close to the 95\,GeV photon at 244\,s that \citet{2014Sci...343...42A} reported as
 the highest-energy photon then observed from a GRB; we have not established that the two are the same photon. After
 the peak the flux decays as a BPL, with $\alpha_1=0.88\pmud{0.05}{0.05}$ and $\alpha_2=1.27\pmud{0.24}{0.07}$ around
-a break at 365\,s, in agreement within $0.4\sigma$ with the steepening of the photon flux from an index of 0.85 to
+a break at \chg{$365\pmud{765}{89}$}\,s, in agreement within $0.4\sigma$ with the steepening of the photon flux from an index of 0.85 to
 1.35 (each $\pm0.08$, in our sign convention) after a few hundred seconds that \citet{2014Sci...343...42A} found. The
 soft-spectrum screen did not flag this burst; its softest span has a mean index of $-2.24\pm0.13$.}
 % v14 Gemini review (G2, 4.5.2 para 2): catalog agreements first, then the two comparisons with Ackermann et al.
@@ -1561,7 +1564,8 @@ Section~\ref{sec:timing} flagged none of the 24 runs in which \sw{gtfindsrc} mov
 the other five, all with catalog positions, \sw{gtfindsrc} stayed there, so the check holds trivially. Because the
 check is one-sided, an observed drop larger than predicted, as for GRB~190114C, does not flag the radius.} \chg{In
 the 21 runs with a valid TS map, the map's 90\% radius lies within 0.90--1.12 of the \sw{gtfindsrc} radius in 19, but
-is 2.0 and 3.5 times larger in two sparse windows, with 3 and 11 events.} Coverage
+is 2.0 and 3.5 times larger in two sparse windows, with 3 and 11 events; LATENT kept the \sw{gtfindsrc} radii
+there.} Coverage
 against precise counterparts remains untested.
 % v15 ChatGPT final review (7 Dec 2026, C8; PI: include the must-have findings): the map cross-check result, before only
 % in the Sect. 2.2 source comment; recomputed 7 Dec from runs/v13/*/report/localization.json and
@@ -1777,8 +1781,12 @@ isotropic normalization is refitted. These windows contribute their profiles to 
 $\pm4\sigma_F$ of the best flux $\hat F$, whose error is $\sigma_F$. An upper-limit window instead has 21
 logarithmically spaced points from $10^{-3}$ to 3 times the larger of $\hat F+3\sigma_F$ and three photons divided
 by the source response.} \gpt{The engine fits each point from both the window's best fit and the previous point,
-retaining the lower $-\ln L$.} \chg{It sets the zero-flux value from the fit without the burst to
-$\mathrm{TS}+2(\ell_i^\ast-\hat\ell_i)$, where $\ell_i^\ast$ is the largest log-likelihood on the profile grid.}
+retaining the lower $-\ln L$.} \chg{It tabulates $-2(\ell_i-\ell_i^\ast)$, measured from the largest log-likelihood on the profile grid,
+$\ell_i^\ast$, rather than from $\hat\ell_i$ (a constant offset per window, which does not change the fit), and sets
+the zero-flux value from the fit without the burst to $\mathrm{TS}+2(\ell_i^\ast-\hat\ell_i)$ on the same scale.}
+% v15 Gemini final review (7 Dec 2026, G1; ChatGPT raised it too): the grid reference made explicit; src
+% src/agenticlat/likelihood.py _profile_record (dloglike2 = 2 (x - m), m the grid minimum of -lnL; d2_at_zero_flux =
+% TS + 2 (neglog_best - m))
 \gpt{The engine refuses a profile if the minimum is not bracketed, more than a quarter
 of the points fail, or the free-index profile fails to recover the window fit within 0.05 in $-\ln L$ at the
 best flux. A refusal leaves the profile fit incomplete, and the summary reports the $\chi^2$ fit of
@@ -1872,7 +1880,7 @@ Setting and default & \chg{Precedent in 1FLGC or 2FLGC} & Chosen for this implem
 \cell[4.2cm]{\chg{Event class TRANSIENT020E (\sw{evclass=8}), \sw{evtype=3}}; ROI $12^\circ$; zenith $<100^\circ$;
 0.1--100\,GeV} &
 \cell[5.2cm]{\chg{FERMILGRB lists TRANSIENT010E for 135, TRANSIENT020E for 85 and SOURCE for 11 of its 231 bursts}} & \cell[4.8cm]{Repository defaults; \chg{the catalog requests take the P8R3 version of the catalog's class per burst}} \\[9mm]
-\cell[4.2cm]{Good time: \sw{(DATA\_QUAL>0)\&\&}\\ \sw{(LAT\_CONFIG==1)\&\&}\\ \sw{(IN\_SAA!=T)\&\&}\\ \sw{(LIVETIME>0)};\\ whole ROI above the zenith limit} &
+\cell[4.2cm]{Good time: \sw{(DATA\_QUAL>0)\&\&}\\ \sw{(LAT\_CONFIG==1)\&\&}\\ \sw{(IN\_SAA!=T)\&\&}\\ \sw{(LIVETIME>0)};\\ whole ROI \chg{within the zenith cut}} &
 \cell[5.2cm]{---} & \cell[4.8cm]{Standard LAT data-quality cuts, as gtburst} \\[9mm]
 \cell[4.2cm]{Source model: burst \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at 1,
 isotropic \sw{iso\_P8R3\_TRANSIENT020E\_}\allowbreak\sw{V3\_v1} free in $[0.1, 10]$ (gtburst); 4FGL-DR4 sources in the ROI or up to $5^\circ$ beyond its
@@ -2093,10 +2101,10 @@ from the GBM trigger} & \cell[6.4cm]{1-s pointing file} \\[5mm]
 ($p_0=10^{-3}$), span 0--2500\,s; windows from MET 793795080.000; decay and timing from the GBM trigger}} &
 \cell[6.4cm]{\chg{1-s pointing file}} \\[7mm]
 \cell[3.6cm]{GRB 260226A, bins of \citet{2026arXiv260726129B}} & \cell[5.6cm]{14 windows of their Table S1, from MET 793795080.958}
-& \cell[6.4cm]{0.1--1\,GeV; P8R3\_TRANSIENT020; TS threshold 9; 1-s pointing file} \\[5mm]
+& \cell[6.4cm]{0.1--1\,GeV; \sw{P8R3\_TRANSIENT020E\_V3}; TS threshold 9; 1-s pointing file} \\[5mm]
 \cell[3.6cm]{\chg{GRB 260226A, bins of \citet{2026arXiv260726129B}, two background variants}} &
 \cell[5.6cm]{\chg{14 windows of their Table S1, from MET 793795080.958}} & \cell[6.4cm]{\chg{0.1--1\,GeV;
-P8R3\_TRANSIENT020; TS threshold 9; 30-s spacecraft file; Galactic normalization fixed at 1 and isotropic fitted (the
+\sw{P8R3\_TRANSIENT020E\_V3}; TS threshold 9; 30-s spacecraft file; Galactic normalization fixed at 1 and isotropic fitted (the
 default), or both normalizations fixed at 1}} \\[9mm]
 \cell[3.6cm]{\chg{GRB 260226A, Bayesian blocks, matched}} & \cell[5.6cm]{\chg{9 windows of the analysis by hand;
 windows from MET 793795080.000}} & \cell[6.4cm]{\chg{TS threshold 25; 30-s spacecraft file; livetime-cube exposure
@@ -2215,7 +2223,7 @@ Reference & Settings & Pairs & TS ratio & Flux ratio & \cell[2.2cm]{Max $|\Delta
 \cell[2.9cm]{GRB 260226A, \citet{2026arXiv260726129B}, Table S1} & \cell[2.5cm]{their band, class and $T_0$;
 \chg{energy flux}} & 14 &
 0.887 (0.791--1.137) & 1.062 (0.902--1.394) & 0.37 (12)$^a$ \\[1mm]
-\cell[2.9cm]{GRB 180720B, LAT GRB catalog} & \cell[2.5cm]{catalog windows and class} & 3 &
+\cell[2.9cm]{GRB 180720B, LAT GRB catalog} & \cell[2.5cm]{catalog windows and class\chg{; 30-s file}} & 3 &
 0.647, 0.711, 0.729 & 0.970, 0.993, 0.989 & 0.11 (3) \\[1mm]
 \cell[2.9cm]{GRB 190114C, LAT GRB catalog} & \cell[2.5cm]{catalog windows, limb mode} & 2$^b$ &
 0.972, 0.741 & 0.412, 0.993 & 0.46 (2) \\[3.5mm]
@@ -2274,8 +2282,8 @@ spatial template. LATENT's position is $0.11^\circ$ from the catalog position, w
 $0.3^\circ$ is about three times that offset. \chg{In the GBM window, \sw{gtfindsrc} gives a statistical 90\%
 radius of $0.065^\circ$, and the TS map's 90\% contour reaches $0.059^\circ$. The TS drop at the catalog
 position is 27.7, compared with the radius-based prediction of 12.5, so the surface passes the parabolic check.
-Nevertheless, the catalog position lies outside this statistical radius, which excludes the effects of the
-isotropic normalization at its bound and the missing extended source.}}
+Nevertheless, the catalog position lies outside this statistical radius, which \chg{does not include systematic
+effects such as the missing extended source}.}}
 % v14 Gemini review (G4): the zenith-angle condition and the refusal, stated in Sect. 4.2, are no longer repeated
 % here (removed: "GRB 190114C provides an additional test of limb mode (Section 4.2). Its zenith angle of 91 deg exceeds
 % the 88 deg allowed for a 12 deg ROI under a 100 deg zenith cut, so the default data check refuses the catalog windows
