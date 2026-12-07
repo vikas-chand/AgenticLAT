@@ -191,7 +191,8 @@ class TestRender(Base):
         self.assertIn('pdfcreator={' + PDF_CREATOR + '}', text)
         self.assertIn('pdfauthor={Vikas Chand}', text)
         self.assertIn(r'\tableofcontents', text)
-        self.assertIn('not a \\textit{Fermi}-LAT Collaboration result', text)
+        self.assertNotIn('Collaboration result', text)                 # PI 7 Dec 2026: no such disclaimer
+        self.assertIn('Unofficial report.', text)
         for key, title in RC.PARTS:
             self.assertIn(r'\section{' + title + '}', text)
         self.assertIn(r'\section*{Closing summary}', text)

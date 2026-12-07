@@ -267,7 +267,7 @@ def front_page(rec, parts, made_utc):
         r'\end{center}', '',
         r'\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small',
         r'\textbf{GenAI statement.} ' + GENAI_STATEMENT + r'\\[3pt]',
-        r'\textbf{Status.} Unofficial report; not a \textit{Fermi}-LAT Collaboration result. It presents the products '
+        r'\textbf{Status.} Unofficial report. It presents the products '
         r'of one LATENT run and recomputes no analysis result. Run status: \texttt{' + tex(V(p0, 'run_status'))
         + r'} (\texttt{summary.json}). \texttt{agenticlat verify} at report time: ' + tex(vline.replace('verify: ', ''))
         + f' (exit code {ver["exit_code"]})' + r'.'
