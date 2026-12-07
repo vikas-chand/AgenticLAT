@@ -482,6 +482,31 @@ class Builder:
     # ---------------------------------------------------------------- P8 spectral models
     def p_spectra(self):
         sm = 'report/spectral_models.ecsv'
+        if not self.run.path(sm).is_file():
+            # the spectra step ran and refitted no window: it refits only windows with TS >= 25 and N_pred >= 15
+            # (agenticlat.spectral.run), so a faint burst has no table (campaign lesson S9-7, 8 Dec 2026)
+            pa = 'prepare/parents.json'
+            parents = {w['name'] for w in self.g(pa, 'windows')} if self.run.path(pa).is_file() else set()
+            considered = []
+            for w in self.run.windows_fitted():
+                if w in parents:
+                    continue
+                rel = f'fits/{w}.json'
+                considered.append({'window': w, 'status': self.g(rel, 'status', default=None),
+                                   'TS': self.g(rel, 'TS', default=None), 'Npred': self.g(rel, 'Npred', default=None),
+                                   'source': rel})
+            vals = {'headline': self.v('summary.json', 'headline', 'spectral_models', default=None),
+                    'table_status': S('not written', f'{sm} (absent)'),
+                    'stage_exit': self.v('summary.json', 'stages', 'spectra', default=None),
+                    'selection': S({'TS_min': 25.0, 'Npred_min': 15},
+                                   'agenticlat/spectral.py#run (defaults ts_min, n_min) of the engine named in '
+                                   'provenance'),
+                    'n_rows': S(0, f'{sm} (absent)')}
+            tables = [{'id': 'spectra_considered', 'caption': 'Windows the spectral-model step considered',
+                       'source': 'fits/<window>.json', 'columns': [{'key': k, 'label': k} for k in
+                                                                    ('window', 'status', 'TS', 'Npred')],
+                       'rows': considered}]
+            return self.part('spectra', 'Spectral models', vals, tables)
         names, rows, meta = self.ecsv(sm)
         seen, dup = set(), []
         for r_ in rows:

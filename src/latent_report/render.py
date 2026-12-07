@@ -526,7 +526,14 @@ def sec_lightcurve(p, rec):
                    f'{ld["n_P_gt_0p9"]} photons with $P>0.9$; the run marks the LAT detection \\texttt{{{tex(ld["status"])}}} '
                    f'under its rule, {rule_words(ld, meta)} Over that window the index is {fpm(ti["index"], ti["index_err"])} '
                    f'and the photon flux {fsci(ti["photon_flux"], ti["photon_flux_err"])}\\,cm$^{{-2}}$\\,s$^{{-1}}$. ')
-    out.append(f'Of the {V(p, "n_expected")} expected windows, {V(p, "n_windows")} were fitted and '
+    if not V(p, 'n_windows') and V(p, 'TS_max') is None:
+        # a faint burst: the binning made no light-curve window (campaign lesson S9-7)
+        out.append('The binning made no light-curve window (Section~\\ref{sec:windows} gives the binning record), so '
+                   'the light curve has no points and the table lists only the time-integrated window. '
+                   f'Background treatment: {words(V(p, "TS_background"))}; exposure: {words(V(p, "exposure_method"))}. '
+                   f'{words(V(p, "ts_note")) if V(p, "ts_note") else ""} ')
+    else:
+        out.append(f'Of the {V(p, "n_expected")} expected windows, {V(p, "n_windows")} were fitted and '
                f'{V(p, "n_detected")} pass TS\\,$\\ge$\\,{meta.get("ts_detect"):g}'
                + (f' ({V(p, "n_detected_bkg_constrained")} with the isotropic prior)' if V(p, 'n_detected_bkg_constrained') is not None else '')
                + f'; failed windows: {tex(lst(V(p, "failed")))}; windows without exposure: {tex(lst(V(p, "no_exposure")))}; '
@@ -807,6 +814,20 @@ def sec_decay(p, rec):
 
 def sec_spectra(p, rec):
     out = [r'\section{Spectral models}\label{sec:spectra}', prose(p, 'opening'), '']
+    if V(p, 'table_status') == 'not written':
+        # no window met the step's selection (campaign lesson S9-7)
+        sel = V(p, 'selection') or {}
+        rows = [[tex(r['window']), tex(r.get('status') or '--'), fnum(r.get('TS'), 1), fnum(r.get('Npred'), 1)]
+                for r in T(p, 'spectra_considered')['rows']]
+        out.append(f'The spectral-model step ran (exit code {V(p, "stage_exit")}) and wrote no model comparison: it '
+                   f'compares models only in windows with TS $\\ge$ {fnum(sel.get("TS_min"), 0)} and '
+                   f'$N_\\mathrm{{pred}}$ $\\ge$ {sel.get("Npred_min")}, and no window of this run met both.')
+        out.append(longtable('@{}l l r r@{}', ['Window', 'Fit status', 'TS', r'$N_\mathrm{pred}$'], rows,
+                             'Windows the spectral-model step considered (\\texttt{fits/<window>.json}; parent '
+                             'windows are not refitted).', 'tab:spec', size=r'\footnotesize'))
+        out.append(prose(p, 'reading'))
+        out.append(sources_line(p))
+        return '\n\n'.join(x for x in out if x)
     hd = V(p, 'headline') or {}
     pc = hd.get('preferred_counts', {})
     out.append(f'The run compared models in {hd.get("n_windows")} windows; preferred counts: '
