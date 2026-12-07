@@ -33,6 +33,9 @@ source of its numbers (run files and engine code), so use them to check the text
 - Sect. 2.2 and the defaults table now say that spectral fits are refined with NewMinuit and that each curved model is
   fitted from four starting break or cutoff energies, keeping the best likelihood.
 - Front matter: repository URL and corresponding e-mail.
+- Small corrections after a separate review this morning: the rule when both curved models qualify, the source of
+  the photon probabilities in the photon table, the link between the optimizer ladder and the spectral fits, and the
+  result of the localization map cross-check (Sect. 5).
 
 ## What I want (in this order of priority)
 1. **Errors.** Anything wrong in physics, statistics or LAT practice: a misused test or criterion, a wrong statement
