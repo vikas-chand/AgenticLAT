@@ -298,6 +298,19 @@ class Builder:
     # ---------------------------------------------------------------- P3 windows and binning
     def p_windows(self):
         b, pa = 'prepare/binning.json', 'prepare/parents.json'
+        if not self.run.path(b).is_file() and self.run.path('prepare/windows.ecsv').is_file():
+            # requested windows (e.g. the catalog windows): no binning, no parents (campaign lesson S9-4, 7 Dec 2026)
+            w = 'prepare/windows.ecsv'
+            names, rows, meta = self.ecsv(w)
+            vals = {'mode': S('requested windows (no automatic binning)', f'{w} (no {b})'),
+                    'n_windows': S(len(rows), f'{w} (count)')}
+            tables = [{'id': 'windows', 'caption': 'Requested windows', 'source': w,
+                       'columns': [{'key': 'name', 'label': 'Window'}, {'key': 'tstart_s', 'label': 'Start [s]'},
+                                   {'key': 'tstop_s', 'label': 'Stop [s]'}, {'key': 'n_events', 'label': 'Events'},
+                                   {'key': 'good_time_s', 'label': 'Good time [s]'},
+                                   {'key': 'status', 'label': 'Status'}],
+                       'rows': rows}]
+            return self.part('windows', 'Windows', vals, tables)
         vals = {k: self.v(b, k, default=None) for k in ('n_min_used', 'n_photons_P_gt_pmin', 'status',
                                                         'failed_parents', 'bayesian_blocks')}
         vals['params'] = self.v(b, 'params')
@@ -326,6 +339,9 @@ class Builder:
     def p_lightcurve(self):
         lc = 'report/lightcurve.ecsv'
         names, rows, meta = self.ecsv(lc)
+        # the fit record that carries the run-wide fit settings: INT, else (requested windows, campaign lesson S9-4)
+        # the first light-curve window
+        fw = 'fits/INT.json' if self.run.path('fits/INT.json').is_file() or not rows else f"fits/{rows[0]['name']}.json"
         h = 'summary.json'
         vals = {
             'meta': S(meta, f'{lc}#meta'),
@@ -341,8 +357,8 @@ class Builder:
             'ts_note': self.v(h, 'headline', 'ts_note', default=None),
             'lat_detection': self.v(h, 'headline', 'lat_detection'),
             'time_integrated': self.v(h, 'headline', 'time_integrated'),
-            'TS_background': self.v('fits/INT.json', 'TS_background', default=None),
-            'exposure_method': self.v('fits/INT.json', 'point_source_exposure', default=None),
+            'TS_background': self.v(fw, 'TS_background', default=None),
+            'exposure_method': self.v(fw, 'point_source_exposure', default=None),
             'n_rows': S(len(rows), f'{lc} (rows)'),
         }
         warn = group_warnings(self.g(h, 'warnings'))
@@ -455,7 +471,12 @@ class Builder:
              'rows': [{'window': k, 'index': v, 'tail': (pf.get('lower_tails') or {}).get(k)}
                       for k, v in (pf.get('weighting_index') or {}).items()]},
         ]
-        figs = [self.figure_run('figC', 'report/figC_decay.pdf', ev)]
+        # requested overlapping windows have no decay fit and no decay figure (evolution.json status 'not a light
+        # curve'; campaign lesson S9-4)
+        figs = [self.figure_run('figC', 'report/figC_decay.pdf', ev)] if self.run.path('report/figC_decay.pdf').is_file() else []
+        if not figs:
+            vals['decay_status'] = self.v(ev, 'status', default=None)
+            vals['decay_reason'] = self.v(ev, 'reason', default=None)
         return self.part('decay', 'Flux decay', vals, tables, figs)
 
     # ---------------------------------------------------------------- P8 spectral models

@@ -461,6 +461,17 @@ def sec_selection(p, rec):
 
 
 def sec_windows(p, rec):
+    if V(p, 'params') is None and V(p, 'mode'):          # requested windows, no binning (campaign lesson S9-4)
+        out = [r'\section{Windows}\label{sec:windows}', prose(p, 'opening'), '']
+        win = T(p, 'windows')['rows']
+        rows = [[tex(w['name']), scol(w['tstart_s'], 2), scol(w['tstop_s'], 2), str(w['n_events']),
+                 scol(w['good_time_s'], 2), tex(w['status'])] for w in win]
+        out.append(longtable(r'@{}l S[table-format=5.2] S[table-format=5.2] r S[table-format=5.2] l@{}',
+                             ['Window', '{Start [s]}', '{Stop [s]}', 'Events', '{Good time [s]}', 'Status'], rows,
+                             f'The {V(p, "n_windows")} requested windows (\\texttt{{prepare/windows.ecsv}}).',
+                             'tab:windows'))
+        out.append(sources_line(p))
+        return '\n\n'.join(x for x in out if x)
     out = [r'\section{Windows and binning}\label{sec:windows}', prose(p, 'opening'), '']
     pr = V(p, 'params')
     rows = [[BIN_LABELS.get(k, r'\texttt{' + tex(k) + '}'), tex(v if not isinstance(v, list) else ', '.join(map(str, v)))]
@@ -506,11 +517,15 @@ def sec_lightcurve(p, rec):
                       r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}.', 'fig:figA'))
     ld = V(p, 'lat_detection')
     ti = V(p, 'time_integrated')
-    out.append(f'The time-integrated window \\texttt{{{tex(ld["window"])}}} ({ld["span_s"][0]:.2f}--{ld["span_s"][1]:.2f}\\,s) '
-               f'gives TS\\,=\\,{ld["TS"]:.1f} (TS\\,=\\,{ld["TS_bkg_constrained"]:.1f} with the isotropic prior) and '
-               f'{ld["n_P_gt_0p9"]} photons with $P>0.9$; the run marks the LAT detection \\texttt{{{tex(ld["status"])}}} '
-               f'under its rule, {rule_words(ld, meta)} Over that window the index is {fpm(ti["index"], ti["index_err"])} '
-               f'and the photon flux {fsci(ti["photon_flux"], ti["photon_flux_err"])}\\,cm$^{{-2}}$\\,s$^{{-1}}$. ')
+    if not ti or 'window' not in (ld or {}):              # requested windows without INT (campaign lesson S9-4)
+        out.append(f'The run has no time-integrated window, so the run-wide detection rule was not evaluated '
+                   f'(\\texttt{{{tex((ld or {}).get("status", "not evaluated"))}}}: {tex((ld or {}).get("reason", ""))}). ')
+    else:
+        out.append(f'The time-integrated window \\texttt{{{tex(ld["window"])}}} ({ld["span_s"][0]:.2f}--{ld["span_s"][1]:.2f}\\,s) '
+                   f'gives TS\\,=\\,{ld["TS"]:.1f} (TS\\,=\\,{ld["TS_bkg_constrained"]:.1f} with the isotropic prior) and '
+                   f'{ld["n_P_gt_0p9"]} photons with $P>0.9$; the run marks the LAT detection \\texttt{{{tex(ld["status"])}}} '
+                   f'under its rule, {rule_words(ld, meta)} Over that window the index is {fpm(ti["index"], ti["index_err"])} '
+                   f'and the photon flux {fsci(ti["photon_flux"], ti["photon_flux_err"])}\\,cm$^{{-2}}$\\,s$^{{-1}}$. ')
     out.append(f'Of the {V(p, "n_expected")} expected windows, {V(p, "n_windows")} were fitted and '
                f'{V(p, "n_detected")} pass TS\\,$\\ge$\\,{meta.get("ts_detect"):g}'
                + (f' ({V(p, "n_detected_bkg_constrained")} with the isotropic prior)' if V(p, 'n_detected_bkg_constrained') is not None else '')
@@ -525,10 +540,11 @@ def sec_lightcurve(p, rec):
         r1.append([tex(r['name']), scol(r['t0'], 2), scol(r['t1'], 2), str(r['n_events']), scol(r['good_time_s'], 2),
                    scol(r['TS'], 1), scol(r.get('TS_bkg_constrained'), 1), scol(r['Npred'], 1),
                    str(r['n_P_gt_0p9']), scol(r['max_photon_MeV'], 1)])
-    r1.append(r'\midrule')
-    r1.append([r'\textit{' + tex(ld['window']) + '}', scol(ti['span_s'][0], 2), scol(ti['span_s'][1], 2),
-               str(ti['n_events']), '{--}', scol(ti['TS'], 1), scol(ld['TS_bkg_constrained'], 1), scol(ti['Npred'], 1),
-               str(ld['n_P_gt_0p9']), '{--}'])
+    if ti and 'window' in (ld or {}):                     # no INT row for requested windows (S9-4)
+        r1.append(r'\midrule')
+        r1.append([r'\textit{' + tex(ld['window']) + '}', scol(ti['span_s'][0], 2), scol(ti['span_s'][1], 2),
+                   str(ti['n_events']), '{--}', scol(ti['TS'], 1), scol(ld['TS_bkg_constrained'], 1),
+                   scol(ti['Npred'], 1), str(ld['n_P_gt_0p9']), '{--}'])
     out.append(longtable(r'@{}l S[table-format=5.2] S[table-format=5.2] r S[table-format=5.2] S[table-format=4.1] '
                          r'S[table-format=4.1] S[table-format=3.1] r S[table-format=4.1]@{}',
                          ['Window', '{$t_0$ [s]}', '{$t_1$ [s]}', 'Events', '{Good [s]}', '{TS}', r'{TS$_\mathrm{bkg}$}',
@@ -555,9 +571,11 @@ def sec_lightcurve(p, rec):
                 flags.append(lab)
         r2.append([tex(r['name']), fpm(r['index'], r['index_err']), pf, ef, tex(r.get('optimizer', '')),
                    tex(', '.join(flags) or '--')])
-    r2.append(r'\midrule')
-    r2.append([r'\textit{' + tex(ld['window']) + '}', fpm(ti['index'], ti['index_err']),
-               fsci(ti['photon_flux'], ti['photon_flux_err']), fsci(ti['energy_flux'], ti['energy_flux_err']), '--', '--'])
+    if ti and 'window' in (ld or {}):                     # no INT row for requested windows (S9-4)
+        r2.append(r'\midrule')
+        r2.append([r'\textit{' + tex(ld['window']) + '}', fpm(ti['index'], ti['index_err']),
+                   fsci(ti['photon_flux'], ti['photon_flux_err']), fsci(ti['energy_flux'], ti['energy_flux_err']),
+                   '--', '--'])
     out.append(longtable('@{}l c c c l l@{}', ['Window', 'Index', r'Photon flux [cm$^{-2}$\,s$^{-1}$]',
                                                r'Energy flux [erg\,cm$^{-2}$\,s$^{-1}$]', 'Optimizer', 'Flags'], r2,
                          f'Spectral index and fluxes ({band[0]:g}--{band[1]:g}\\,MeV) of every window, PowerLaw2 '
@@ -698,6 +716,12 @@ def sec_localization(p, rec):
 def sec_decay(p, rec):
     out = [r'\section{Flux decay}\label{sec:decay}', prose(p, 'opening'), '']
     fc = F(p, 'figC')
+    if fc is None:                                        # no decay fit (overlapping requested windows; S9-4)
+        out.append(prose(p, 'reading'))
+        out.append(f'The run records the decay as \\texttt{{{tex(V(p, "decay_status") or "not fitted")}}}: '
+                   f'{tex(V(p, "decay_reason") or "")}.')
+        out.append(sources_line(p))
+        return '\n\n'.join(x for x in out if x)
     pPL, pBPL = V(p, 'profile_PL') or {}, V(p, 'profile_BPL') or {}
     cPL, cBPL = V(p, 'chi2_PL') or {}, V(p, 'chi2_BPL') or {}
     out.append(figure(RUN_PREFIX + fc['file'],
