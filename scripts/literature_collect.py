@@ -55,10 +55,31 @@ def get(url, headers=None, raw=False):
     return data.decode('utf-8', 'replace') if raw else json.loads(data.decode('utf-8', 'replace'), strict=False)
 
 
+def request_file(run):
+    """The request the run recorded, on this machine. For a run made in another checkout (e.g. a cluster) and copied
+    here, the same relative path under this checkout (as latent_report.reader.Run.checkout_path); its SHA-256 must
+    equal the one summary.json recorded."""
+    cd = json.loads((run / 'check_data.json').read_text())
+    summ = json.loads((run / 'summary.json').read_text())
+    p = Path(cd['request'])
+    if not p.exists() and summ.get('out_dir'):
+        rec, here = Path(summ['out_dir']).parts, Path(run).resolve().parts
+        n = 0
+        while n < min(len(rec), len(here)) and rec[-1 - n] == here[-1 - n]:
+            n += 1
+        if 0 < n < len(rec):
+            try:
+                p = Path(*here[:len(here) - n]) / p.relative_to(Path(*rec[:len(rec) - n]))
+            except ValueError:
+                pass
+    if summ.get('request_sha256') and p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() != summ['request_sha256']:
+        raise SystemExit(f'collect: the request {p} differs from the one the run recorded (sha256)')
+    return p
+
+
 def identity(run):
     """(grb name, trigger name or None, trigger MET) from the request the run recorded."""
-    cd = json.loads((run / 'check_data.json').read_text())
-    req_text = Path(cd['request']).read_text()
+    req_text = request_file(run).read_text()
     ev = json.loads(req_text)['event']
     m = re.fullmatch(r'GRB\s*(\d{6}[A-Z]?)', ev['name'].strip())
     name = f'GRB {m.group(1)}' if m else ev['name']
