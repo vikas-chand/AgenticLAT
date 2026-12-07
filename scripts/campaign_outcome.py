@@ -251,9 +251,12 @@ def catalog_table(run):
                 TS_ratio_min=round(min(ts), 4) if ts else None, TS_ratio_max=round(max(ts), 4) if ts else None)
 
 
-def catalogue_lessons(cmp_, catalogue_text):
+def catalogue_lessons(cmp_, catalogue_text, cmp_sha256=None):
     """[{id, status, key, source}] for the comparison's lessons, from the catalogue: an entry whose key is
-    <event>/<lesson id> is new; a recurrence line with that key names the entry it repeats."""
+    <event>/<lesson id> is new; a recurrence line with that key names the entry it repeats. An entry with that key
+    made by another comparison of the same event (its header records that comparison's sha256) is a recurrence for
+    this run: the lesson existed before (campaign lesson S9-6, 7 Dec 2026: a pilot comparison of the same burst had
+    created CAT-001..003, which a campaign run of that burst then counted as new)."""
     out, missing = [], []
     entries = list(re.finditer(r'^### (CAT-\d{3})\b', catalogue_text or '', flags=re.M))
     for les in cmp_.get('lessons') or []:
@@ -262,7 +265,9 @@ def catalogue_lessons(cmp_, catalogue_text):
         for i, m in enumerate(entries):
             body = catalogue_text[m.start():entries[i + 1].start() if i + 1 < len(entries) else len(catalogue_text)]
             if f'<!-- key: {key};' in body:
-                hit = (m.group(1), 'new')
+                made_by = re.search(r'comparison sha256 ([0-9a-f]{8,})', body)
+                own = cmp_sha256 is None or made_by is None or cmp_sha256.startswith(made_by.group(1))
+                hit = (m.group(1), 'new' if own else 'recurrence')
             elif f'(recurrence key {key})' in body:
                 hit = (m.group(1), 'recurrence')
             if hit:
@@ -431,7 +436,8 @@ def build_record(run, *, wave, order, campaign=None, purpose='campaign', held_ou
         if block['scoring'] == 'REPRODUCTION' and kind != 'catalog' or kind == 'catalog' and rep is None:
             raise Refused(f'{rel(run)}: run kind {kind} with scoring {block["scoring"]}')
         found = catalogue_lessons(cmp_, catalogue_text if catalogue_text is not None else
-                                  (CATALOGUE.read_text() if CATALOGUE.exists() else ''))
+                                  (CATALOGUE.read_text() if CATALOGUE.exists() else ''),
+                                  cmp_sha256=hashlib.sha256(cmp_file.read_bytes()).hexdigest())
         lessons = found + [x for x in lessons if x['id'] not in {y['id'] for y in found}]
         changes = skill_changes(cmp_, found)
         rr = cmp_.get('reruns') or []
