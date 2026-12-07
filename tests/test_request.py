@@ -126,3 +126,21 @@ class CliTests(FileCase):
             with self.subTest(options=options), patch('agenticlat.likelihood.fit_all', return_value=0) as fit:
                 self.assertEqual(main(['fit', '--request', str(req_path), '--out', str(self.base)] + options), 0)
                 self.assertEqual(fit.call_args.kwargs['jobs'], expected)
+
+
+class WindowNameTests(FileCase):
+    """v1.0.1 (code review of 7 Dec 2026, R01): a window name becomes a file name, so path parts are refused."""
+
+    def test_path_like_window_names_refused(self):
+        for bad in ('../escaped', 'a/b', '..', '.hidden', ''):
+            with self.subTest(name=bad):
+                req = minimal_request()
+                req['analysis'] = dict(windows=[dict(name=bad, t0=1.0, t1=10.0)])
+                with self.assertRaisesRegex(request.RequestError, 'window name'):
+                    request.load(self.write_request(req))
+
+    def test_catalog_names_accepted(self):
+        req = minimal_request()
+        req['analysis'] = dict(windows=[dict(name=n, t0=1.0 + i, t1=10.0 + i)
+                                        for i, n in enumerate(('GBM', 'LAT', 'BEST', 'S1_03', 'A01', 'w01'))])
+        self.assertEqual(len(request.load(self.write_request(req))['analysis']['windows']), 6)

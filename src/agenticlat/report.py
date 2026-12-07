@@ -318,16 +318,26 @@ def run(req, out, run_status=None, stages=None):
     figC = []
     if cmp_rows:
         fig, axs = plt.subplots(1, 3, figsize=(15, 4.6), gridspec_kw=dict(wspace=0.32))
-        ts_a = np.array([c['TS_agent'] for c in cmp_rows])
-        ts_r = np.array([c['TS_ref'] for c in cmp_rows])
-        axs[0].loglog(ts_r, ts_a, 'o', color=style.COLORS['agent'], ms=6)
-        lim = [max(1, 0.5 * np.nanmin(np.r_[ts_a, ts_r])), 2 * np.nanmax(np.r_[ts_a, ts_r])]
-        axs[0].plot(lim, lim, '--', color='0.5', lw=0.9)
-        axs[0].set_xlim(lim)
-        axs[0].set_ylim(lim)
+        ts_a = np.array([c['TS_agent'] for c in cmp_rows], dtype=float)
+        ts_r = np.array([c['TS_ref'] for c in cmp_rows], dtype=float)
+        # A log panel needs positive values and limits taken from all windows, else matplotlib stops the run (v1.0.1;
+        # campaign lesson S1-24: catalogue runs with the index fixed in every window, or TS = 0, ended without summary.json)
+        pos = np.isfinite(ts_a) & np.isfinite(ts_r) & (ts_a > 0) & (ts_r > 0)
+        if pos.any():
+            axs[0].loglog(ts_r[pos], ts_a[pos], 'o', color=style.COLORS['agent'], ms=6)
+            lo = max(1.0, 0.5 * float(np.min(np.r_[ts_a[pos], ts_r[pos]])))
+            lim = [lo, max(2 * float(np.max(np.r_[ts_a[pos], ts_r[pos]])), 10 * lo)]
+            axs[0].plot(lim, lim, '--', color='0.5', lw=0.9)
+            axs[0].set_xlim(lim)
+            axs[0].set_ylim(lim)
+        else:
+            axs[0].text(0.5, 0.5, 'no window with a positive TS\non both sides', ha='center', va='center',
+                        transform=axs[0].transAxes)
         axs[0].set_xlabel('TS (reference)')
         axs[0].set_ylabel('TS (LATENT)')
         xs = np.array([_xpos(c['t0'], c['t1'])[0] for c in cmp_rows])
+        xlim = ((0.7 * float(np.min(xs)), 1.4 * float(np.max(xs)))
+                if len(xs) and np.all(np.isfinite(xs)) and np.min(xs) > 0 else None)
         for ax, key, ylab, ref_line in ((axs[1], 'flux_ratio', 'Flux ratio (agent / reference)', 1.0),
                                         (axs[2], 'index_diff_sigma', r'$\Delta$ index / $\sigma$', 0.0)):
             y = np.array([c[key] for c in cmp_rows])
@@ -338,8 +348,13 @@ def run(req, out, run_status=None, stages=None):
             else:
                 ax.axhspan(-1, 1, color='0.9', zorder=0)
                 ax.plot(xs, y, 'o', ms=5, color=style.COLORS['agent'])
+            if not np.isfinite(y).any():
+                ax.text(0.5, 0.5, 'no finite value' + (' (index fixed in every window)' if key == 'index_diff_sigma'
+                                                       else ''), ha='center', va='center', transform=ax.transAxes)
             ax.axhline(ref_line, ls='--', color='0.5', lw=0.9)
             ax.set_xscale('log')
+            if xlim:
+                ax.set_xlim(xlim)
             ax.set_xlabel(r'$t - T_0$ [s]')
             ax.set_ylabel(ylab)
         fig.suptitle(f"{ev['name']}: LATENT vs {ref_info.get('label', 'reference')}", fontsize=15, y=1.02)

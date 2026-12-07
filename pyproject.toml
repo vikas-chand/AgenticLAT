@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agenticlat"
-version = "1.0.0"
+version = "1.0.1"
 description = "Agent-run Fermi-LAT analysis of one transient event per run"
 readme = "README.md"
 requires-python = ">=3.9"
 # fermitools and threeML come from conda, not PyPI dependencies.
-dependencies = ["numpy", "astropy", "scipy", "matplotlib"]
+dependencies = ["numpy<2.4", "astropy", "scipy", "matplotlib"]   # np.trapz, used by the engine, was removed in NumPy 2.4
 
 [project.scripts]
 agenticlat = "agenticlat.cli:main"

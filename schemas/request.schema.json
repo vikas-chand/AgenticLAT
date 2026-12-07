@@ -291,7 +291,8 @@
           "properties": {
             "name": {
               "type": "string",
-              "description": "Omitted names become w01, w02, ..."
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$",
+              "description": "Omitted names become w01, w02, ...; a plain name (it becomes a file name), no path parts"
             },
             "t0": {
               "type": "number"

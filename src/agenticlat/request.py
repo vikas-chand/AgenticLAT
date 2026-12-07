@@ -10,6 +10,7 @@ Relative paths resolve against the request file's folder. Times in windows are
 seconds from t0_met.
 """
 import json
+import re
 import math
 from pathlib import Path
 
@@ -189,6 +190,11 @@ def load(path):
             w = dict(name=f'w{i:02d}', t0=w[0], t1=w[1])
         w = dict(w)
         w.setdefault('name', f'w{i:02d}')
+        # a window name becomes a file name (fits/<name>.json, report rows): plain names only (v1.0.1; code review of
+        # 7 Dec 2026, R01: '../x' wrote outside --out)
+        if not isinstance(w['name'], str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}', w['name']) \
+                or '..' in w['name']:
+            raise RequestError(f"window name {w['name']!r}: use letters, digits, '_', '.', '+' or '-' (no path parts)")
         w['t0'], w['t1'] = _number(w['t0'], f"window {w['name']} t0"), _number(w['t1'], f"window {w['name']} t1")
         if not w['t1'] > w['t0']:
             raise RequestError(f"window {w['name']}: t1 must exceed t0")

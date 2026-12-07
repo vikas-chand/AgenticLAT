@@ -463,7 +463,9 @@ def collect(run, window, outdir):
         n_fail = sum(v is None for v in vals)
         k = int(np.sum(ts >= observed)) if observed is not None else None
         out[model] = dict(TS_curv_observed=observed, n_valid=int(len(ts)), n_failed=n_fail,
-                          n_second_start=sum(bool(s['models'].get(model, {}).get('second_start')) for s in sims),
+                          # multi-start records (engine 9b93263 on): how often a start other than the first won
+                          n_chosen_start_not_first=sum((s['models'].get(model, {}).get('chosen_start') or 0) != 0
+                                                       for s in sims),
                           n_exceed=k,
                           p_value=(k + 1) / (len(ts) + 1) if k is not None and len(ts) else None,
                           p_value_failures_as_exceedances=(k + n_fail + 1) / (len(sims) + 1) if k is not None else None,

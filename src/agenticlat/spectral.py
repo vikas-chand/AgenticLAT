@@ -115,7 +115,11 @@ def polish_newminuit(like, neg, fitrec):
     (PI, 6 Dec 2026; cluster pilot lesson S1-10: Minuit returned code 0 at a minimum 0.79 lnL shallower than NewMinuit
     found on another platform, flipping a marginal model preference). Applied to every model of the spectral comparison
     (PowerLaw2 too, so TS_curv compares like with like). A fit already finished by NewMinuit (a ladder fallback) is kept.
-    If NewMinuit does not improve -lnL (or fails), the Minuit state is restored and its covariance recomputed.
+    If NewMinuit does not improve -lnL (or fails), the Minuit state is restored and Minuit is run again from it for the
+    covariance. That run is a new minimization, so its -lnL, return code and state are the result (v1.0.1; code review
+    of 7 Dec 2026, finding 1.2: v1.0.0 returned the earlier -lnL with the refitted parameters): the -lnL returned and the
+    parameters, errors and fluxes read afterwards come from the same fit. A refit that raises, does not converge (code
+    != 0) or gives a non-finite -lnL raises RuntimeError, which fails that start (fit_models records it).
     Returns (-lnL, record) with record['polish'] describing what happened."""
     if fitrec.get('optimizer') != 'Minuit':
         return neg, dict(fitrec, polish=dict(tried=False, reason='fit already finished by ' + str(fitrec.get('optimizer'))))
@@ -132,19 +136,28 @@ def polish_newminuit(like, neg, fitrec):
     if code == 0 and neg2 is not None and neg2 < neg - 1e-6:
         rec['kept'] = True
         return neg2, dict(fitrec, optimizer='Minuit+NewMinuit', polish=rec)
+    import math
     saved.restore()
     rec['kept'] = False
-    try:                                                   # covariance at the restored Minuit minimum
-        float(like.fit(verbosity=0, covar=True, optimizer='Minuit'))
+    try:                                                   # Minuit again from the restored state: its result is kept
+        neg3 = float(like.fit(verbosity=0, covar=True, optimizer='Minuit'))
+        code3 = int(like.optObject.getRetCode())
     except RuntimeError as exc:
-        rec['covariance_refit_error'] = str(exc)[:200]
-    return neg, dict(fitrec, polish=rec)
+        raise RuntimeError(f'polish: the Minuit refit after a rejected NewMinuit failed: {str(exc)[:160]}')
+    rec['refit'] = dict(optimizer='Minuit', return_code=code3, negloglike=neg3, change=neg3 - neg)
+    if code3 != 0 or not math.isfinite(neg3):
+        raise RuntimeError(f'polish: the Minuit refit after a rejected NewMinuit did not converge (code {code3}, '
+                           f'-lnL {neg3})')
+    return neg3, dict(fitrec, polish=rec)
+
 
 def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
     """PL, PLEC and BPL for one window: multi-start curved fits (N_STARTS), nuisance priors, the retry ladder, the polish and the record
     of each model. Shared by the spectral step and the curvature simulations (hpc/curvature_sims.py), so simulated
     and real data are fitted by the same code (3rd review, finding 7). Returns {label: record}; choose_model() and
     TS_curv are applied by the caller."""
+    import math
+
     import numpy as np
     from UnbinnedAnalysis import UnbinnedAnalysis
 
@@ -162,43 +175,58 @@ def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
     # separate minima in the curvature energy, so each is fitted from N_STARTS log-spaced starts of that energy across
     # the band (inside its bounds) and the best converged -lnL is kept (ties by start order). Every start is recorded.
     cut_starts = [float(x) for x in np.geomspace(2.0 * emin, min(max(3.0 * hp, 4.0 * emin), 9.0 * emax), N_STARTS)]
-    brk_starts = [float(x) for x in np.geomspace(1.5 * emin, min(max(hp, 3.0 * emin), 0.45 * emax), N_STARTS)]
+    # BrokenPowerLaw2 starts must lie inside its break bounds [1.2 E_min, 0.5 E_max] (v1.0.1; code review of 7 Dec 2026,
+    # finding 1.3): the start interval below is unchanged for any band with E_max > 3.33 E_min (the default band gives
+    # the same starts as v1.0.0); a narrower band has no admissible start interval, and BPL is skipped with the reason.
+    b_lo, b_hi = 1.5 * emin, min(max(hp, 3.0 * emin), 0.45 * emax)
+    brk_starts = [float(x) for x in np.geomspace(b_lo, b_hi, N_STARTS)] if b_hi > b_lo * (1 + 1e-9) else []
     plan = [('PL', [(None, None)]),
             ('PLEC', [(ec, _plec_xml(k0, max(gamma + 0.5, -5.5), e0, ec, emin, emax)) for ec in cut_starts]),
             ('BPL', [(eb, _bpl_xml(integral, gamma, eb, emin, emax)) for eb in brk_starts])]
     for label, starts in plan:
+        if not starts:
+            out_models[label] = dict(status='skipped', error=f'no admissible start of the break energy: the band '
+                                     f'{emin:g}-{emax:g} MeV is too narrow for BrokenPowerLaw2 (starts need '
+                                     f'E_max > 3.33 E_min)', starts=[])
+            continue
         tried = []
         best = None
         for i, (e_start, spec) in enumerate(starts):
             xml = work / (f'model_{label}.xml' if e_start is None else f'model_{label}_s{i}.xml')
             xml.write_text(base_xml if spec is None else _swap_spectrum(base_xml, spec))
             entry = dict(start=i, start_energy_MeV=e_start)
+            # Everything a start produces is inside one exception boundary, and its -lnL must be finite (v1.0.1; code
+            # review of 7 Dec 2026, finding 1.3): a failed or non-finite start is recorded and never fatal, and it can
+            # never be chosen over a later valid start.
             try:
                 like = UnbinnedAnalysis(obs, str(xml), optimizer='Minuit')
                 apply_priors(like, an)                    # the same nuisance priors as the main fit
                 neg, fitrec = robust_fit(like)            # the retry ladder of the window fits (PI, 2 Dec 2026)
                 neg, fitrec = polish_newminuit(like, neg, fitrec)
+                if neg is None or not math.isfinite(float(neg)):
+                    raise RuntimeError(f'non-finite -lnL ({neg})')
+                spec_f = like['GRB'].funcs['Spectrum']
+                pars = {}
+                for pn in spec_f.paramNames:
+                    par = spec_f.getParam(pn)
+                    if par.isFree():
+                        lo, hi = par.getBounds()
+                        v = par.getValue()
+                        # indices: within 2% of their allowed range; energies/normalisations: within 1% of the limit
+                        near = (lambda b: abs(v - b) <= 0.02 * (hi - lo)) if pn.startswith('Index') else \
+                               (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
+                        pars[pn] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
+                                        bounds=[lo * par.getScale(), hi * par.getScale()],
+                                        at_bound=bool(near(lo) or near(hi)))
+                rec = dict(status='ok', logL=-float(neg), optimizer=fitrec['optimizer'],
+                           optimizer_attempts=fitrec['attempts'], polish=fitrec.get('polish'), n_free_grb=len(pars),
+                           parameters=pars, photon_flux=float(like.flux('GRB', emin, emax)),
+                           energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
             except Exception as exc:                      # a failed start is recorded, never fatal
                 entry.update(status='failed', error=str(exc)[:300])
                 tried.append(entry)
                 continue
-            spec_f = like['GRB'].funcs['Spectrum']
-            pars = {}
-            for pn in spec_f.paramNames:
-                par = spec_f.getParam(pn)
-                if par.isFree():
-                    lo, hi = par.getBounds()
-                    v = par.getValue()
-                    # indices: within 2% of their allowed range; energies/normalisations: within 1% of the limit
-                    near = (lambda b: abs(v - b) <= 0.02 * (hi - lo)) if pn.startswith('Index') else \
-                           (lambda b: abs(v - b) <= 0.01 * max(abs(b), 1e-12))
-                    pars[pn] = dict(value=v * par.getScale(), error=par.error() * abs(par.getScale()),
-                                    bounds=[lo * par.getScale(), hi * par.getScale()], at_bound=bool(near(lo) or near(hi)))
-            rec = dict(status='ok', logL=-neg, optimizer=fitrec['optimizer'], optimizer_attempts=fitrec['attempts'],
-                       polish=fitrec.get('polish'), n_free_grb=len(pars), parameters=pars,
-                       photon_flux=float(like.flux('GRB', emin, emax)),
-                       energy_flux_erg=float(like.energyFlux('GRB', emin, emax)) * 1.602176634e-6)
-            entry.update(status='ok', logL=-neg, optimizer=fitrec['optimizer'],
+            entry.update(status='ok', logL=rec['logL'], optimizer=fitrec['optimizer'],
                          polish_kept=bool((fitrec.get('polish') or {}).get('kept')))
             tried.append(entry)
             if best is None or rec['logL'] > best[1]['logL'] + 1e-6:   # strictly better; ties keep the earlier start
