@@ -395,11 +395,13 @@ zenith selection to individual photons and imposes the same cut on the livetime 
 
 \gpt{The source model combines the burst, the Galactic diffuse and isotropic templates, and sources from the Fourth
 LAT Source Catalog \citep{2020ApJS..247...33A,
-2022ApJS..260...53A, 2023arXiv230712546B} within $5^\circ$ of the ROI edge.\label{sec:background} The burst has the
+2022ApJS..260...53A, 2023arXiv230712546B} \chg{within the ROI or up to $5^\circ$ beyond its edge}.\label{sec:background} The burst has the
 Fermitools spectrum \sw{PowerLaw2}, $dN/dE \propto E^{\Gamma}$, parametrized by the photon flux in the analysis
 band and the photon index $\Gamma$. Catalog source parameters remain fixed. LATENT omits extended sources
 with spatial templates and warns when one lies in the field.}
 % src: docs/PLUGIN_CONTRACT.md (catalog_radius_deg = roi_deg + 5); notes/REVIEW_20261129_adjudication.md (#24)
+% v15 ChatGPT final review (7 Dec 2026, C9): "within 5 deg of the ROI edge" read as an annulus; src
+% src/agenticlat/request.py (catalog_radius_deg default roi_deg + 5), prepare.py (separation_deg <= catalog_radius_deg)
 
 \chg{We follow the public LAT burst analysis tool gtburst\footnote{gtburst, in the Fermitools; Galactic model ``template (fixed norm.)'' by
 default.} by fixing the Galactic normalization at 1 and fitting the isotropic normalization without a prior.}
@@ -481,7 +483,12 @@ the time-integrated window (INT, our label) over the requested span.} \gpt{Becau
 hours of background, LATENT also fits logarithmically spaced parent windows, two per decade, and evaluates
 photon probabilities with \sw{gtsrcprob} using each photon's parent-window model. The engine requires a finite
 probability column from \sw{gtsrcprob}; a failed parent makes the run partial. These probabilities therefore
-depend on both the model and the event selection.}
+depend on both the model and the event selection.} \chg{The photon table, from which LATENT takes the onset, duration
+and highest-energy photon, gives each photon the $P$ of its light-curve bin's fit; without bins, a photon held by
+overlapping windows keeps its $P$ from the window with the highest TS.}
+% v15 ChatGPT final review (7 Dec 2026, C6): the rule of the final photon table; src src/agenticlat/photons.py run()
+% (automatic binning: the bins, not INT or the parents; overlapping windows: the copy from the highest-TS window, ties
+% by window name, engine bbb093e); src/agenticlat/timing.py reads report/photons.ecsv
 % src: runs/pilot_v13/bn090510016_auto.log (P07 failed, "run: partial (failed parent windows: P07)");
 % docs/PLUGIN_CONTRACT.md (parents_per_decade 2); notes/REVIEW_20261129_adjudication.md (#1)
 
@@ -517,11 +524,11 @@ not tested the complete adaptive default with injected light curves.}
 
 \paragraph{Spectral models.} \sublabel{sec:spectral}
 \chg{For windows with $\mathrm{TS}\geq25$ and at least 15 predicted burst photons, LATENT also fits the Fermitools
-functions \sw{PLSuperExpCutoff}, with \sw{Index2}${}=1$ (an exponential cutoff), and \sw{BrokenPowerLaw2}. \chg{Each spectral-model fit that Minuit completes is refined with NewMinuit, keeping the better likelihood. Because the likelihood of a curved model can have more than one minimum in its cutoff or break energy, LATENT fits each curved model from four starting energies spaced logarithmically across the band and keeps the converged fit with the highest likelihood.} A fit is
+functions \sw{PLSuperExpCutoff}, with \sw{Index2}${}=1$ (an exponential cutoff), and \sw{BrokenPowerLaw2}. \chg{Each spectral-model fit that Minuit completes is refined with NewMinuit, keeping the better likelihood. Because the likelihood of a curved model can have more than one maximum in its cutoff or break energy, LATENT fits each curved model from four starting energies spaced logarithmically across the band and keeps the converged fit with the highest likelihood.} A fit is
 valid if it converges with finite errors and no parameter at a limit of its range. When an alternative and
 \sw{PowerLaw2} are both valid, LATENT prefers the alternative if $\Delta\mathrm{AIC}$, the Akaike information
 criterion \citep[AIC;][]{1974ITAC...19..716A}, $\mathrm{AIC}=2k-2\ln L$ for $k$ free parameters, of \sw{PowerLaw2}
-minus that of the alternative, exceeds 2. This rule identifies a model preference, not a curvature detection. We
+minus that of the alternative, exceeds 2\chg{; if both alternatives qualify, it prefers the one with the lower AIC}. This rule identifies a model preference, not a curvature detection. We
 also report $\mathrm{TS}_\mathrm{curv}$, twice the gain in $\ln L$, as defined for 4FGL \citep{2020ApJS..247...33A}.
 Its nominal significance assumes Wilks' theorem even though the \sw{PowerLaw2} limit can lie on a parameter boundary
 \citep{1954AnnMS..25..573C}, so we assess its null distribution by simulation, for one window only. The validity
@@ -529,6 +536,9 @@ rule can override a large gain: in the last automatic bin of GRB~260226A, \sw{PL
 $\mathrm{TS}_\mathrm{curv}=7.4$, but its \sw{Index1} reached the limit of $+1$, so LATENT retained \sw{PowerLaw2}. A
 cutoff softens the spectrum with energy, whereas evolution of the power-law index within a window hardens the summed
 intrinsic spectrum (Appendix~\ref{app:likelihood}).}
+% v15 ChatGPT final review (7 Dec 2026, C2/C3; PI: include the must-have findings): "more than one minimum" ->
+% "maximum" (the likelihood is maximized); the rule when both alternatives qualify, from src/agenticlat/spectral.py
+% choose_model (max(cands) over Delta AIC vs PL = the lower AIC)
 % v15: NewMinuit refinement (engine c2bbc06) and four-start curved fits (engine 9b93263, PI 6 Dec 2026) described;
 % src src/agenticlat/spectral.py fit_models (N_STARTS = 4, np.geomspace starts), polish_newminuit; paper/V15_METHOD_TEXT.md
 % v14 Gemini review (G2, 2.2 spectral models): the AIC rule stated once (it read "improves ... by more than 2, that
@@ -834,12 +844,14 @@ from a run folder that it neither created nor verified, asking it to run \sw{ver
 reporting failure and was added after the pilot.}
 % src: AGENTS.md; bin/hooks/verify_before_report.py; .claude/settings.json; .codex/hooks.json
 
-\chg{\label{sec:safeguard-tests}\label{sec:val-failures}We evaluated the engine checks with 16 cases built from copies
+\chg{\label{sec:safeguard-tests}\label{sec:val-failures}We evaluated the engine checks \chg{during development} with 16 cases built from copies
 of real requests and run folders: 10 planted faults, among them a looser event class, a sign error in declination, a
 span outside the data, a limb burst, stale cached fits, a modified product and a failed parent window, and 6 controls
 without a fault. Each fault produced the intended refusal or flag, and no control produced one. A separate suite of
 \chg{366} unit tests runs without the Fermitools and covers the request format, refusals, binning, injected decays, timing,
-cached-result identities and the Stop hook, on synthetic session transcripts.}
+cached-result identities and\chg{, on synthetic session transcripts, the Stop hook}.}
+% v15 ChatGPT final review (7 Dec 2026, C11, C13): "on synthetic session transcripts" now attached to the Stop hook only;
+% "during development": the 16 tool-layer cases ran on commit f311066 (bench_agent/RESULTS_p3.md, 3 Dec), before v1.0.0
 % src: bench_agent/RESULTS_p3.md (tool layer: 16 of 16 cases as expected); unit tests at engine 082c1ae (the last commit
 % touching src/ or tests/): 255 OK (PYTHONPATH=src python -m unittest discover -s tests, rerun 6 Dec)
 % v15 refresh, src: unit tests at engine 9b93263 (v1.0.0, the last commit touching src/ or tests/; working tree clean in
@@ -1198,9 +1210,13 @@ a break at $32.9\pmud{2.9}{1.4}$\,s and $\alpha_2=1.633\pmud{0.078}{0.101}$.} Sh
 moves $\alpha_1$ from 9.5 to 1.8 but keeps $\alpha_2$ between 1.27 and 1.73 (Figure~\ref{fig:260226}(d);
 Table~\ref{tab:decay} compares three binnings). The soft-spectrum screen flagged nine bins between 23.6 and 65.5\,s with a
 mean index of $-3.18\pm0.10$\chg{ (Section~\ref{sec:val-calibration} gives its null flag rate and $p$); because we
-developed the screen on this burst, the flag is not an independent test.} The integrated spectrum prefers
-\sw{PLSuperExpCutoff} ($\Delta\mathrm{AIC}=\chg{3.8}$), with a simulated tail
+developed the screen on this burst, the flag is not an independent test.} \chg{For the integrated spectrum, both curved
+models meet the AIC criterion, and LATENT prefers \sw{PLSuperExpCutoff}, which has the lower AIC
+($\Delta\mathrm{AIC}=3.8$, against 2.8 for \sw{BrokenPowerLaw2}),} with a simulated tail
 probability of about \tbu{0.01} (Section~\ref{sec:val-calibration}). \chg{In the prompt emission,
+% v15 ChatGPT final review (7 Dec 2026, C4): both alternatives qualify; src runs/v13/GRB260226A_auto/fits/INT_spectra.json
+% (preferred PLEC; PLEC valid, TS_curv 5.761, delta_AIC_vs_PL 3.761; BPL valid, TS_curv 6.847, delta_AIC_vs_PL 2.847;
+% verify 15 bound, 0 drifted, 7 Dec); it read "The integrated spectrum prefers PLSuperExpCutoff (Delta AIC = 3.8)"
 \citet{2026arXiv260727650H} find an extra hard component peaking at sub-GeV energies, which a cutoff power law
 describes best at early times. LAT data alone cannot decide whether the soft LAT emission is the component peaking at
 15--60\,MeV that \citet{2026arXiv260726129B} reported.}
@@ -1518,7 +1534,7 @@ under the response and background assumptions described here. Reconstructing emi
 in the MeV range, as reported for GRB~260226A, would require a joint GBM and LLE analysis.}
 % src: skills/fermi-lat-agent/SKILL.md (Reusable); notes/REVIEW4_v3_draft_adjudication.md (wording: "any LAT transient")
 
-\chg{Across the choices we varied, the late decay index changed little, whereas the early decay index, short-window
+\chg{For GRB~260226A, across the choices we varied, the late decay index changed little, whereas the early decay index, short-window
 TS and short-window fluxes depend on $T_0$, the background treatment and the spacecraft-file cadence; the coverage of
 the reported uncertainties remains untested.} \gpt{Temporal results remain conditional on the analysis configuration:
 the $T_0$ scan measures sensitivity to the origin, while onset and duration depend on the photon-probability window
@@ -1526,6 +1542,8 @@ and the analyzed span. Isolated late photons set the end times of three of ten p
 (Section~\ref{sec:val-pilot}).} The effect of the
 scalar-response approximation in the profile fit remains unmeasured. We have not tested upper-limit indices other
 than $-2$.
+% v15 ChatGPT final review (7 Dec 2026, C7): restricted to GRB 260226A (alpha2 1.27-1.73 over the T0 scan, Sect.
+% 4.5.1); the pilot is not covered: GRB 160625B's T0 scan moves its late index 1.48-2.64 (Table 6 source comment)
 % v14 (G3-type repetition): "The T95 completeness flag is not a calibrated bound." dropped; Sect. 2.2 states it ("This
 % completeness flag neither supplies a calibrated bound nor estimates missing fluence.")
 % v13: the last sentence moved from the upper-limit paragraph of Sect. 2.2 (PI choice, 5 Dec, third set)
@@ -1540,8 +1558,16 @@ than detecting physical components. Localization starts once at the input positi
 the celestial poles. The parabolic check of
 Section~\ref{sec:timing} flagged none of the 24 runs in which \sw{gtfindsrc} moved from the requested position; in
 the other five, all with catalog positions, \sw{gtfindsrc} stayed there, so the check holds trivially. Because the
-check is one-sided, an observed drop larger than predicted, as for GRB~190114C, does not flag the radius.} Coverage
+check is one-sided, an observed drop larger than predicted, as for GRB~190114C, does not flag the radius.} \chg{In
+the 21 runs with a valid TS map, the map's 90\% radius lies within 0.90--1.12 of the \sw{gtfindsrc} radius in 19, but
+is 2.0 and 3.5 times larger in two sparse windows, with 3 and 11 events.} Coverage
 against precise counterparts remains untested.
+% v15 ChatGPT final review (7 Dec 2026, C8; PI: include the must-have findings): the map cross-check result, before only
+% in the Sect. 2.2 source comment; recomputed 7 Dec from runs/v13/*/report/localization.json and
+% runs/pilot_v13/*/report/localization.json (map 90% radius, profile grid where it replaced a capped gttsmap, over
+% stat_radii_deg 0.9): 21 valid maps (Banerjee_bins_bkgfixed: capped gttsmap, grid failed, not counted), 19 within
+% 0.90-1.12; 2.02 in pilot_v13/bn140402007_auto (P01, 3 events) and 3.54 in pilot_v13/bn140323433_catalog (BEST, 11
+% events); verify 14 and 15 bound, 0 drifted (7 Dec); radius_source gtfindsrc, radius_reliable true in all
 % v14 Gemini review (G2, Sect. 5 para 5; G1.4; G6.2; G3): the rule itself moved to Sect. 2.2 (one sentence, with "below
 % 1"); the result kept here with the 24 non-trivial and 5 trivial runs and the GRB 190114C example (PI); "predicts
 % there a TS drop" gone with the rule; energy dispersion (PI decision 54: matters for standard LAT below a few hundred
@@ -1670,7 +1696,12 @@ NumPy \citep{2020Natur.585..357H}, SciPy \citep{2020NaMet..17..261V}, Matplotlib
 $N_\mathrm{pred}=\int N(E)\,\epsilon(E)\,dE$, where the exposure $\epsilon(E)$ is the effective area integrated over
 the livetime in the window at the source's inclination\chg{, obtained as described in Section~\ref{sec:exposure}}.} Photon probabilities come from \sw{gtsrcprob}
 with the best-fit model of the window. Each fit, with and without the burst, starts with Minuit; if Minuit fails,
-the engine restarts from the same values with NewMinuit, and then with DRMNFB followed by NewMinuit.
+the engine restarts from the same values with NewMinuit, and then with DRMNFB followed by NewMinuit. \chg{The
+spectral-model fits of Section~\ref{sec:spectral} follow the same sequence from each starting energy, and a fit that
+Minuit completes is then refined with NewMinuit.}
+% v15 ChatGPT final review (7 Dec 2026, C5): the retry ladder linked to the refinement and the starts; src
+% src/agenticlat/spectral.py fit_models (per start: robust_fit, then polish_newminuit; polish only when the optimizer
+% was Minuit)
 % v14 Gemini review (G3, G1.10): the exposure sentence ("By default the agent integrates the spacecraft history directly
 % at the source position; with a 1-s pointing file it uses that file, and over long spans with 1-s pointing it uses the
 % livetime cube built from the 1-s rows.") repeated the exposure paragraph of Sect. 2.2 and is replaced by a pointer
@@ -1842,8 +1873,8 @@ Setting and default & \chg{Precedent in 1FLGC or 2FLGC} & Chosen for this implem
 \cell[4.2cm]{Good time: \sw{(DATA\_QUAL>0)\&\&}\\ \sw{(LAT\_CONFIG==1)\&\&}\\ \sw{(IN\_SAA!=T)\&\&}\\ \sw{(LIVETIME>0)};\\ whole ROI above the zenith limit} &
 \cell[5.2cm]{---} & \cell[4.8cm]{Standard LAT data-quality cuts, as gtburst} \\[9mm]
 \cell[4.2cm]{Source model: burst \sw{PowerLaw2}, index in $[-6, 0.01]$; Galactic \sw{gll\_iem\_v07} fixed at 1,
-isotropic \sw{iso\_P8R3\_TRANSIENT020E\_}\allowbreak\sw{V3\_v1} free in $[0.1, 10]$ (gtburst); 4FGL-DR4 sources within $5^\circ$ of the
-ROI edge, frozen} &
+isotropic \sw{iso\_P8R3\_TRANSIENT020E\_}\allowbreak\sw{V3\_v1} free in $[0.1, 10]$ (gtburst); 4FGL-DR4 sources in the ROI or up to $5^\circ$ beyond its
+edge, frozen} &
 \cell[5.2cm]{2FLGC time-resolved fits; 2FLGC search: both free; \chg{1FLGC: Galactic at 1, isotropic
 estimate from BKGE, the 1FLGC Background Estimation tool, with a ${\sim}15\%$ prior (Transient class)}} &
 \cell[4.8cm]{Follows gtburst; other treatments available; \chg{$\mathrm{TS}_\mathrm{bkg}$ with a 15\% prior beside}
