@@ -392,10 +392,15 @@ def sec_navigation(p, rec):
                    f'and the zenith angle {deg(P(p, "zenith_at_T0_deg"), 1)}; over the span $\\theta$ ranged from '
                    f'{deg(P(p, "theta_range_deg")[0], 1)} to {deg(P(p, "theta_range_deg")[1], 1)} and $\\zeta$ from '
                    f'{deg(P(p, "zenith_range_deg")[0], 1)} to {deg(P(p, "zenith_range_deg")[1], 1)}. ')
+    limb = V(p, 'gtmktime_roicut') == 'no'                 # limb mode (campaign lesson S9-12)
     out.append(f'The run selected good time with \\texttt{{gtmktime}}, filter {tex_path(V(p, "gtmktime_filter"))} '
-               f'and \\texttt{{roicut={tex(V(p, "gtmktime_roicut"))}}}, which also removes the times when the '
-               f'{V(p, "roi_deg"):g}$^\\circ$ ROI reaches beyond the {V(p, "zmax_deg"):g}$^\\circ$ zenith limit. It '
-               f'kept {len(gtis)} interval' + ('s' if len(gtis) != 1 else '') + ' (Table~\\ref{tab:gtis}). ')
+               f'and \\texttt{{roicut={tex(V(p, "gtmktime_roicut"))}}}, '
+               + (f'so the good time keeps the times when the {V(p, "roi_deg"):g}$^\\circ$ ROI reaches beyond the '
+                  f'{V(p, "zmax_deg"):g}$^\\circ$ zenith limit (limb mode: the limit is applied to each photon and to the '
+                  'livetime cube instead). ' if limb else
+                  f'which also removes the times when the {V(p, "roi_deg"):g}$^\\circ$ ROI reaches beyond the '
+                  f'{V(p, "zmax_deg"):g}$^\\circ$ zenith limit. ')
+               + f'It kept {len(gtis)} interval' + ('s' if len(gtis) != 1 else '') + ' (Table~\\ref{tab:gtis}). ')
     pres = P(p, 'good_intervals_s') or []
     rows = []
     for i in range(max(len(gtis), len(pres))):
@@ -406,8 +411,8 @@ def sec_navigation(p, rec):
                          ['\\#', '{Start [s]}', '{Stop [s]}', '{Start [s]}', '{Stop [s]}'], rows,
                          'Good-time intervals in seconds from $T_0$. Columns 2--3: the run\'s intervals '
                          '(\\texttt{prepare\\_summary.json}, \\texttt{gtis\\_relative\\_s}). Columns 4--5: the '
-                         'intervals that the same filter and ROI cut keep in the FT2 rows, recomputed for '
-                         'presentation only.', 'tab:gtis'))
+                         'intervals that the same filter' + (' (no ROI cut)' if limb else ' and ROI cut') + ' keep in '
+                         'the FT2 rows, recomputed for presentation only.', 'tab:gtis'))
     agree = P(p, 'gti_max_edge_difference_s')
     if not p['presentation'].get('unavailable'):
         if agree is None:
