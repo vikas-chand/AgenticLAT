@@ -646,7 +646,8 @@ def sec_photons(p, rec):
     out.append(f'Timing is measured from the timing origin MET {V(p, "timing_T0_MET"):.3f} '
                f'({tex(V(p, "timing_T0_source"))}), which can differ from the window $T_0$. The first photon with '
                f'$P>{V(p, "timing_p_onset")}$ arrived at {on.get("first_photon_s", float("nan")):.3f}\\,s '
-               f'$\\pm$\\,{on.get("first_photon_err_s", float("nan")):.3f}\\,s ({on.get("first_photon_energy_MeV", float("nan")):.1f}\\,MeV, '
+               + (f'$\\pm$\\,{on["first_photon_err_s"]:.3f}\\,s ' if on.get('first_photon_err_s') is not None else '')   # none without light-curve windows (S9-13)
+               + f'({on.get("first_photon_energy_MeV", float("nan")):.1f}\\,MeV, '
                f'$P$={on.get("first_photon_P", float("nan")):.4f}, window {tex(on.get("first_photon_window", "--"))}); the '
                + (f'first photon above 1\\,GeV at {on["first_above_1GeV_s"]:.2f}\\,s. ' if on.get('first_above_1GeV_s') is not None
                   else 'run has no photon above 1\\,GeV with that probability. ')   # campaign lesson S9-13
