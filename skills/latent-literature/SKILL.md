@@ -222,19 +222,52 @@ reached the PI is an intervention; a hit counts toward the hit rate). After the 
 - **Quotes across PDF line breaks.** A hyphenated line end ("inter-\nval") does not match; quote a stretch without one.
 - **Collecting by name alone.** Identity is by trigger number and time; a same-day burst's papers are contamination.
 - **Over the cap.** Stop collecting; mark the channels not run as BLOCKED by the cap.
+- **Editing items by id (S9-15).** Select a comparison item to edit by its quantity and assert it; ids are renumbered.
+- **Railing from the wrong run (S9-17).** The L7 check of a catalog-window item reads that run's own `summary.json`
+  `index_fixed`/`index_at_bound` and `report/lightcurve.ecsv` `index_free` (a window below `ts_detect` holds the index
+  fixed without being listed in `index_fixed`).
+- **Names (S9-14).** The catalog names some bursts by trigger number (GRB + 9 digits); papers and circulars use the
+  letter name, which the catalog row does not give: verify the identity (trigger time or number) before using a source.
+- **Numbers in prose.** Every number in a paragraph must be in that part's data; write ratios and thresholds from
+  other parts in words.
 
-## Pilot findings awaiting the PI's review as rules (6 Dec 2026; `notes/CAT231_LESSONS.md`)
-Not yet rules of this skill; read them as warnings until the PI decides.
-- CAT-002: FERMILGRB `lat_bpl_timebreak`, `lat_f0` and `lat_bpl_f0` look like log10 values though described
-  linearly.
-- CAT-003: compare the catalog's `tl0` and `tl1` with the first and last P > 0.9 photons of `report/photons.ecsv`,
-  never LATENT's T90 with `tl100`.
-- CAT-004: a quick-look circular's photon arrival time can differ from the event file (GRB 260226A: 420 s cited,
-  433 s measured); check photon times against the FT1 event.
-- CAT-005: a decomposed broadband component (a bolometric afterglow decay, an extra component over a Band function)
-  has no counterpart in LATENT's LAT-only products.
-- QC note (GRB 260226A): `summary.json` headline `max_photon_MeV` is the highest energy of any probability,
-  `max_energy_photon` requires P > 0.9; say which one you compare.
+## Rules learned in agent wave 1 (PI, 8 Dec 2026: "unique rules goes into the skills")
+Distilled from 58 comparisons of 29 bursts (`notes/CAT231_WAVE1_DISTILLATION.md`; the lessons behind each rule are in
+`notes/CAT231_LESSONS.md`). They are rules of this skill from wave 2 on; wave 1 was scored without them.
+
+1. **Windows (CAT-001, CAT-006).** Window quantities (photon index, flux, TS) are compared only between matching
+   windows: an auto run's INT is not a catalog window, so those items are INCOMPARABLE (interval) in the auto run and
+   compared in the catalog-window run. Catalog TS depends on the background prescription: TS is INCOMPARABLE, its ratio
+   is reported for information, and the flux and index of the same window carry the reproduction verdict.
+2. **Duration (CAT-003).** Never LATENT T90 against the catalog tl100 (INCOMPARABLE, definition); compare tl0 and tl1
+   photon by photon (rule 3).
+3. **Identify the photon first (CAT-004, CAT-007, CAT-009, CAT-011).** A published first, last or highest-energy photon
+   is found in `report/photons.ecsv` (any P) or the run event file by arrival time, and by energy when the time is
+   doubtful; that event is diffed. An arrival time does not depend on the reconstruction: a circular time that matches no
+   event of that energy is GENUINE-DISAGREEMENT, ours better supported (their issue). An energy from an older
+   reconstruction is compared with the Pass 8 value of the same event. When our own first, last or highest photon is a
+   different event (the probability model, or limb mode keeping photons near the limb), score that item INCOMPARABLE
+   and list the other photons with P, energy and, in limb mode, zenith and off-axis angle.
+4. **Good time and span (CAT-008, CAT-014).** Before diffing a catalog photon (tl0, tl1), check that it lies in our
+   good-time intervals and inside our light curve; otherwise INCOMPARABLE (good time, or analysed span).
+5. **Upper limits and missing errors (CAT-013, CAT-015; PI, 8 Dec 2026: "we have rules for where to get an upper limit
+   and how to get one").** Our rule decides where a window is an upper limit and how it is computed
+   (`docs/PLUGIN_CONTRACT.md`: TS < `ts_detect` gives the Fermitools profile-likelihood 95% upper limit with the index
+   fixed at `ul_index`). A published value printed without an error (e.g. a catalog flux error of 0.0) is not a
+   measurement with an error: compare it as an upper limit (`limit: upper`), our measured flux or our upper limit
+   against it, never as a TENSION weighed by our error alone. A window that is a non-detection in both analyses has no
+   flux or index comparison.
+6. **Decay models (CAT-002, CAT-010).** The catalog break time (`lat_bpl_timebreak`) reads as log10(t/s) when seconds
+   are implausible; say so. Compare like with like: our PL index with `lat_spl_index1` only when both analyses prefer a
+   single power law; our BPL indices with `lat_bpl_index1/2` only when the breaks pair (log reading); `late_index`
+   names whichever catalog model has the lower chi2. Otherwise INCOMPARABLE (model).
+7. **Decomposed components (CAT-005).** A component separated in a broadband fit (an additional power law over a Band
+   function, a bolometric afterglow) is not a LAT-band quantity: INCOMPARABLE, with our LAT-band value beside it.
+8. **Values without an error or interval (CAT-012).** Look for the error and interval in the paper body within the
+   collection cap; INCOMPARABLE only if the body gives neither.
+
+QC note (GRB 260226A): `summary.json` headline `max_photon_MeV` is the highest energy of any probability;
+`max_energy_photon` requires P > 0.9; say which one you compare.
 
 ## Hand-off
 Downstream: the latent-report skill (Phase 2 build onward), whose stamp brief covers the literature claims: each quote
