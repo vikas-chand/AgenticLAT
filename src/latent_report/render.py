@@ -1049,9 +1049,9 @@ def lmetric(p3):
     if k == 'absolute':
         return f'$\\Delta={lnum(m.get("delta"))}$'
     if k == 'relative':
-        return f'$\\Delta={lnum(m.get("delta"))}$, rel.\\ {lnum(m.get("relative"))}'
+        return f'$\\Delta={lnum(m.get("delta"))}$, rel.\\ ${lnum(m.get("relative"))}$'   # lnum may be scientific: math mode (S9-18)
     if k == 'position':
-        return (f'sep.\\ {lnum(m.get("separation_deg"))}$^\\circ$, {lnum(m.get("ratio"))}\\,$r_\\mathrm{{c}}$')
+        return (f'sep.\\ ${lnum(m.get("separation_deg"))}^\\circ$, ${lnum(m.get("ratio"))}\\,r_\\mathrm{{c}}$')
     if k == 'limit':
         return 'satisfied' if m.get('satisfied') else 'violated'
     return ''
