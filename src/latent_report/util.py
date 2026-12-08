@@ -158,8 +158,10 @@ def fpm(x, err=None, nd=2, minus=None, plus=None):
     r"""$x \pm e$ or $x^{+p}_{-m}$ with nd decimals (math mode)."""
     if not finite(x):
         return '--'
-    if finite(minus) and finite(plus):
-        return rf'${x:.{nd}f}^{{+{plus:.{nd}f}}}_{{-{minus:.{nd}f}}}$'
+    if finite(minus) and finite(plus):     # an error as recorded keeps its sign: a negative upper error prints as -e, not +-e
+        up = f'+{plus:.{nd}f}' if plus >= 0 else f'{plus:.{nd}f}'
+        lo = f'-{minus:.{nd}f}' if minus >= 0 else f'+{-minus:.{nd}f}'
+        return rf'${x:.{nd}f}^{{{up}}}_{{{lo}}}$'
     if finite(err):
         return rf'${x:.{nd}f}\pm{err:.{nd}f}$'
     return f'${x:.{nd}f}$'
