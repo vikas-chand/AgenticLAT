@@ -7,7 +7,7 @@
   "properties": {
     "schema": {"const": "latent-literature-sources.v1"},
     "event": {"type": "string"},
-    "grb_name": {"type": "string", "pattern": "^GRB ?\\d{6}[A-Z]?$"},
+    "grb_name": {"type": "string", "pattern": "^GRB ?(\\d{6}[A-Z]?|\\d{9})$", "description": "a GCN name, or the LAT catalog trigger-number name (GRB + 9 digits) for a burst the catalog names that way (campaign lesson S9-14)"},
     "trigger": {
       "type": "object",
       "required": ["name", "met"],
