@@ -9,6 +9,8 @@ class FakeLike:
     def __init__(self, newminuit_neg, newminuit_code=0):
         self.value, self.nm_neg, self.nm_code = 'minuit', newminuit_neg, newminuit_code
         self.optObject = types.SimpleNamespace(getRetCode=lambda: 0)
+        like = self                                       # -lnL of the current state (Minuit's is 100.0)
+        self.logLike = types.SimpleNamespace(value=lambda: -(100.0 if like.value == 'minuit' else like.nm_neg))
 
     def fit(self, verbosity=0, covar=True, optimizer='Minuit'):
         if optimizer == 'NewMinuit':

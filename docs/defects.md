@@ -21,6 +21,8 @@ defects at the named commits; it does not certify the code.
 | Profile tails outside the grid invented; timing origin could fall back to the decay origin | third external review | wider grid, zero-flux point, tested tails; timing from the GBM trigger | fc25ae5 |
 | Profile refits fell into worse minima (α2 moved from 1.535 to 1.607 between reruns) | comparing reruns | two starts per grid point; a profile must reach its window fit | 1167cde |
 | Simulated background drawn from three events | background check of the simulations | all events weighted by 1 − P (round 3) | fe1a2a8 |
+| A rejected NewMinuit polish returned Minuit's earlier −lnL with refitted parameters | code review of 7 Dec 2026 | the refit's own −lnL returned (v1.0.1) | 0b1ca25 |
+| The v1.0.1 refit failed good starts: Minuit restarted at its own minimum returned code 1 at the same −lnL | round 5 of the curvature simulations (51 BrokenPowerLaw2 starts in 45 of 200 simulations) | no refit: Minuit's own converged fit is restored (values, errors, covariance) and must give back its −lnL | v1.0.2 |
 
 Notes. Since: the commit that introduced the check. All checks are in the code of the v6 paper runs (1167cde); the
 last is in the simulation scripts.

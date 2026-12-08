@@ -1,7 +1,7 @@
 """v1.0.1 fixes of the spectral comparison (code review of 7 Dec 2026, findings 1.2 and 1.3), tested with fake
 likelihoods (no Fermitools):
-- a rejected NewMinuit polish returns the -lnL of the Minuit refit, the same fit whose parameters are read afterwards;
-  a refit that raises, does not converge or is non-finite fails the start;
+- a rejected NewMinuit polish restores Minuit's converged state and returns its -lnL, with no refit (v1.0.2, campaign
+  lesson S9-8); a restored state that does not give back that -lnL fails the start;
 - a start with a non-finite -lnL is never chosen over a later valid start;
 - an exception while reading a start's parameters or fluxes fails that start only;
 - BrokenPowerLaw2 starts lie inside the break bounds, and a band too narrow for them skips BPL with the reason."""
@@ -82,27 +82,25 @@ class FakeLike:
 
 
 class RefitLike:
-    """For polish_newminuit: NewMinuit returns nm_neg (code nm_code); the Minuit refit returns refit_neg (code
-    refit_code) and moves the state to it, or raises."""
-    def __init__(self, nm_neg, refit_neg, nm_code=0, refit_code=0, refit_raises=False):
-        self.nm_neg, self.refit_neg, self.nm_code = nm_neg, refit_neg, nm_code
-        self.refit_code, self.refit_raises = refit_code, refit_raises
-        self.state = 'minuit'
+    """For polish_newminuit: Minuit's state gives -lnL minuit_neg; NewMinuit returns nm_neg (code nm_code) and moves
+    the state. Any further fit is recorded (v1.0.2 makes none after a rejected polish)."""
+    def __init__(self, nm_neg, minuit_neg=100.0, nm_code=0, restore_neg=None):
+        self.nm_neg, self.nm_code, self.minuit_neg = nm_neg, nm_code, minuit_neg
+        self.restore_neg = minuit_neg if restore_neg is None else restore_neg
+        self.state, self.fits = 'minuit', []
         self.optObject = types.SimpleNamespace(getRetCode=lambda: 0)
+        like = self
+        self.logLike = types.SimpleNamespace(value=lambda: -{'minuit': like.restore_neg,
+                                                               'newminuit': like.nm_neg}[like.state])
 
     def fit(self, verbosity=0, covar=True, optimizer='Minuit'):
+        self.fits.append(optimizer)
         if optimizer == 'NewMinuit':
             self.state = 'newminuit'
             code = self.nm_code
             self.optObject = types.SimpleNamespace(getRetCode=lambda: code)
             return self.nm_neg
-        if self.refit_raises:
-            self.state = 'mutated'
-            raise RuntimeError('refit raised')
-        self.state = ('minuit refit', self.refit_neg)
-        code = self.refit_code
-        self.optObject = types.SimpleNamespace(getRetCode=lambda: code)
-        return self.refit_neg
+        raise AssertionError('no Minuit refit after a rejected polish (v1.0.2)')
 
 
 class FakeState:
@@ -117,31 +115,31 @@ def _install_state_stub():
     sys.modules['LikelihoodState'] = types.SimpleNamespace(LikelihoodState=FakeState)
 
 
-class PolishRefit(unittest.TestCase):
+class PolishRestore(unittest.TestCase):
     def setUp(self):
         _install_state_stub()
         from agenticlat import spectral
         self.polish = spectral.polish_newminuit
         self.rec = dict(optimizer='Minuit', attempts=[])
 
-    def test_moving_refit_returns_its_own_objective(self):
-        like = RefitLike(nm_neg=100.5, refit_neg=99.9)
-        neg, rec = self.polish(like, 100.0, self.rec)
-        self.assertEqual(neg, 99.9)                                   # the objective of the state now in `like`
-        self.assertEqual(like.state, ('minuit refit', 99.9))
-        self.assertFalse(rec['polish']['kept'])
-        self.assertAlmostEqual(rec['polish']['refit']['change'], -0.1)
-        self.assertEqual(rec['polish']['refit']['return_code'], 0)
+    def test_rejected_polish_returns_minuits_own_fit_without_a_refit(self):
+        for kw in (dict(nm_neg=100.5), dict(nm_neg=99.0, nm_code=1), dict(nm_neg=float('nan'))):
+            like = RefitLike(**kw)
+            neg, rec = self.polish(like, 100.0, self.rec)
+            self.assertEqual(neg, 100.0)                              # Minuit's -lnL, the state now in `like`
+            self.assertEqual(like.state, 'minuit')
+            self.assertEqual(like.fits, ['NewMinuit'])                # no refit that could fail a good start
+            self.assertFalse(rec['polish']['kept'])
+            self.assertAlmostEqual(rec['polish']['restored']['change'], 0.0)
+            self.assertNotIn('refit', rec['polish'])
 
-    def test_failed_refit_fails_the_start(self):
-        for kw in (dict(refit_code=4), dict(refit_raises=True), dict(refit_neg=float('nan'))):
-            args = dict(nm_neg=100.5, refit_neg=100.0)
-            args.update(kw)
+    def test_restore_that_does_not_give_back_the_minuit_objective_fails_the_start(self):
+        for bad in (100.01, float('nan')):
             with self.assertRaises(RuntimeError):
-                self.polish(RefitLike(**args), 100.0, self.rec)
+                self.polish(RefitLike(nm_neg=100.5, restore_neg=bad), 100.0, self.rec)
 
     def test_kept_newminuit_is_unchanged(self):
-        neg, rec = self.polish(RefitLike(nm_neg=99.0, refit_neg=0.0), 100.0, self.rec)
+        neg, rec = self.polish(RefitLike(nm_neg=99.0), 100.0, self.rec)
         self.assertEqual(neg, 99.0)
         self.assertTrue(rec['polish']['kept'])
 

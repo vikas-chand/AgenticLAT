@@ -115,11 +115,15 @@ def polish_newminuit(like, neg, fitrec):
     (PI, 6 Dec 2026; cluster pilot lesson S1-10: Minuit returned code 0 at a minimum 0.79 lnL shallower than NewMinuit
     found on another platform, flipping a marginal model preference). Applied to every model of the spectral comparison
     (PowerLaw2 too, so TS_curv compares like with like). A fit already finished by NewMinuit (a ladder fallback) is kept.
-    If NewMinuit does not improve -lnL (or fails), the Minuit state is restored and Minuit is run again from it for the
-    covariance. That run is a new minimization, so its -lnL, return code and state are the result (v1.0.1; code review
-    of 7 Dec 2026, finding 1.2: v1.0.0 returned the earlier -lnL with the refitted parameters): the -lnL returned and the
-    parameters, errors and fluxes read afterwards come from the same fit. A refit that raises, does not converge (code
-    != 0) or gives a non-finite -lnL raises RuntimeError, which fails that start (fit_models records it).
+    If NewMinuit does not improve -lnL (or fails), the saved Minuit state is restored, and Minuit's own converged fit
+    (code 0) is the result: the Fermitools LikelihoodState holds the parameter values, their errors and the covariance,
+    so the -lnL returned and the parameters, errors and fluxes read afterwards all come from that one fit. There is no
+    refit (v1.0.2, 8 Dec 2026). v1.0.0 refitted with Minuit for the covariance and returned the earlier -lnL with the
+    refitted parameters (code review of 7 Dec 2026, finding 1.2); v1.0.1 returned the refit and failed the start when
+    the refit's code was not 0, but a Minuit refit started at its own minimum often returns code 1 at the same -lnL,
+    which failed good starts (round 5 of the curvature simulations: 51 BrokenPowerLaw2 starts in 45 of 200
+    simulations; campaign lesson S9-8). A restored state that does not give back Minuit's -lnL (within 1e-3) raises
+    RuntimeError, which fails that start (fit_models records it).
     Returns (-lnL, record) with record['polish'] describing what happened."""
     if fitrec.get('optimizer') != 'Minuit':
         return neg, dict(fitrec, polish=dict(tried=False, reason='fit already finished by ' + str(fitrec.get('optimizer'))))
@@ -137,18 +141,13 @@ def polish_newminuit(like, neg, fitrec):
         rec['kept'] = True
         return neg2, dict(fitrec, optimizer='Minuit+NewMinuit', polish=rec)
     import math
-    saved.restore()
+    saved.restore()                                        # Minuit's values, errors and covariance (code 0)
     rec['kept'] = False
-    try:                                                   # Minuit again from the restored state: its result is kept
-        neg3 = float(like.fit(verbosity=0, covar=True, optimizer='Minuit'))
-        code3 = int(like.optObject.getRetCode())
-    except RuntimeError as exc:
-        raise RuntimeError(f'polish: the Minuit refit after a rejected NewMinuit failed: {str(exc)[:160]}')
-    rec['refit'] = dict(optimizer='Minuit', return_code=code3, negloglike=neg3, change=neg3 - neg)
-    if code3 != 0 or not math.isfinite(neg3):
-        raise RuntimeError(f'polish: the Minuit refit after a rejected NewMinuit did not converge (code {code3}, '
-                           f'-lnL {neg3})')
-    return neg3, dict(fitrec, polish=rec)
+    neg_r = -float(like.logLike.value())
+    rec['restored'] = dict(negloglike=neg_r, change=neg_r - neg)
+    if not math.isfinite(neg_r) or abs(neg_r - neg) > 1e-3:
+        raise RuntimeError(f'polish: the restored Minuit state does not give back its -lnL ({neg_r} vs {neg})')
+    return neg, dict(fitrec, polish=rec)
 
 
 def fit_models(obs, base_xml, gamma, integral, highest_photon_MeV, an, work):
