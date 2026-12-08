@@ -482,7 +482,7 @@ class Builder:
     # ---------------------------------------------------------------- P8 spectral models
     def p_spectra(self):
         sm = 'report/spectral_models.ecsv'
-        if not self.run.path(sm).is_file():
+        if not self.run.path(sm).is_file() and not self.run.spectra_files():
             # the spectra step ran and refitted no window: it refits only windows with TS >= 25 and N_pred >= 15
             # (agenticlat.spectral.run), so a faint burst has no table (campaign lesson S9-7, 8 Dec 2026)
             pa = 'prepare/parents.json'
@@ -507,15 +507,44 @@ class Builder:
                                                                     ('window', 'status', 'TS', 'Npred')],
                        'rows': considered}]
             return self.part('spectra', 'Spectral models', vals, tables)
-        names, rows, meta = self.ecsv(sm)
+        cols = ['window', 'preferred', 'TS_curv_PLEC', 'TS_curv_PLEC_nominal_sigma', 'TS_curv_BPL', 'cutoff_MeV',
+                'cutoff_err_MeV', 'cutoff_at_bound']
+        names, rows, meta = self.ecsv(sm) if self.run.path(sm).is_file() else (cols, [], {})
+        # The engine's table leaves out the integrated window (and parents) when the light curve has more than one
+        # window (agenticlat/report.py), although the spectra step fitted it; those fits are read here from their own
+        # files, with the same columns, so every fitted window is shown and its file is bound (campaign lesson S9-9,
+        # 8 Dec 2026)
+        shown = {r_['window'] for r_ in rows}
+        from_files = []
+        for f in self.run.spectra_files():
+            d = self.g(f'fits/{f}')
+            if d.get('window') in shown:
+                continue
+            m = d.get('models') or {}
+            c = (m.get('PLEC') or {}).get('parameters', {}).get('Cutoff') or {}
+            nan = float('nan')
+            rows.append(dict(window=d.get('window'), preferred=d.get('preferred') or 'none',
+                             TS_curv_PLEC=(m.get('PLEC') or {}).get('TS_curv', nan),
+                             TS_curv_PLEC_nominal_sigma=(m.get('PLEC') or {}).get('TS_curv_nominal_sigma', nan),
+                             TS_curv_BPL=(m.get('BPL') or {}).get('TS_curv', nan),
+                             cutoff_MeV=c.get('value', nan), cutoff_err_MeV=c.get('error', nan),
+                             cutoff_at_bound=bool(c.get('at_bound', False))))
+            from_files.append(d.get('window'))
         seen, dup = set(), []
         for r_ in rows:
             if r_['window'] in seen:
                 dup.append(r_['window'])
             seen.add(r_['window'])
-        vals = {'headline': self.v('summary.json', 'headline', 'spectral_models'),
-                'n_rows': S(len(rows), f'{sm} (rows)'),
-                'repeated_windows': S(dup, f'{sm} (windows listed more than once)')}
+        vals = {'headline': self.v('summary.json', 'headline', 'spectral_models', default=None),
+                'n_rows': S(len(rows), f'{sm} (rows) and fits/<window>_spectra.json'),
+                'repeated_windows': S(dup, f'{sm} (windows listed more than once)'),
+                'windows_from_fit_files': S(from_files, 'fits/<window>_spectra.json (fitted windows the run table omits)'),
+                'shown': S(dict(n_windows=len(rows),
+                                preferred_counts={k: sum(r_['preferred'] == k for r_ in rows) for k in ('PL', 'PLEC', 'BPL')},
+                                windows_preferring_curvature=[r_['window'] for r_ in rows
+                                                              if r_['preferred'] not in ('PL', 'none')],
+                                windows_without_valid_baseline=[r_['window'] for r_ in rows if r_['preferred'] == 'none']),
+                           f'{sm} and fits/<window>_spectra.json (counts over the rows shown)')}
         models = []
         for f in self.run.spectra_files():
             rel = f'fits/{f}'

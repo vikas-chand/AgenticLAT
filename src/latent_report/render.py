@@ -828,8 +828,12 @@ def sec_spectra(p, rec):
         out.append(prose(p, 'reading'))
         out.append(sources_line(p))
         return '\n\n'.join(x for x in out if x)
-    hd = V(p, 'headline') or {}
+    hd = V(p, 'shown') or V(p, 'headline') or {}           # counts over every row shown (S9-9)
     pc = hd.get('preferred_counts', {})
+    ff = V(p, 'windows_from_fit_files') or []
+    if ff:
+        out.append(f'The run\'s table lists the light-curve windows only; the comparison in window(s) {tex(lst(ff))}, '
+                   'which the spectral step also fitted, is read from its own file (\\texttt{fits/<window>\\_spectra.json}). ')
     out.append(f'The run compared models in {hd.get("n_windows")} windows; preferred counts: '
                + ', '.join(f'{tex(k)} {v}' for k, v in pc.items())
                + f'. Windows preferring curvature: {tex(lst(hd.get("windows_preferring_curvature")))}; windows without '
