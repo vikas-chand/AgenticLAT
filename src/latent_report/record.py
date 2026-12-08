@@ -443,12 +443,13 @@ class Builder:
         d = self.g(ev)
         top = ('T0_decay_MET', 'T0_decay_source', 'T0_windows_MET', 'flux_kind', 'flux_kind_source', 'window_average',
                'fitted_windows', 'fit_statistic', 'n_points', 't_ref', 'PL', 'BPL', 'delta_AIC_PL_minus_BPL',
-               'preferred', 'adequacy', 'converged', 'first_LAT_photon_P_gt_0p9_s', 'main_result')
+               'preferred', 'adequacy', 'converged', 'first_LAT_photon_P_gt_0p9_s', 'main_result', 'note')
         vals = {'chi2_' + k: self.v(ev, k, default=None) for k in top}
         pf = d.get('profile_fit') or {}
         for k in ('status', 'method', 'reason', 'fitted_windows', 'upper_limit_windows', 'windows_without_profile',
                   'windows_without_exposure', 'n_windows', 'n_detected', 'n_upper_limits', 't_ref', 'PL', 'BPL',
-                  'delta_AIC_PL_minus_BPL', 'preferred', 'converged', 'outside_grid', 'deviance_note'):
+                  'delta_AIC_PL_minus_BPL', 'preferred', 'converged', 'outside_grid', 'deviance_note', 'note'):
+            # 'note' says why a model was not fitted (e.g. 'BPL not fitted: 5 windows ...'; campaign lesson S9-10)
             vals['profile_' + k] = self.v(ev, 'profile_fit', k, default=None)
         w = pf.get('weighting') or {}
         vals['profile_weighting'] = S({k: v for k, v in w.items() if k != 'indices'}, f'{ev}#profile_fit/weighting')

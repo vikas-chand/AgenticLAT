@@ -756,8 +756,8 @@ def sec_decay(p, rec):
         return [name, al, a1, a2, tb, stat, fnum(m.get('AIC'), 2), yesno(m.get('converged'))]
     rows = [row('Profile PL', pPL, f'$S$ = {fnum(pPL.get("S"), 2)}', 'PL'),
             row('Profile BPL', pBPL, f'$S$ = {fnum(pBPL.get("S"), 2)}', 'BPL'),
-            row('$\\chi^2$ PL', cPL, f'{fnum(cPL.get("chi2"), 2)}/{cPL.get("dof")}', 'PL'),
-            row('$\\chi^2$ BPL', cBPL, f'{fnum(cBPL.get("chi2"), 2)}/{cBPL.get("dof")}', 'BPL')]
+            row('$\\chi^2$ PL', cPL, f'{fnum(cPL.get("chi2"), 2)}/{cPL.get("dof")}' if cPL else '--', 'PL'),
+            row('$\\chi^2$ BPL', cBPL, f'{fnum(cBPL.get("chi2"), 2)}/{cBPL.get("dof")}' if cBPL else '--', 'BPL')]
     out.append(longtable('@{}l c c c c l r c@{}', ['Fit', r'$\alpha$', r'$\alpha_1$', r'$\alpha_2$', r'$T_b$ [s]',
                                                    'Statistic', 'AIC', 'Conv.'], rows,
                          'Every decay model of the run (\\texttt{report/evolution.json}): profile likelihood '
@@ -767,6 +767,10 @@ def sec_decay(p, rec):
                          f'{fnum(V(p, "chi2_delta_AIC_PL_minus_BPL"), 2)} ($\\chi^2$); preferred: '
                          f'{tex(V(p, "profile_preferred"))} and {tex(V(p, "chi2_preferred"))}.', 'tab:decay',
                          size=r'\footnotesize'))
+    notes = [(V(p, 'profile_note'), 'profile likelihood'), (V(p, 'chi2_note'), '$\\chi^2$')]
+    if any(n for n, _ in notes):                          # why a model was not fitted (campaign lesson S9-10)
+        out.append('The run records why not every model was fitted: '
+                   + '; '.join(f'{words(n)} ({k})' for n, k in notes if n) + '.')
     ad = V(p, 'chi2_adequacy') or {}
     w = V(p, 'profile_weighting') or {}
     dh = V(p, 'decay_headline') or {}
