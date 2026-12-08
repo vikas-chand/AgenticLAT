@@ -827,7 +827,7 @@ def sec_spectra(p, rec):
     if V(p, 'table_status') == 'not written':
         # no window met the step's selection (campaign lesson S9-7)
         sel = V(p, 'selection') or {}
-        rows = [[tex(r['window']), tex(r.get('status') or '--'), fnum(r.get('TS'), 1), fnum(r.get('Npred'), 1)]
+        rows = [[tex(r['window']), tex(r.get('status') or '--'), fnum(r.get('TS'), 2), fnum(r.get('Npred'), 2)]   # two decimals: a value just under a threshold must not print as reaching it (S9-16)
                 for r in T(p, 'spectra_considered')['rows']]
         out.append(f'The spectral-model step ran (exit code {V(p, "stage_exit")}) and wrote no model comparison: it '
                    f'compares models only in windows with TS $\\ge$ {fnum(sel.get("TS_min"), 0)} and '
