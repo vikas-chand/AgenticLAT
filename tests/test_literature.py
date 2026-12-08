@@ -638,3 +638,20 @@ class TestLessons(Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestRowIndexSource(unittest.TestCase):
+    """Campaign lesson S9-11 (8 Dec 2026): a photon of report/photons.ecsv is cited by its row index, because the table
+    has no unique row name; the lookup reads, it does not compute."""
+    def test_row_index_reads_exactly_that_row(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'report').mkdir()
+            (Path(d) / 'report' / 'photons.ecsv').write_text(
+                '# %ECSV 1.0\n# ---\n# datatype:\n# - {name: t, datatype: float64}\n# - {name: window, datatype: string}\n'
+                '# schema: astropy-2.0\nt window\n1.5 A01\n7.25 A01\n')
+            self.assertEqual(LT.run_value(d, 'report/photons.ecsv#row=1/t'), 7.25)
+            self.assertEqual(LT.run_value(d, 'report/photons.ecsv#A01/t'), 1.5)        # by name: the first match
+            for bad in ('row=2/t', 'row=x/t', 'row=0/energy'):
+                with self.assertRaises(LookupError):
+                    LT.run_value(d, f'report/photons.ecsv#{bad}')

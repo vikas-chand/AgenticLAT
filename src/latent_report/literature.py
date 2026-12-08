@@ -113,7 +113,8 @@ def same_number(written, exact):
 
 
 def run_value(root, source):
-    """The value at a run-file source: file.json#key/path (list indices as numbers) or file.ecsv#<row name>/<column>."""
+    """The value at a run-file source: file.json#key/path (list indices as numbers), file.ecsv#<row name>/<column> or
+    file.ecsv#row=<index>/<column>."""
     rel, _, key = source.partition('#')
     path = Path(root) / rel
     if not path.is_file():
@@ -129,6 +130,11 @@ def run_value(root, source):
     if rel.endswith('.ecsv'):
         row, _, col = key.partition('/')
         _, rows, _ = read_ecsv(path)
+        if row.startswith('row='):           # a row by its index, for tables without unique names, e.g. photons.ecsv
+            try:                             # (campaign lesson S9-11, 8 Dec 2026)
+                return rows[int(row[4:])][col]
+            except (ValueError, IndexError, KeyError):
+                raise LookupError(f'{source}: no row {row!r} with column {col!r}')
         for r in rows:
             if str(r.get('name', r.get('window'))) == row and col in r:
                 return r[col]
