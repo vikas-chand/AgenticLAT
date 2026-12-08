@@ -648,8 +648,9 @@ def sec_photons(p, rec):
                f'$P>{V(p, "timing_p_onset")}$ arrived at {on.get("first_photon_s", float("nan")):.3f}\\,s '
                f'$\\pm$\\,{on.get("first_photon_err_s", float("nan")):.3f}\\,s ({on.get("first_photon_energy_MeV", float("nan")):.1f}\\,MeV, '
                f'$P$={on.get("first_photon_P", float("nan")):.4f}, window {tex(on.get("first_photon_window", "--"))}); the '
-               f'first photon above 1\\,GeV at {on.get("first_above_1GeV_s", float("nan")):.2f}\\,s. '
-               f'{words(on.get("binning_note", ""))}. The durations are {words(V(p, "timing_estimator"))}.')
+               + (f'first photon above 1\\,GeV at {on["first_above_1GeV_s"]:.2f}\\,s. ' if on.get('first_above_1GeV_s') is not None
+                  else 'run has no photon above 1\\,GeV with that probability. ')   # campaign lesson S9-13
+               + f'{words(on.get("binning_note", ""))}. The durations are {words(V(p, "timing_estimator"))}.')
     rows = [['Photon counts', _dur(c, 'T05'), _dur(c, 'T95'), _dur(c, 'T90'), yesno(c.get('T95_is_lower_limit'))],
             ['Effective-area corrected', _dur(a, 'T05'), _dur(a, 'T95'), _dur(a, 'T90'),
              yesno(a.get('T95_is_lower_limit'))]]
