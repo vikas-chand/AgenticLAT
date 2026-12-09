@@ -621,15 +621,16 @@ def sec_photons(p, rec):
                       f'Photons of the analysis made by the run (\\texttt{{report/figB\\_photons.pdf}}): energy '
                       f'against time from $T_0$, coloured by the probability $P_\\mathrm{{GRB}}$ that each photon '
                       f'belongs to the burst (\\texttt{{gtsrcprob}} with the best-fit model of its window). The star '
-                      f'marks the highest-energy photon with $P>{V(p, "p_min")}$: {me["energy_MeV"]:.1f}\\,MeV at '
-                      f'{me["t"]:.2f}\\,s. The full list is in Appendix~\\ref{{app:photons}}.', 'fig:figB'))
+                      + (f'marks the highest-energy photon with $P>{V(p, "p_min")}$: {me["energy_MeV"]:.1f}\\,MeV at '
+                         f'{me["t"]:.2f}\\,s. ' if me else f'would mark the highest-energy photon with $P>{V(p, "p_min")}$; the run has none. ')
+                      + 'The full list is in Appendix~\\ref{app:photons}.', 'fig:figB'))   # no photon above p_min (S9-19)
     rows = [['Photons in the analysis', str(V(p, 'n_photons'))],
             [f'Photons with $P>{V(p, "p_min")}$', str(V(p, 'n_P_gt'))],
             ['Sum of $P_\\mathrm{GRB}$', fnum(V(p, 'sum_P'), 2)],
-            ['Highest energy', f'{me["energy_MeV"]:.1f}\\,MeV at {me["t"]:.2f}\\,s, $P$={me["P_GRB"]:.4f}, '
-                               f'window {tex(me.get("window", "--"))}'],
-            ['First photon above 100\\,MeV', f'{f100["energy_MeV"]:.1f}\\,MeV at {f100["t"]:.2f}\\,s, '
-                                            f'$P$={f100["P_GRB"]:.4f}, window {tex(f100.get("window", "--"))}'],
+            ['Highest energy', (f'{me["energy_MeV"]:.1f}\\,MeV at {me["t"]:.2f}\\,s, $P$={me["P_GRB"]:.4f}, '
+                                f'window {tex(me.get("window", "--"))}') if me else 'none'],
+            ['First photon above 100\\,MeV', (f'{f100["energy_MeV"]:.1f}\\,MeV at {f100["t"]:.2f}\\,s, '
+                                             f'$P$={f100["P_GRB"]:.4f}, window {tex(f100.get("window", "--"))}') if f100 else 'none'],
             ['First photon above 1\\,GeV', (f'{f1g["energy_MeV"]:.1f}\\,MeV at {f1g["t"]:.2f}\\,s, $P$={f1g["P_GRB"]:.4f}, '
                                           f'window {tex(f1g.get("window", "--"))}') if f1g else 'none']]
     out.append(longtable(r'@{}L{0.35\linewidth}L{0.6\linewidth}@{}', ['Quantity', 'Value'], rows,
@@ -643,7 +644,13 @@ def sec_photons(p, rec):
                          'tab:top10'))
     on = V(p, 'timing_onset') or {}
     c, a = V(p, 'timing_counts') or {}, V(p, 'timing_aeff_corrected') or {}
-    out.append(f'Timing is measured from the timing origin MET {V(p, "timing_T0_MET"):.3f} '
+    if on.get('first_photon_s') is None:                  # no photon with P > p_onset: no onset (S9-19)
+        out.append(f'Timing is measured from the timing origin MET {V(p, "timing_T0_MET"):.3f} '
+                   f'({tex(V(p, "timing_T0_source"))}). The run records no onset: '
+                   f'{tex(on.get("status") or "no photon above the probability threshold")}. '
+                   f'The durations are {words(V(p, "timing_estimator"))}.')
+    else:
+      out.append(f'Timing is measured from the timing origin MET {V(p, "timing_T0_MET"):.3f} '
                f'({tex(V(p, "timing_T0_source"))}), which can differ from the window $T_0$. The first photon with '
                f'$P>{V(p, "timing_p_onset")}$ arrived at {on.get("first_photon_s", float("nan")):.3f}\\,s '
                + (f'$\\pm$\\,{on["first_photon_err_s"]:.3f}\\,s ' if on.get('first_photon_err_s') is not None else '')   # none without light-curve windows (S9-13)
