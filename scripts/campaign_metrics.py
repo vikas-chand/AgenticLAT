@@ -402,18 +402,24 @@ def skill_bloat(records, freeze_lines=(), root=REPO):
 def fold_corrections(records):
     """One record per (burst, kind, wave) for the rates: a later attempt in the same wave corrects the earlier one (a
     record is never edited, a correction is a new attempt). The kept record takes the order and the skills version of the
-    first attempt, so it stays in the batch, and under the skills, of the analysis it corrects (PI, 10 Dec 2026)."""
-    first, last = {}, {}
+    first attempt, so it stays in the batch, and under the skills, of the analysis it corrects; its learning event and
+    lessons are those of all its attempts (PI, 10 Dec 2026)."""
+    groups = collections.defaultdict(list)
     for r in sorted(records, key=lambda r: (r['attempt'], r['order'])):
-        k = (r['burst'], r['run_kind'], r['wave'])
-        first.setdefault(k, r)
-        last[k] = r
+        groups[(r['burst'], r['run_kind'], r['wave'])].append(r)
     out = []
-    for k, r in last.items():
-        if r is first[k]:
-            out.append(r)
-        else:
-            out.append(dict(r, order=first[k]['order'], skills=first[k]['skills'], corrected_attempts=r['attempt'] - 1))
+    for rs in groups.values():
+        first, last = rs[0], rs[-1]
+        if len(rs) == 1:
+            out.append(first)
+            continue
+        lessons = {}                                     # a lesson found in any attempt stays found; 'new' wins
+        for r in rs:
+            for x in r['lessons']:
+                if x['id'] not in lessons or x['status'] == 'new':
+                    lessons[x['id']] = x
+        out.append(dict(last, order=first['order'], skills=first['skills'], corrected_attempts=len(rs) - 1,
+                        learning_event=any(r['learning_event'] for r in rs), lessons=list(lessons.values())))
     return sorted(out, key=lambda r: r['order'])
 
 

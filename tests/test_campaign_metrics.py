@@ -264,6 +264,24 @@ class TestMetrics(unittest.TestCase):
         b = {x['burst']: x['outcome_success'] for x in CM.burst_outcomes(recs)}
         self.assertEqual(b, {'b1': False, 'b2': None, 'b3': True})
 
+    def test_a_correction_replaces_the_record_it_corrects(self):
+        first = rec_('b1', 'auto', 1, False, lessons=[('CAT-1', 'new')])
+        corr = rec_('b1', 'auto', 5, True, lessons=[('CAT-1', 'recurrence')], purpose='correction', attempt=2,
+                    version='f' * 64)
+        self.assertTrue(first['learning_event'])
+        self.assertFalse(corr['learning_event'])
+        recs = [first, rec_('b2', 'auto', 2, True), corr, rec_('b1', 'auto', 9, True, wave=2, version='e' * 64)]
+        f = CM.fold_corrections(recs)
+        self.assertEqual([(r['burst'], r['wave'], r['order']) for r in f], [('b1', 1, 1), ('b2', 1, 2), ('b1', 2, 9)])
+        k = f[0]
+        self.assertEqual((k['outcome_success'], k['skills']['version'], k['corrected_attempts']), (True, 'a' * 64, 1))
+        self.assertTrue(k['learning_event'])                       # the lesson found by the first attempt stays found
+        self.assertEqual(k['lessons'], [dict(id='CAT-1', status='new', key=None, source='t')])
+        self.assertNotIn('corrected_attempts', f[2])                # another wave is another task
+        m = CM.compute(recs + [rec_('b2', 'catalog', 3, True)])
+        self.assertEqual(m['n_campaign_records'], 4)
+        self.assertEqual(m['pass_k']['tasks_with_repeats'], 0)      # a correction is not a repeat
+
     def test_pass_k_and_regression(self):
         recs = [rec_('b1', 'auto', 1, True), rec_('b1', 'auto', 2, True, purpose='repeat', attempt=2),
                 rec_('b1', 'auto', 3, False, purpose='repeat', attempt=3)]

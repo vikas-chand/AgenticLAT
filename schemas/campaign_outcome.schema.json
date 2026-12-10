@@ -86,9 +86,10 @@
     "repeat",
     "regression",
     "held_out",
-    "demonstration"
+    "demonstration",
+    "correction"
    ],
-   "description": "campaign: the first run of the task in wave order (the learning curve); repeat: the same task again for pass^k; regression: a rerun of the frozen regression set after a skill change; held_out: a burst the skills were never distilled from, run with frozen skills; demonstration: not counted"
+   "description": "campaign: the first run of the task in wave order (the learning curve); repeat: the same task again for pass^k; regression: a rerun of the frozen regression set after a skill change; held_out: a burst the skills were never distilled from, run with frozen skills; demonstration: not counted; correction: a later attempt in the same wave that corrects the record of a campaign task (the metrics keep it in place of that record, in its batch and under its skills; not in pass^k)"
   },
   "held_out": {
    "type": "boolean"
