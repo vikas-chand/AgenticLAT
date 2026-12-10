@@ -340,8 +340,9 @@ def sec_request(p, rec):
     out.append(f'The request file {tex_path(Path(V(p, "request_path") or "--").name)} has SHA-256 '
                f'\\texttt{{{(V(p, "request_sha256_now") or "--")[:16]}}}\\ldots{{}} at report time, '
                + ('the value the run recorded' if same else 'which is NOT the value the run recorded')
-               + f'; the resolved settings have SHA-256 \\texttt{{{V(p, "effective_sha256")[:16]}}}\\ldots{{}} '
-               r'(Table~\ref{tab:request}). ')
+               + f'; the run recorded the SHA-256 of its resolved settings as \\texttt{{{V(p, "effective_sha256")[:16]}}}\\ldots{{}} '
+               r'(the resolved settings themselves are not stored in the run folder, so that hash is not checked here; '
+               r'Table~\ref{tab:request}). ')
     out.append(longtable(r'@{}L{0.34\linewidth}L{0.6\linewidth}@{}', ['Field', 'Value'], rows,
                          'The request as written (fields left out take the engine defaults; the resolved values '
                          'appear in the sections that use them).', 'tab:request'))
@@ -450,8 +451,8 @@ def sec_selection(p, rec):
                f'\\texttt{{gtmktime}} the selected file holds {V(p, "n_events_selected")} events '
                + (f'(SHA-256 \\texttt{{{V(p, "selected_sha256")[:16]}}}\\ldots). '
                   if (Path(rec['run_folder']) / 'prepare' / 'selected_gti.fits').is_file() else
-                  f'(SHA-256 \\texttt{{{V(p, "selected_sha256")[:16]}}}\\ldots, as the run recorded it; the file is not in '
-                  f'this copy of the run folder, so that hash is not checked here). ')
+                  '(the run recorded its SHA-256, but the file is not in this copy of the run folder, so the report '
+                  'neither prints nor checks that hash). ')
                + f'The sky model takes '
                f'{V(p, "catalog_n_point_sources")} point sources from the catalogue; '
                f'{V(p, "catalog_n_extended_skipped")} extended sources with spatial templates are not modelled, and '
@@ -521,7 +522,10 @@ def sec_lightcurve(p, rec):
     out.append(figure(RUN_PREFIX + fa['file'],
                       f'Light curve made by the run (\\texttt{{report/figA\\_lightcurve.pdf}}, shown as the run drew '
                       f'it). Top: photon flux in {band[0]:g}--{band[1]:g}\\,MeV of each window from the likelihood fit; '
-                      f'bottom: the fitted photon index. Horizontal bars span the windows; vertical bars are 1$\\sigma$ '
+                      f'bottom: the fitted photon index. Horizontal bars span the windows on a logarithmic time axis (a window that '
+                      f'starts at $T_0$ is drawn from the left edge of the axis); open squares, where present, are the values '
+                      f'of the reference table the request names (the catalog row for a catalog-window run), shifted by a '
+                      f'factor 1.04 in time for legibility; vertical bars are 1$\\sigma$ '
                       f'errors. Times from $T_0$ = MET {meta.get("T0_MET"):.3f}. Every point is listed in '
                       r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}.', 'fig:figA'))
     ld = V(p, 'lat_detection')
@@ -565,8 +569,9 @@ def sec_lightcurve(p, rec):
                          r'S[table-format=4.1] S[table-format=3.1] r S[table-format=4.1]@{}',
                          ['Window', '{$t_0$ [s]}', '{$t_1$ [s]}', 'Events', '{Good [s]}', '{TS}', r'{TS$_\mathrm{bkg}$}',
                           r'{$N_\mathrm{pred}$}', r'$n_{P>0.9}$', r'{$E_\mathrm{max}$ [MeV]}'], r1,
-                         'Likelihood results of every window (\\texttt{report/lightcurve.ecsv}); the last row is the '
-                         'time-integrated window (\\texttt{summary.json}, \\texttt{headline}). TS$_\\mathrm{bkg}$: TS '
+                         'Likelihood results of every window (\\texttt{report/lightcurve.ecsv})'
+                         + ('; the last row is the time-integrated window (\\texttt{summary.json}, \\texttt{headline})'
+                            if ti and 'window' in (ld or {}) else '') + '. TS$_\\mathrm{bkg}$: TS '   # stamp C074
                          'with a Gaussian prior N(1, 0.15) on the isotropic normalisation; $E_\\mathrm{max}$: highest '
                          'photon energy among the window\'s events (any $P_\\mathrm{GRB}$).', 'tab:lc1', size=r'\footnotesize'))
     r2 = []
@@ -1219,7 +1224,11 @@ def sec_literature(p, rec):
     rows = []
     for r in irows:
         a, p3, p4, p5 = r['alignment'], r['P3'], r['P4'], r['P5']
-        d = '; '.join(texu(x) for x in a['differences']) or 'same conventions'
+        d = '; '.join(texu(x) for x in a['differences']) or 'no convention difference recorded'
+        _ivs = {iv.get('id'): iv for iv in (T(p, 'litintervals') or {}).get('rows', []) if isinstance(iv, dict)}
+        _eo, _el = (_ivs.get(r['ours'].get('interval')) or {}).get('event_class'), (_ivs.get(r['literature'].get('interval')) or {}).get('event_class')
+        if _eo and _el and _eo != _el:                      # the responses differ even when nothing else does (stamp C168)
+            d += r'. Responses: ' + texu(_eo) + ' (ours), ' + texu(_el) + ' (theirs)'
         if a.get('transform'):
             d += r'. Normalised: ' + texu(a['transform'])
         if p3.get('shared_primitive'):
@@ -1297,7 +1306,7 @@ def sec_provenance(rec, prov, record_name, record_sha):
     out.append(f'Made by \\texttt{{bin/agenticlat assemble-report}} (package \\texttt{{latent\\_report}} {__version__}, '
                f'code SHA-256 \\texttt{{{prov["report_code_sha256"][:16]}}}\\ldots) with Python '
                f'{platform.python_version()}, numpy {numpy.__version__}, astropy {astropy.__version__} and matplotlib '
-               f'{matplotlib.__version__} (as the build reports them; no file of the run records them). The report reads the run folder and writes only into its '
+               f'{matplotlib.__version__} (as the build recorded them in \\texttt{{build\\_environment.json}} in the report folder). The report reads the run folder and writes only into its '
                f'\\texttt{{assembled\\_report/}} subfolder. Every value comes from a run file named in the machine '
                f'record {tex_path(record_name)} (SHA-256 \\texttt{{{record_sha[:16]}}}\\ldots), which gives the file and '
                f'key of each one. The report computes no analysis result; its own arithmetic is for presentation only: '

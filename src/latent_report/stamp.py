@@ -66,8 +66,9 @@ def stamped_files(paths, rec):
     from .cli import stem_of
     stem = stem_of(rec['event'])
     files = [paths.out / f'{stem}.unstamped.tex', paths.out / f'{stem}.json', paths.out / f'{stem}_DRAFT.pdf']
-    if (paths.out / 'lessons_catalogue_snapshot.md').is_file():
-        files.append(paths.out / 'lessons_catalogue_snapshot.md')
+    for extra in ('lessons_catalogue_snapshot.md', 'build_environment.json'):
+        if (paths.out / extra).is_file():
+            files.append(paths.out / extra)
     for p in rec['parts']:
         for f in p['figures']:
             files.append(paths.run / f['file'] if f['made_by'].startswith('run') else paths.out / f['file'])
@@ -92,6 +93,10 @@ def fill_brief(paths, rec, round_dir, n, producer):
         for f in p['figures']:
             path = paths.run / f['file'] if f['made_by'].startswith('run') else paths.out / f['file']
             figs.append(f'  - `{path}` ({f["made_by"]}; PNG twin beside it)')
+    benv = paths.out / 'build_environment.json'
+    if benv.is_file():
+        figs.append(f'- The build environment (versions and time) the provenance names (bind it in `verified_files`):\n'
+                    f'  - `{benv}`')
     snap = paths.out / 'lessons_catalogue_snapshot.md'
     if snap.is_file():
         figs.append(f'- The lessons catalogue as it was when the report was built (bind it in `verified_files`):\n'

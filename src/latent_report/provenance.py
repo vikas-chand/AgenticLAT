@@ -36,7 +36,7 @@ def build(run, rec):
         for f in part.get('figures', []):
             path = run.path(f['file']) if f['made_by'].startswith('run') else out_dir / f['file']
             if str(path) not in listed:
-                rows.append(_row('figure', f['file'], path, f.get('sha256')))
+                rows.append(_row('figure', f['file'], path, f.get('sha256') if f['made_by'].startswith('run') else None))   # stamp C181
     for p in sorted(PKG_DIR.glob('*.py')):
         rows.append(_row('report code', f'latent_report/{p.name}', p))
     return {'rows': rows, 'report_code_sha256': code_sha256(),

@@ -78,6 +78,11 @@ def stage_build(paths, force=False):
         print(f'assemble-report: REFUSED: {exc}')
         return 2
     write_json(paths.f('record_data.json'), rec)
+    import platform as _pl, numpy as _np, astropy as _ap, matplotlib as _mpl
+    from . import __version__ as _lrv
+    write_json(paths.f('build_environment.json'),          # the versions the provenance names, bound by the stamp (C180)
+               dict(made_utc=utc_now().isoformat(), latent_report=_lrv, python=_pl.python_version(), numpy=_np.__version__,
+                    astropy=_ap.__version__, matplotlib=_mpl.__version__, platform=_pl.platform()))
     from .literature import CATALOGUE
     if (paths.run / 'literature' / 'comparison.json').is_file() and not CATALOGUE.is_file():
         print(f'assemble-report: REFUSED: the literature part cites the lessons catalogue and {CATALOGUE} is missing '

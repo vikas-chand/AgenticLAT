@@ -26,6 +26,7 @@ def _bands(ax, ivs, color, alpha, label=None, hatch=None):
 def navigation(nav, run_gtis, event, path_stem):
     """Source boresight angle and zenith angle against time, the ROI edge, the zenith limit, SAA rows and GTIs."""
     apply_pub_style()
+    plt.rcParams['path.simplify'] = False                 # the curves must follow the FT2 values (stamp C041)
     a = nav['arrays']
     fig, ax = plt.subplots(figsize=(9.5, 5.6))
     _bands(ax, run_gtis, GTI_COLOR, 0.13, 'GTI of the run (gtmktime)')
