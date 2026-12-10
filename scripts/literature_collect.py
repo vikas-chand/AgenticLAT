@@ -34,6 +34,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 ADS_API = 'https://api.adsabs.harvard.edu/v1/search/query'
 GCN_ONE = 'https://gcn.nasa.gov/circulars/{cid}.json'
+
+
+def gcn_text(v):
+    """A GCN field as one string: the circular search API returns subject as a list of strings since Dec 2026."""
+    if v is None:
+        return ''
+    if isinstance(v, (list, tuple)):
+        return ' '.join(str(x) for x in v)
+    return str(v)
+
+
 FIELDS_URL = 'https://heasarc.gsfc.nasa.gov/W3Browse/fermi/fermilgrb.html'
 UA = {'User-Agent': 'LATENT-literature-step/1 (research)'}
 CATALOG = REPO / 'data' / 'catalog' / 'fermilgrb.csv'
@@ -244,6 +255,7 @@ def main(argv=None):
         qs, items = [], {}
         for form in [short, str(int(met))] + ([trig[2:]] if trig else []):
             n, its = gcn_identity.search(form)
+            its = [dict(it, subject=gcn_text(it['subject'])) for it in its]   # the search API returns a list (Dec 2026)
             qs.append({'query': f'GCN archive: {form}', 'hits': n,
                        'first_hit': f'{its[0]["circularId"]} {its[0]["subject"][:70]}' if its else None})
             for it in its:
@@ -254,6 +266,7 @@ def main(argv=None):
             if over_cap():
                 break
             d = get(GCN_ONE.format(cid=cid))
+            d = dict(d, subject=gcn_text(d.get('subject', '')), body=gcn_text(d.get('body', '')))
             ev = save(evdir, f'gcn_{cid}.txt',
                       f'GCN {cid}\nSUBJECT: {d.get("subject", "")}\nCREATED_ON_MS: {d.get("createdOn", "")}\nFROM: '
                       f'{d.get("submitter", "")}\nSOURCE: {GCN_ONE.format(cid=cid)} ({utc()})\n{"-" * 70}\n'

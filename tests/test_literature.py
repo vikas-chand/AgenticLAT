@@ -260,6 +260,14 @@ class TestHelpers(unittest.TestCase):
                          ['GRB 130427A', 'bn130427324', '130427324', '130427.324', '388741629'])
         self.assertEqual(mod.forms_of('GRB 260226A', None, 793795080.958), ['GRB 260226A', '793795080'])
 
+    def test_collect_gcn_fields_as_strings(self):
+        spec = importlib.util.spec_from_file_location('literature_collect', ROOT / 'scripts' / 'literature_collect.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.gcn_text(['GRB 110123A: Fermi GBM detection']), 'GRB 110123A: Fermi GBM detection')
+        self.assertEqual(mod.gcn_text('GRB 110123A: Fermi GBM detection'), 'GRB 110123A: Fermi GBM detection')
+        self.assertEqual(mod.gcn_text(None), '')
+
 
 @unittest.skipIf(jsonschema is None, 'optional jsonschema is not installed')
 class TestFreeze(Base):
