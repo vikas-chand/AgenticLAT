@@ -1277,7 +1277,8 @@ def sec_literature(p, rec):
                          + (' Repeats ' + tex(x['dedup_of']) + '.' if x.get('dedup_of') else '')
                          + (r' \textit{Proposed skill change (awaits the PI):} \texttt{' + tex_break(psc['file'])
                             + '}: ' + texu(psc['change']) if psc else ''))
-        out.append(r'\paragraph{Lessons (P6).} Each lesson is also appended to the campaign catalogue; a proposed '
+        out.append(r'\paragraph{Lessons (P6).} Each lesson is also appended to the campaign catalogue (its state when '
+                   r'this report was built: \texttt{lessons\_catalogue\_snapshot.md} in the report folder); a proposed '
                    r'change to a skill waits for the PI.' + '\n\\begin{enumerate}\n' + '\n'.join(items)
                    + '\n\\end{enumerate}')
     rp = V(p, 'refit_proposals') or []

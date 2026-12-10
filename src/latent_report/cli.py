@@ -78,6 +78,12 @@ def stage_build(paths, force=False):
         print(f'assemble-report: REFUSED: {exc}')
         return 2
     write_json(paths.f('record_data.json'), rec)
+    from .literature import CATALOGUE
+    if (paths.run / 'literature' / 'comparison.json').is_file() and CATALOGUE.is_file():
+        # the campaign catalogue grows with every burst: the report cites its state at build time, so a stamp that
+        # reads it stays bound while later bursts append (stamp round 3, GRB 121123B, 10 Dec 2026)
+        import shutil
+        shutil.copy(CATALOGUE, paths.f('lessons_catalogue_snapshot.md'))
     pf = paths.f('prose.json')
     if pf.exists():
         old = PR.load(pf)

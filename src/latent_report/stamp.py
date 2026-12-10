@@ -66,6 +66,8 @@ def stamped_files(paths, rec):
     from .cli import stem_of
     stem = stem_of(rec['event'])
     files = [paths.out / f'{stem}.unstamped.tex', paths.out / f'{stem}.json', paths.out / f'{stem}_DRAFT.pdf']
+    if (paths.out / 'lessons_catalogue_snapshot.md').is_file():
+        files.append(paths.out / 'lessons_catalogue_snapshot.md')
     for p in rec['parts']:
         for f in p['figures']:
             files.append(paths.run / f['file'] if f['made_by'].startswith('run') else paths.out / f['file'])
