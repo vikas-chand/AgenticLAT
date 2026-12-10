@@ -550,7 +550,7 @@ def sec_lightcurve(p, rec):
                f'{V(p, "n_detected")} pass TS\\,$\\ge$\\,{meta.get("ts_detect"):g}'
                + (f' ({V(p, "n_detected_bkg_constrained")} with the isotropic prior)' if V(p, 'n_detected_bkg_constrained') is not None else '')
                + f'; failed windows: {tex(lst(V(p, "failed")))}; windows without exposure: {tex(lst(V(p, "no_exposure")))}; '
-               f'indices fixed: {tex(lst(V(p, "index_fixed")))}; indices at a fit limit: {tex(lst(V(p, "index_at_bound")))}; '
+               f'indices fixed among the detections: {tex(lst(V(p, "index_fixed")))} (upper limits are computed with the index fixed at $-2$); indices at a fit limit: {tex(lst(V(p, "index_at_bound")))}; '
                f'detections that depend on the background treatment: {tex(lst(V(p, "detection_depends_on_background")))}. '
                f'The largest TS is {V(p, "TS_max"):.1f}. Background treatment: {words(V(p, "TS_background"))}; '
                f'exposure: {words(V(p, "exposure_method"))}. {words(V(p, "ts_note")) if V(p, "ts_note") else ""} ')
@@ -636,11 +636,11 @@ def sec_photons(p, rec):
     rows = [['Photons in the analysis', str(V(p, 'n_photons'))],
             [f'Photons with $P>{V(p, "p_min")}$', str(V(p, 'n_P_gt'))],
             ['Sum of $P_\\mathrm{GRB}$', fnum(V(p, 'sum_P'), 2)],
-            ['Highest energy', (f'{me["energy_MeV"]:.1f}\\,MeV at {me["t"]:.2f}\\,s, $P$={me["P_GRB"]:.4f}, '
+            [f'Highest energy with $P>{V(p, "p_min")}$', (f'{me["energy_MeV"]:.1f}\\,MeV at {me["t"]:.2f}\\,s, $P$={me["P_GRB"]:.4f}, '
                                 f'window {tex(me.get("window", "--"))}') if me else 'none'],
-            ['First photon above 100\\,MeV', (f'{f100["energy_MeV"]:.1f}\\,MeV at {f100["t"]:.2f}\\,s, '
+            [f'First photon above 100\\,MeV with $P>{V(p, "p_min")}$', (f'{f100["energy_MeV"]:.1f}\\,MeV at {f100["t"]:.2f}\\,s, '
                                              f'$P$={f100["P_GRB"]:.4f}, window {tex(f100.get("window", "--"))}') if f100 else 'none'],
-            ['First photon above 1\\,GeV', (f'{f1g["energy_MeV"]:.1f}\\,MeV at {f1g["t"]:.2f}\\,s, $P$={f1g["P_GRB"]:.4f}, '
+            [f'First photon above 1\\,GeV with $P>{V(p, "p_min")}$', (f'{f1g["energy_MeV"]:.1f}\\,MeV at {f1g["t"]:.2f}\\,s, $P$={f1g["P_GRB"]:.4f}, '
                                           f'window {tex(f1g.get("window", "--"))}') if f1g else 'none']]
     out.append(longtable(r'@{}L{0.35\linewidth}L{0.6\linewidth}@{}', ['Quantity', 'Value'], rows,
                          'Photon summary (\\texttt{report/photons\\_summary.json}); times from $T_0$ = MET '
@@ -765,14 +765,21 @@ def sec_decay(p, rec):
         return '\n\n'.join(x for x in out if x)
     pPL, pBPL = V(p, 'profile_PL') or {}, V(p, 'profile_BPL') or {}
     cPL, cBPL = V(p, 'chi2_PL') or {}, V(p, 'chi2_BPL') or {}
+    pref_p, pref_c = V(p, 'profile_preferred') or 'PL', V(p, 'chi2_preferred') or 'PL'
+    fph = V(p, 'chi2_first_LAT_photon_P_gt_0p9_s')
+    shifts = [r['t0_shift_s'] for r in T(p, 't0scan_chi2')['rows'] if r.get('t0_shift_s') is not None]
+    in_scan = fph is not None and shifts and min(shifts) < fph < max(shifts)   # the run draws the line only then
     out.append(figure(RUN_PREFIX + fc['file'],
                       'Flux decay made by the run (\\texttt{report/figC\\_decay.pdf}). Left: photon flux of the fitted '
                       f'windows against time from the decay origin MET {V(p, "chi2_T0_decay_MET"):.3f} '
-                      f'({tex(V(p, "chi2_T0_decay_source"))}), with the power law (PL) and broken power law (BPL) '
-                      'fitted by $\\chi^2$ on $\\log_{10}$ flux and the profile-likelihood BPL (the main result); '
-                      'windows before the peak are not fitted. Lower left: residuals of the $\\chi^2$ BPL. Right: decay '
-                      'indices against a shift of the decay origin (T0 scan), both fits; the dash-dotted line marks the '
-                      'first LAT photon. Every model is listed in Table~\\ref{tab:decay}.', 'fig:figC'))
+                      f'({tex(V(p, "chi2_T0_decay_source"))}), with the power law (PL)'
+                      + (' and broken power law (BPL)' if cBPL else '') + ' fitted by $\\chi^2$ on $\\log_{10}$ flux '
+                      f'and the profile-likelihood {tex(pref_p)} (the main result); windows before the peak are not fitted. '
+                      f'Lower left: residuals of the $\\chi^2$ {tex(pref_c)}. Right: decay '
+                      'indices against a shift of the decay origin (T0 scan), both fits'
+                      + ('' if (cBPL or pBPL) else ', power law only') + '; the dotted line marks zero shift'
+                      + ('; the dash-dotted line marks the first LAT photon' if in_scan else '')
+                      + '. Every model is listed in Table~\\ref{tab:decay}.', 'fig:figC'))
 
     def row(name, m, stat, kind):
         a1 = fpm(m.get('alpha1'), None, 2, m.get('alpha1_err_minus'), m.get('alpha1_err_plus')) if 'alpha1_err_minus' in m \
@@ -812,10 +819,11 @@ def sec_decay(p, rec):
     out.append(f'The profile fit used {V(p, "profile_n_windows")} windows ({V(p, "profile_n_detected")} detections, '
                f'{V(p, "profile_n_upper_limits")} upper limits) with reference time {V(p, "profile_t_ref"):.2f}\\,s; '
                f'method: {words(V(p, "profile_method"))}; weighting: {words(w.get("kind", "--"))} ({words(w.get("tool", ""))}). '
-               f'{words(V(p, "profile_deviance_note")) if V(p, "profile_deviance_note") else ""}. The $\\chi^2$ BPL has $\\chi^2/\\nu$ = '
+               f'{words(V(p, "profile_deviance_note")) if V(p, "profile_deviance_note") else ""}. The $\\chi^2$ {tex(pref_c)} has $\\chi^2/\\nu$ = '
                f'{fnum(ad.get("chi2_per_dof"), 3)}, nominal $p$ = {fnum(ad.get("p_nominal"), 4)}, AICc = '
                f'{fnum(ad.get("AICc"), 2)}, poor fit: {yesno(ad.get("poor_fit"))}, break at the edge: '
-               f'{yesno(ad.get("break_at_edge"))} ({words(ad.get("note", ""))}). Over the T0 scan '
+               + (yesno(ad.get("break_at_edge")) if pref_c == 'BPL' else 'not applicable (no broken power law preferred)')
+               + f' ({words(ad.get("note", ""))}). Over the T0 scan '
                f'({t0s.get("n_shifts", "--")} shifts from {fnum((t0s.get("shift_range_s") or [None, None])[0], 2)} to '
                f'{fnum((t0s.get("shift_range_s") or [None, None])[1], 2)}\\,s) the profile-fit {INDEX_NAMES.get(t0s.get("index"), tex(t0s.get("index", "--")))} '
                f'ranges from {fnum(t0s.get("min"), 3)} to {fnum(t0s.get("max"), 3)}; its statistical error is '
@@ -869,7 +877,12 @@ def sec_spectra(p, rec):
     hd = V(p, 'shown') or V(p, 'headline') or {}           # counts over every row shown (S9-9)
     pc = hd.get('preferred_counts', {})
     ff = V(p, 'windows_from_fit_files') or []
-    if ff:
+    if ff and V(p, 'table_written') is False:            # stamp of GRB 130325A, C172
+        out.append('The run wrote no table \\texttt{report/spectral\\_models.ecsv}: the spectral step fitted no light-curve '
+                   'window, and that table leaves out the integrated window when the light curve has more than one window. '
+                   f'The comparison in window(s) {tex(lst(ff))} is read from its own file '
+                   '(\\texttt{fits/<window>\\_spectra.json}). ')
+    elif ff:
         out.append(f'The run\'s table lists the light-curve windows only; the comparison in window(s) {tex(lst(ff))}, '
                    'which the spectral step also fitted, is read from its own file (\\texttt{fits/<window>\\_spectra.json}). ')
     out.append(f'The run compared models in {hd.get("n_windows")} windows; preferred counts: '
@@ -931,7 +944,7 @@ def sec_soft(p, rec):
                           'Fitted photon index of each light-curve window with a free, measured index '
                           '(\\texttt{report/lightcurve.ecsv}), with the screen\'s thresholds $\\gamma_\\mathrm{soft}$ '
                           f'= {crit.get("gamma_soft")} (dashed) and $\\gamma_\\mathrm{{mean}}$ = {crit.get("gamma_mean")} '
-                          '(dotted) and its longest soft run shaded '
+                          '(dotted) and its best-scoring run shaded '
                           f'({run.get("t_start", float("nan")):.2f}--{run.get("t_stop", float("nan")):.2f}\\,s, '
                           '\\texttt{report/soft\\_component.json}). Drawn for presentation from the run\'s files.',
                           'fig:soft', width=r'0.9\linewidth'))
@@ -942,7 +955,7 @@ def sec_soft(p, rec):
     if run:
         rows = [['Status, flag', f'\\texttt{{{tex(st)}}}, flagged: {yesno(V(p, "flagged"))}'],
                 ['Windows tested', str(V(p, 'n_windows_tested'))],
-                ['Longest soft run', f'{tex(lst(run.get("windows")))} ({run.get("n_bins")} bins)'],
+                ['Best-scoring run', f'{tex(lst(run.get("windows")))} ({run.get("n_bins")} windows with a measured index)'],
                 ['Span', f'{run["t_start"]:.2f}--{run["t_stop"]:.2f}\\,s ({run["duration_s"]:.2f}\\,s); measured '
                          f'coverage {run.get("measured_coverage", float("nan")):.2f}'],
                 ['Mean index', f'{fpm(run["mean_index"], run["mean_index_err"], 3)}; '
@@ -1120,7 +1133,9 @@ def sec_literature(p, rec):
         r'capped diagnostic reruns, which never replace the frozen run.')
     out.append(longtable(r'@{}l l L{0.75\linewidth}@{}', ['Check', 'Status', 'Detail'],
                          [[tex(q['check']), tex(q['status']), texu(q['detail'])] for q in qc],
-                         'Cross-step sanity of the frozen run (QC at the freeze, from \\texttt{summary.json}).',
+                         'Cross-step sanity of the frozen run (QC at the freeze, from \\texttt{summary.json}).'
+                         + (' The railing check counts the detected windows only; an upper limit is computed with the '
+                            'photon index fixed at $-2$.' if any(q['check'] == 'railing' for q in qc) else ''),
                          'tab:litqc', size=r'\footnotesize\setlength{\tabcolsep}{3pt}'))
     rows = []
     for r in srows:
@@ -1180,7 +1195,9 @@ def sec_literature(p, rec):
     for r in irows:
         a, p3, p5, p6 = r['alignment'], r['P3'], r['P5'], r['P6']
         lit = r['literature']
-        lit_cell = lval(lit) + r' \newline\textit{' + texu(r['source_label']) + '}'
+        lit_cell = lval(lit) + (r' (no error; read as a limit by rule 5)' if lit.get('limit') and lit.get('err') is None
+                                and 'FERMILGRB' in (lit.get('locator') or '') else '') \
+            + r' \newline\textit{' + texu(r['source_label']) + '}'
         if lit.get('camp'):
             lit_cell += r' \newline camp: ' + texu(lit['camp'])
         if a['status'] == 'NORMALISED' and a.get('literature_aligned'):

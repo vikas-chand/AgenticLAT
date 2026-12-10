@@ -79,7 +79,9 @@ line that carries content: each one must be covered by at least one claim's loca
   - `stamp_version: 1`; `stamper` {model, reasoning_effort, sandbox}; `started_utc`, `finished_utc`;
   - `verified_files` {path: sha256}: the unstamped text, the record, the draft PDF and every figure and file listed above
     (absolute paths, or paths relative to the run folder);
-  - `inputs_used` {path: sha256}: every run file and input you read (check lesson references against
+  - `inputs_used` {path: sha256}: every run file and input you read, each a file that exists on disk now (no git objects such
+    as `git:<commit>:<path>`; to read engine code at the run's commit, cite the file in the working tree only when it is
+    unchanged, or leave it out and say so in the claim's note) (check lesson references against
     `lessons_catalogue_snapshot.md` in the report folder, not the live campaign catalogue, which grows with every burst);
   - `claims`: a list of {id, location, part, text, value_in_report, kind (NUMBER|QUOTE|INPUT|INTERPRETATION|FIGURE|
     PROVENANCE), independent_method, recomputed, verdict, note, source_excerpt}; `part` is the section key from

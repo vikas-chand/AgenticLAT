@@ -542,6 +542,7 @@ class Builder:
                 'n_rows': S(len(rows), f'{smr}fits/<window>_spectra.json'),
                 'repeated_windows': S(dup, f'{smh} (windows listed more than once)'),
                 'windows_from_fit_files': S(from_files, 'fits/<window>_spectra.json (fitted windows the run table omits)'),
+                'table_written': S(self.run.path(sm).is_file(), smh),
                 'shown': S(dict(n_windows=len(rows),
                                 preferred_counts={k: sum(r_['preferred'] == k for r_ in rows) for k in ('PL', 'PLEC', 'BPL')},
                                 windows_preferring_curvature=[r_['window'] for r_ in rows

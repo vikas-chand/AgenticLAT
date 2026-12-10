@@ -123,7 +123,7 @@ def sky(loc, event, path_stem, tsmap_file=None):
 
 
 def soft_screen(rows, soft, event, t0_label, path_stem):
-    """Fitted photon index per light-curve window with the screen's thresholds and its longest soft run."""
+    """Fitted photon index per light-curve window with the screen's thresholds and its best-scoring run."""
     apply_pub_style()
     fig, ax = plt.subplots(figsize=(9.0, 4.8))
     t = np.array([0.5 * (r['t0'] + r['t1']) for r in rows])
@@ -132,7 +132,7 @@ def soft_screen(rows, soft, event, t0_label, path_stem):
     err = np.array([r['index_err'] for r in rows])
     run = soft.get('longest_soft_run') or {}
     if run.get('t_start') is not None:
-        ax.axvspan(run['t_start'], run['t_stop'], color='#c0392b', alpha=0.12, lw=0, label='longest soft run')
+        ax.axvspan(run['t_start'], run['t_stop'], color='#c0392b', alpha=0.12, lw=0, label='best-scoring run')
     ax.errorbar(t, idx, xerr=xerr, yerr=err, fmt='o', color=COLORS['agent'], ms=5, lw=1.2, label='fitted index')
     c = soft.get('criteria') or {}
     if 'gamma_soft' in c:

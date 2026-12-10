@@ -425,8 +425,8 @@ def qc_checks(run, req):
 
     def railing():
         at, fx = h.get('index_at_bound') or [], h.get('index_fixed') or []
-        return ('NOTE' if at or fx else 'PASS'), (f'index at a bound in {at or "no window"}; index fixed in '
-                                                  f'{fx or "no window"} (L7)')
+        return ('NOTE' if at or fx else 'PASS'), (f'index at a bound in {at or "no detected window"}; index fixed in '
+                                                  f'{fx or "no detected window"} (upper limits use a fixed index; L7)')
 
     def issues():
         c = run.summary.get('issues_counts') or {}
