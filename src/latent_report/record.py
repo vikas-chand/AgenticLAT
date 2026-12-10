@@ -565,7 +565,7 @@ class Builder:
             vals['rule'] = self.v(f'fits/{self.run.spectra_files()[0]}', 'rule', default=None)
             vals['preference_note'] = self.v(f'fits/{self.run.spectra_files()[0]}', 'preference_note', default=None)
         tables = [
-            {'id': 'spectral_models', 'caption': 'Spectral model comparison', 'source': (sm if self.run.path(sm).is_file() else 'fits/<window>_spectra.json'),
+            {'id': 'spectral_models', 'caption': 'Spectral model comparison', 'source': ((f'{sm} and fits/<window>_spectra.json' if from_files else sm) if self.run.path(sm).is_file() else 'fits/<window>_spectra.json'),   # audit A013
              'columns': [{'key': n, 'label': n} for n in names], 'rows': rows},
             {'id': 'model_parameters', 'caption': 'Parameters of every spectral model in every window',
              'source': 'fits/<window>_spectra.json#models', 'columns': [], 'rows': models},

@@ -282,6 +282,23 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual(m['n_campaign_records'], 4)
         self.assertEqual(m['pass_k']['tasks_with_repeats'], 0)      # a correction is not a repeat
 
+    def test_audit_fold_merges_and_pass_k_sees_one_trial(self):
+        # audit of 10 Dec 2026 (Codex A004, Gemini A01/A02/A03)
+        first = rec_('b1', 'auto', 1, False, lessons=[('CAT-9', 'new')])
+        first['skill_changes'] = [dict(id='SC-CAT-9', file='x', lesson='CAT-9', status='proposed', commit=None, change=None)]
+        old_style = rec_('b1', 'auto', 2, True, lessons=[('CAT-9', 'recurrence')], attempt=2)   # a correction kept as campaign
+        f = CM.fold_corrections([first, old_style])
+        self.assertEqual(len(f), 1)
+        self.assertEqual([s['id'] for s in f[0]['skill_changes']], ['SC-CAT-9'])
+        self.assertTrue(f[0]['learning_event'])
+        self.assertEqual(CM.compute([first, old_style])['pass_k']['tasks_with_repeats'], 0)
+        rep = rec_('b1', 'auto', 3, True, purpose='repeat', attempt=3)
+        self.assertEqual(CM.compute([first, old_style, rep])['pass_k']['tasks_with_repeats'], 1)
+        w1 = rec_('b2', 'auto', 4, False, attempt=3)
+        w2 = rec_('b2', 'auto', 5, True, wave=2, version='e' * 64)
+        b = {x['burst']: x['outcome_success'] for x in CM.burst_outcomes([w1, w2])}
+        self.assertEqual(b['b2'], True)                                       # the latest wave decides
+
     def test_pass_k_and_regression(self):
         recs = [rec_('b1', 'auto', 1, True), rec_('b1', 'auto', 2, True, purpose='repeat', attempt=2),
                 rec_('b1', 'auto', 3, False, purpose='repeat', attempt=3)]

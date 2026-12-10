@@ -41,8 +41,8 @@ RULE = (D1 + ". LATENT: the frozen result is a finished, verified run. BLIND_FRO
         "mislabelled frozen file is never edited: a dated sidecar literature/P0_status_<UTC>.json carries the corrected "
         "label.")
 MEANING = {
-    'BLIND_FROZEN': 'the engine chose the windows and thresholds itself; the request used the catalogue trigger time '
-                    'and position of the burst and no other published result',
+    'BLIND_FROZEN': 'the engine chose the windows and thresholds itself; the request gave the trigger time and '
+                    'position, whose sources the request section names (audit A009)',
     'ARCHIVAL_POSTFIT': 'the frozen run is a previous production run; it counts as a prior, not as a blind result',
     'NONBLIND_CONTAMINATED': 'published choices for this burst entered the request, so agreement with their source is '
                              'not independent evidence',
@@ -1087,7 +1087,7 @@ def append_lessons(root, catalogue=None):
             m = re.search(rf'^### {les["dedup_of"]} .*$', text, flags=re.M)
             if not m:
                 raise Refused(f'lesson {key}: dedup_of {les["dedup_of"]} is not in {display(cat)}')
-            nxt = re.search(r'^### CAT-\d{3}', text[m.end():], flags=re.M)
+            nxt = re.search(r'^### ', text[m.end():], flags=re.M)   # stop at any next entry, CAT or S9 (audit B05)
             at = m.end() + nxt.start() if nxt else len(text)
             line = (f'- **Recurrence.** {cmp_["event"]} (run `{run_rel}`, items {", ".join(les["items"])}): '
                     f'{les["what_happened"]} (recurrence key {key})\n')

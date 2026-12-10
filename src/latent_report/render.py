@@ -881,7 +881,7 @@ def sec_spectra(p, rec):
     out.append(longtable(r'@{}l l S[table-format=-2.2] S[table-format=1.2] S[table-format=-2.2] c c@{}',
                          ['Window', 'Preferred', r'{TS$_\mathrm{curv}$ PLEC}', r'{nominal $\sigma$}',
                           r'{TS$_\mathrm{curv}$ BPL}', r'$E_\mathrm{cut}$ [MeV]', 'Cutoff at limit'], rows,
-                         'Spectral model comparison (\\texttt{report/spectral\\_models.ecsv}); TS$_\\mathrm{curv}$ is twice '
+                         'Spectral model comparison (\\texttt{' + tex(T(p, 'spectral_models')['source']) + '}); TS$_\\mathrm{curv}$ is twice '   # audit A05
                          'the log-likelihood gain over PowerLaw2; the nominal $\\sigma$ assumes Wilks and is not '
                          'calibrated.', 'tab:spec', size=r'\footnotesize'))
     mp = T(p, 'model_parameters')['rows']
@@ -1197,7 +1197,7 @@ def sec_literature(p, rec):
                          'tab:litcompare', size=r'\scriptsize\setlength{\tabcolsep}{2pt}'))
     fg = F(p, 'literature')
     if fg:
-        out.append(figure(fg['file'], 'The comparison by eye (P3, L10): for each comparable item (verdict AGREE or TENSION; incomparable items are omitted), this run '
+        out.append(figure(fg['file'], 'The comparison by eye (P3, L10): for each comparable item with a numerical tolerance (verdict AGREE or TENSION; incomparable items and items compared as limits are omitted), this run '
                           '(square, at zero) and the aligned published value (circle; red for a tension) as the '
                           'difference published minus ours in units of the item\'s tolerance threshold; the bars are '
                           'each side\'s error (on the side facing the other value) in the same units, where the '
@@ -1367,6 +1367,8 @@ def app_field(parts):
 def _files_of(p):
     names = []
     srcs = [sv['source'] for sv in p['values'].values()] + [t['source'] for t in p['tables']]
+    srcs += [r_['source'] for t in p['tables'] for r_ in (t.get('rows') or [])            # actual files behind a
+             if isinstance(r_, dict) and isinstance(r_.get('source'), str)]               # template source (audit A06)
     srcs += [f['file'] for f in p['figures']]
     for s_ in srcs:
         if '(absent)' in s_ or '(not written)' in s_:      # a file the run did not write is not presented (stamp C121)

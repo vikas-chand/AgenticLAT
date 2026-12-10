@@ -84,7 +84,8 @@ stamp that covers every claim.
   - `stamp_version: 1`; `stamper` {model (your exact model name), reasoning_effort, sandbox}; `started_utc`,
     `finished_utc`;
   - `verified_files` {package path: sha256} for the stamped files listed above;
-  - `inputs_used` {package path: sha256} for every package file you read;
+  - `inputs_used` {package path: sha256} for every package file you read (check lesson references against the
+    package's `lessons_catalogue_snapshot.md`, not a live catalogue);
   - `claims`: a list of {id, location, part, text, value_in_report, kind (NUMBER|QUOTE|INPUT|INTERPRETATION|FIGURE|
     PROVENANCE), independent_method, recomputed, verdict, note, source_excerpt}; `part` is the section key from
     `part_lines.json`;

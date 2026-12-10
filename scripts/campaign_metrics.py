@@ -126,7 +126,10 @@ def outcome_curve(records, size):
 def burst_outcomes(records):
     """Per burst: outcome success over its latest campaign records of each kind (all true: true; any false: false)."""
     by = collections.defaultdict(list)
-    for (b, _k), r in latest(records).items():
+    last = {}                                             # the latest wave, then attempt, then order (audit A003)
+    for r in sorted(records, key=lambda r: (r['wave'], r['attempt'], r['order'])):
+        last[(r['burst'], r['run_kind'])] = r
+    for (b, _k), r in last.items():
         by[b].append(r)
     out = []
     for b, rs in by.items():
@@ -402,24 +405,42 @@ def skill_bloat(records, freeze_lines=(), root=REPO):
 def fold_corrections(records):
     """One record per (burst, kind, wave) for the rates: a later attempt in the same wave corrects the earlier one (a
     record is never edited, a correction is a new attempt). The kept record takes the order and the skills version of the
-    first attempt, so it stays in the batch, and under the skills, of the analysis it corrects; its learning event and
-    lessons are those of all its attempts (PI, 10 Dec 2026)."""
+    first attempt, so it stays in the batch, and under the skills, of the analysis it corrects; its lessons, skill
+    changes, ask-PI events and interventions are those of all its attempts, and its rates are recomputed from them
+    (PI, 10 Dec 2026; audit of 10 Dec: Gemini A01, A03). Only records of purpose campaign or correction are folded;
+    any other record passes through unchanged."""
     groups = collections.defaultdict(list)
+    other = []
     for r in sorted(records, key=lambda r: (r['attempt'], r['order'])):
-        groups[(r['burst'], r['run_kind'], r['wave'])].append(r)
-    out = []
+        if r['purpose'] in ('campaign', 'correction'):
+            groups[(r['burst'], r['run_kind'], r['wave'])].append(r)
+        else:
+            other.append(r)
+    out = list(other)
     for rs in groups.values():
         first, last = rs[0], rs[-1]
         if len(rs) == 1:
             out.append(first)
             continue
-        lessons = {}                                     # a lesson found in any attempt stays found; 'new' wins
-        for r in rs:
-            for x in r['lessons']:
+        lessons, scs, aps, ivs = {}, {}, {}, {}
+        for r in rs:                                       # a lesson found in any attempt stays found; 'new' wins
+            for x in r.get('lessons') or []:
                 if x['id'] not in lessons or x['status'] == 'new':
                     lessons[x['id']] = x
-        out.append(dict(last, order=first['order'], skills=first['skills'], corrected_attempts=len(rs) - 1,
-                        learning_event=any(r['learning_event'] for r in rs), lessons=list(lessons.values())))
+            for x in r.get('skill_changes') or []:
+                scs.setdefault(x.get('id'), x)
+            for x in r.get('ask_pi') or []:
+                aps.setdefault(x.get('id'), x)
+            for x in r.get('interventions') or []:
+                ivs.setdefault((x.get('kind'), x.get('ref')), x)
+        m = dict(last, order=first['order'], skills=first['skills'], corrected_attempts=len(rs) - 1,
+                 lessons=list(lessons.values()), skill_changes=list(scs.values()), ask_pi=list(aps.values()),
+                 interventions=list(ivs.values()))
+        rr = CO.apply_rates(json.loads(json.dumps(m)))     # the outcome stays the latest attempt's; the learning event
+        m.update(learning_event=rr['learning_event'] or any(r['learning_event'] for r in rs),   # and interventions merge
+                 intervention=rr['intervention'] or any(r['intervention'] for r in rs),
+                 n_interventions=max(rr['n_interventions'], max(r['n_interventions'] for r in rs)))
+        out.append(m)
     return sorted(out, key=lambda r: r['order'])
 
 
@@ -439,9 +460,9 @@ def compute(records, size=10, journal_events=(), reg_set=None, kmax=5, freeze_li
                     learning_event_rate=sum(b['learning_event'] for b in bursts) / len(bursts) if bursts else None,
                     intervention_rate=sum(b['intervention'] for b in bursts) / len(bursts) if bursts else None),
         learning=lr_rows, learning_extra=lr_extra, interventions=iv_rows, interventions_extra=iv_extra,
-        pass_k=pass_k([r for r in records if r['purpose'] not in ('demonstration', 'correction')], kmax),
+        pass_k=pass_k(fold_corrections([r for r in records if r['purpose'] != 'demonstration']), kmax),   # audit A004/A02
         regression=regression_status([r for r in records if r['purpose'] != 'demonstration'], reg_set),
-        held_out=held_out([r for r in records if r['held_out']]),
+        held_out=held_out(fold_corrections([r for r in records if r['held_out']])),
         cost=cost(curve, size),
         bloat=skill_bloat([r for r in records if r['purpose'] != 'demonstration'], freeze_lines))
 

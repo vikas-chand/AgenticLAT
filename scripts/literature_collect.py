@@ -41,7 +41,7 @@ def gcn_text(v):
     if v is None:
         return ''
     if isinstance(v, (list, tuple)):
-        return ' '.join(str(x) for x in v)
+        return ' '.join(str(y) for y in v if y is not None)        # audit A04
     return str(v)
 
 

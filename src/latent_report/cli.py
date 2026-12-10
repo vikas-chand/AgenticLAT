@@ -79,7 +79,11 @@ def stage_build(paths, force=False):
         return 2
     write_json(paths.f('record_data.json'), rec)
     from .literature import CATALOGUE
-    if (paths.run / 'literature' / 'comparison.json').is_file() and CATALOGUE.is_file():
+    if (paths.run / 'literature' / 'comparison.json').is_file() and not CATALOGUE.is_file():
+        print(f'assemble-report: REFUSED: the literature part cites the lessons catalogue and {CATALOGUE} is missing '
+              '(audit A010)')
+        return 2
+    if (paths.run / 'literature' / 'comparison.json').is_file():
         # the campaign catalogue grows with every burst: the report cites its state at build time, so a stamp that
         # reads it stays bound while later bursts append (stamp round 3, GRB 121123B, 10 Dec 2026)
         import shutil
