@@ -455,7 +455,7 @@ def sec_selection(p, rec):
                   '(the run recorded its SHA-256, but the file is not in this copy of the run folder, so the report '
                   'neither prints nor checks that hash). ')
                + f'The sky model takes '
-               f'{V(p, "catalog_n_point_sources")} sources from the catalogue, held fixed{_spatial_words(V(p, "catalog_spatial_types"))}; '
+               f'{V(p, "catalog_n_sources")} sources from the catalogue, held fixed{_spatial_words(V(p, "catalog_spatial_types"))}; '
                f'{V(p, "catalog_n_extended_skipped")} extended sources with spatial templates are not modelled, and '
                + ('none of them lies in the field' if not ext else 'these lie in the field: ' + tex(lst(ext)))
                + f'. The {V(p, "n_field_sources")} catalogue sources of the model are listed by separation in '

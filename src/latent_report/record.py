@@ -280,10 +280,12 @@ class Builder:
         vals = {
             'n_events_selected': self.v(ps, 'selected', 'n_events'),
             'selected_sha256': self.v(ps, 'selected', 'sha256'),
-            'catalog_n_point_sources': self.v(ps, 'catalog', 'n_point_sources'),
+            'catalog_n_sources': self.v(ps, 'catalog', 'n_point_sources'),   # the engine's key counts every modelled source
             'catalog_n_extended_skipped': self.v(ps, 'catalog', 'n_extended_skipped'),
             'catalog_extended_in_field': self.v(ps, 'catalog', 'extended_templates_not_modelled_in_field'),
             'catalog_roi_sha256': self.v(ps, 'catalog', 'sha256'),
+            'catalog_n_point_sources': S((self._spatial_types() or {}).get('SkyDirFunction'),
+                                         'prepare/catalog_roi.xml (spatialModel of type SkyDirFunction)'),
             'catalog_spatial_types': S(self._spatial_types(), 'prepare/catalog_roi.xml (type of each spatialModel)'),
             'gtselect': S({k: _num(v) for k, v in args.items() if k not in ('infile', 'outfile')},
                           f'{ps}#commands/gtselect'),
