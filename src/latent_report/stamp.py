@@ -92,6 +92,10 @@ def fill_brief(paths, rec, round_dir, n, producer):
         for f in p['figures']:
             path = paths.run / f['file'] if f['made_by'].startswith('run') else paths.out / f['file']
             figs.append(f'  - `{path}` ({f["made_by"]}; PNG twin beside it)')
+    snap = paths.out / 'lessons_catalogue_snapshot.md'
+    if snap.is_file():
+        figs.append(f'- The lessons catalogue as it was when the report was built (bind it in `verified_files`):\n'
+                    f'  - `{snap}`')
     prev = ''
     if n > 1:
         prev_dir = paths.out / 'stamp' / f'round{n - 1}'

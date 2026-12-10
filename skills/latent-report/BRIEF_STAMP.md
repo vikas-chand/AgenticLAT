@@ -77,7 +77,7 @@ line that carries content: each one must be covered by at least one claim's loca
 ## Outputs (in `{{ROUND_DIR}}`)
 - `stamp.json` with:
   - `stamp_version: 1`; `stamper` {model, reasoning_effort, sandbox}; `started_utc`, `finished_utc`;
-  - `verified_files` {path: sha256}: the unstamped text, the record, the draft PDF and every figure listed above
+  - `verified_files` {path: sha256}: the unstamped text, the record, the draft PDF and every figure and file listed above
     (absolute paths, or paths relative to the run folder);
   - `inputs_used` {path: sha256}: every run file and input you read (check lesson references against
     `lessons_catalogue_snapshot.md` in the report folder, not the live campaign catalogue, which grows with every burst);
