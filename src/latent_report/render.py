@@ -340,9 +340,7 @@ def sec_request(p, rec):
     out.append(f'The request file {tex_path(Path(V(p, "request_path") or "--").name)} has SHA-256 '
                f'\\texttt{{{(V(p, "request_sha256_now") or "--")[:16]}}}\\ldots{{}} at report time, '
                + ('the value the run recorded' if same else 'which is NOT the value the run recorded')
-               + f'; the run recorded the SHA-256 of its resolved settings as \\texttt{{{V(p, "effective_sha256")[:16]}}}\\ldots{{}} '
-               r'(the resolved settings themselves are not stored in the run folder, so that hash is not checked here; '
-               r'Table~\ref{tab:request}). ')
+               + r' (Table~\ref{tab:request}). ')   # the resolved-settings hash cannot be recomputed from the run folder: not printed (stamp C036)
     out.append(longtable(r'@{}L{0.34\linewidth}L{0.6\linewidth}@{}', ['Field', 'Value'], rows,
                          'The request as written (fields left out take the engine defaults; the resolved values '
                          'appear in the sections that use them).', 'tab:request'))
@@ -522,12 +520,14 @@ def sec_lightcurve(p, rec):
     out.append(figure(RUN_PREFIX + fa['file'],
                       f'Light curve made by the run (\\texttt{{report/figA\\_lightcurve.pdf}}, shown as the run drew '
                       f'it). Top: photon flux in {band[0]:g}--{band[1]:g}\\,MeV of each window from the likelihood fit; '
-                      f'bottom: the fitted photon index. Horizontal bars span the windows on a logarithmic time axis (a window that '
-                      f'starts at $T_0$ is drawn from the left edge of the axis); open squares, where present, are the values '
-                      f'of the reference table the request names (the catalog row for a catalog-window run), shifted by a '
-                      f'factor 1.04 in time for legibility; vertical bars are 1$\\sigma$ '
-                      f'errors. Times from $T_0$ = MET {meta.get("T0_MET"):.3f}. Every point is listed in '
-                      r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}.', 'fig:figA'))
+                      f'bottom: the fitted photon index. Horizontal bars span the windows on a logarithmic time axis; a window that '
+                      f'starts at $T_0$ cannot start on that axis, so the run draws its point at half its end time and its bar '
+                      f'from a quarter of its end time to its end. Open squares, where present, are the values of the reference '
+                      f'table the request names (the catalog row for a catalog-window run), shifted by a factor 1.04 in time '
+                      f'for legibility; vertical bars are 1$\\sigma$ '
+                      f'errors. Times from $T_0$ = MET {meta.get("T0_MET"):.3f}. Every point of this run is listed in '
+                      r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}; the reference values are those of the request\'s reference '
+                      r'table.', 'fig:figA'))
     ld = V(p, 'lat_detection')
     ti = V(p, 'time_integrated')
     if not ti or 'window' not in (ld or {}):              # requested windows without INT (campaign lesson S9-4)
