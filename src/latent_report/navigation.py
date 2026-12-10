@@ -47,6 +47,8 @@ def compute(ft2_path, t0_met, span_s, ra_deg, dec_deg, roi_deg, zmax_deg, roicut
         start, stop = np.asarray(d['START'], float), np.asarray(d['STOP'], float)
         lo, hi = t0_met + span_s[0] - margin_s, t0_met + span_s[1] + margin_s
         sel = (stop > lo) & (start < hi)
+        at0 = np.flatnonzero((start <= t0_met) & (stop > t0_met))     # the row that holds T0, also when the span starts later
+        row0 = {c: float(d[c][at0[0]]) for c in ('RA_SCZ', 'DEC_SCZ', 'RA_ZENITH', 'DEC_ZENITH')} if len(at0) else None
         cols = {c: np.asarray(d[c])[sel] for c in ('RA_SCZ', 'DEC_SCZ', 'RA_ZENITH', 'DEC_ZENITH', 'LAT_GEO',
                                                     'LON_GEO', 'IN_SAA', 'DATA_QUAL', 'LAT_CONFIG', 'LIVETIME')}
         start, stop = start[sel], stop[sel]
@@ -60,14 +62,15 @@ def compute(ft2_path, t0_met, span_s, ra_deg, dec_deg, roi_deg, zmax_deg, roicut
     good = flags & roi_ok
     span = (float(span_s[0]), float(span_s[1]))
     cadence = float(np.median(t_b - t_a)) if len(t_a) else None
-    i0 = int(np.argmin(np.abs(tm - 0.0))) if len(tm) else None
+    theta0 = float(np.ravel(angle_deg(row0['RA_SCZ'], row0['DEC_SCZ'], ra_deg, dec_deg))[0]) if row0 else None
+    zeta0 = float(np.ravel(angle_deg(row0['RA_ZENITH'], row0['DEC_ZENITH'], ra_deg, dec_deg))[0]) if row0 else None
     return {
         'presentation_only': True,
         'ft2': str(ft2_path), 'ft2_sha256': sha256(ft2_path),
         't0_met': t0_met, 'span_s': list(span), 'roi_deg': roi_deg, 'zmax_deg': zmax_deg, 'roicut': bool(roicut),
         'n_rows': int(len(t_a)), 'cadence_s': cadence,
-        'theta_at_T0_deg': float(theta[i0]) if i0 is not None else None,
-        'zenith_at_T0_deg': float(zeta[i0]) if i0 is not None else None,
+        'theta_at_T0_deg': theta0,
+        'zenith_at_T0_deg': zeta0,
         'theta_range_deg': [float(theta.min()), float(theta.max())] if len(theta) else None,
         'zenith_range_deg': [float(zeta.min()), float(zeta.max())] if len(zeta) else None,
         'saa_intervals_s': clip(intervals(t_a, t_b, saa), *span),

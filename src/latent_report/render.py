@@ -363,6 +363,7 @@ def sec_request(p, rec):
 def sec_navigation(p, rec):
     out = [r'\section{Navigation and good time}\label{sec:navigation}', prose(p, 'opening'), '']
     gtis = V(p, 'gtis_run')
+    limb = V(p, 'gtmktime_roicut') == 'no'                 # limb mode (campaign lesson S9-12)
     if p['presentation'].get('unavailable'):
         out.append('The FT2 file is not on disk, so no navigation curves are drawn: ' +
                    tex(P(p, 'unavailable')) + '.')
@@ -375,8 +376,11 @@ def sec_navigation(p, rec):
                           f'Pointing history over the analysed span $T_0+{span[0]:g}$ to $T_0+{span[1]:g}$\\,s, drawn '
                           f'for presentation from the run\'s FT2 file {tex_path(ft2)} ({P(p, "n_rows")} rows, cadence '
                           f'{P(p, "cadence_s"):g}\\,s). Blue: angle $\\theta$ between the LAT boresight and the request '
-                          f'position; red: zenith angle $\\zeta$ of that position; dashed red: $\\zeta+'
-                          f'{V(p, "roi_deg"):g}^\\circ$, the quantity the ROI cut compares with the zenith limit (not an angle on the sky once it exceeds 180$^\\circ$); dotted: the zenith limit of '
+                          f'position; red: zenith angle $\\zeta$ of that position; '
+                          + ('' if limb else            # limb mode draws no ROI-cut curve (figures.navigation; stamp, 10 Dec 2026)
+                             f'dashed red: $\\zeta+{V(p, "roi_deg"):g}^\\circ$, the quantity the ROI cut compares with '
+                             'the zenith limit (not an angle on the sky once it exceeds 180$^\\circ$); ')
+                          + f'dotted: the zenith limit of '
                           f'{V(p, "zmax_deg"):g}$^\\circ$. Green bands: the good-time intervals of the run '
                           f'(\\texttt{{gtmktime}}, Table~\\ref{{tab:gtis}}); grey bands: FT2 rows flagged '
                           r'\texttt{IN\_SAA}' + (' (none in this span)' if not P(p, 'saa_intervals_s') else '') + '.',
@@ -391,7 +395,6 @@ def sec_navigation(p, rec):
                    f'and the zenith angle {deg(P(p, "zenith_at_T0_deg"), 1)}; over the span $\\theta$ ranged from '
                    f'{deg(P(p, "theta_range_deg")[0], 1)} to {deg(P(p, "theta_range_deg")[1], 1)} and $\\zeta$ from '
                    f'{deg(P(p, "zenith_range_deg")[0], 1)} to {deg(P(p, "zenith_range_deg")[1], 1)}. ')
-    limb = V(p, 'gtmktime_roicut') == 'no'                 # limb mode (campaign lesson S9-12)
     out.append(f'The run selected good time with \\texttt{{gtmktime}}, filter {tex_path(V(p, "gtmktime_filter"))} '
                f'and \\texttt{{roicut={tex(V(p, "gtmktime_roicut"))}}}, '
                + (f'so the good time keeps the times when the {V(p, "roi_deg"):g}$^\\circ$ ROI reaches beyond the '
@@ -452,7 +455,7 @@ def sec_selection(p, rec):
                   '(the run recorded its SHA-256, but the file is not in this copy of the run folder, so the report '
                   'neither prints nor checks that hash). ')
                + f'The sky model takes '
-               f'{V(p, "catalog_n_point_sources")} point sources from the catalogue; '
+               f'{V(p, "catalog_n_point_sources")} sources from the catalogue, held fixed{_spatial_words(V(p, "catalog_spatial_types"))}; '
                f'{V(p, "catalog_n_extended_skipped")} extended sources with spatial templates are not modelled, and '
                + ('none of them lies in the field' if not ext else 'these lie in the field: ' + tex(lst(ext)))
                + f'. The {V(p, "n_field_sources")} catalogue sources of the model are listed by separation in '
@@ -681,6 +684,19 @@ def sec_photons(p, rec):
     return '\n\n'.join(x for x in out if x)
 
 
+SPATIAL = {'SkyDirFunction': 'point', 'RadialDisk': 'RadialDisk', 'RadialGaussian': 'RadialGaussian'}
+
+
+def _spatial_words(types):
+    """' (142 point sources, 1 RadialDisk and 1 RadialGaussian)' from the spatial models of prepare/catalog_roi.xml: the engine
+    counts every modelled catalogue source as n_point_sources, the analytic extended ones included (stamp, 10 Dec 2026)."""
+    if not types:
+        return ''
+    w = [f'{n} point source' + ('' if n == 1 else 's') if k == 'SkyDirFunction' else f'{n} {SPATIAL.get(k, k)}'
+         for k, n in sorted(types.items(), key=lambda x: (x[0] != 'SkyDirFunction', x[0]))]
+    return ' (' + (', '.join(w[:-1]) + ' and ' + w[-1] if len(w) > 1 else w[0]) + ')'
+
+
 def _plan_note(plan):
     """The reason quotes the estimate for the full map grid; when the full grid is over budget the plan records the
     smaller grid and its estimate (agenticlat.localize.plan_map). Say so when the two numbers differ (stamp C108)."""
@@ -688,8 +704,10 @@ def _plan_note(plan):
     est, npix = plan.get('estimated_s'), plan.get('npix')
     if not m or est is None or npix is None or abs(float(m.group(1)) - est) < 1:
         return ''
-    return (f'; the reason quotes the estimate for the full grid, while the recorded estimate, {est:.0f}\\,s, is for '
-            f'the {npix}$\\times${npix} grid the engine would use if a map were needed')
+    from agenticlat.localize import MAP_NPIX               # the engine's full grid (localize.plan_map)
+    return (f'; the reason quotes the estimate for the full {MAP_NPIX}$\\times${MAP_NPIX} grid, while the recorded estimate, '
+            f'{est:.0f}\\,s, is for the {npix}$\\times${npix} grid the engine would use if a map were needed: the same time '
+            f'per pixel, {m.group(1)} $\\times$ ({npix}/{MAP_NPIX})$^2$ = {float(m.group(1)) * (npix / MAP_NPIX) ** 2:.0f}\\,s')
 
 
 def sec_localization(p, rec):
@@ -1223,7 +1241,7 @@ def sec_literature(p, rec):
                           '(square, at zero) and the aligned published value (circle; red for a tension) as the '
                           'difference published minus ours in units of the item\'s tolerance threshold; the bars are '
                           'each side\'s error (on the side facing the other value) in the same units, where the '
-                          'tolerance has them, and the grey band is '
+                          'tolerance has them (a position is drawn at its angular separation, which has no sign), and the grey band is '
                           'the tolerance (\\texttt{literature/comparison.json}).', 'fig:literature'))
     rows = []
     for r in irows:

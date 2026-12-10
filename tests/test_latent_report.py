@@ -252,6 +252,22 @@ class TestNavigation(Base):
         fits.HDUList([fits.PrimaryHDU(), hdu]).writeto(path)
         return t0
 
+    def test_t0_angles_when_the_span_starts_later(self):
+        """The angles at T0 come from the row that holds T0, not from the first analysed row (stamp, GRB 130518A)."""
+        p = self.base / 'ft2_late.fits'
+        t0 = self.ft2(p)
+        nav = NAV.compute(p, t0, (40, 200), 10.0, 20.0, roi_deg=12, zmax_deg=100)
+        self.assertAlmostEqual(nav['zenith_at_T0_deg'], 0.0, places=6)
+        self.assertGreater(nav['zenith_range_deg'][0], 10.0)
+
+    def test_source_words_name_the_analytic_extended_sources(self):
+        from latent_report.render import _plan_note, _spatial_words
+        self.assertEqual(_spatial_words({'RadialGaussian': 1, 'SkyDirFunction': 142, 'RadialDisk': 1}),
+                         ' (142 point sources, 1 RadialDisk and 1 RadialGaussian)')
+        self.assertEqual(_spatial_words(None), '')
+        note = _plan_note({'reason': 'not run: check passed and estimated 940 s > 600 s', 'estimated_s': 479.5, 'npix': 15})
+        self.assertIn('(15/21)$^2$ = 480', note)
+
     def test_angles_intervals_and_saa(self):
         p = self.base / 'ft2.fits'
         t0 = self.ft2(p)

@@ -9,7 +9,10 @@ without your stamp, and a stamp with any FAIL keeps the report unstamped.
 
 Work in `{{ROUND_DIR}}` (your working folder). Write **only** there: your scripts, logs and the outputs below. No
 network. No Fermitools. No commits. Never `pkill`. Start Python with `python3 -B` (or
-`PYTHONDONTWRITEBYTECODE=1`) so nothing is written beside the files you read.
+`PYTHONDONTWRITEBYTECODE=1`) so nothing is written beside the files you read. The validator reads your scripts
+with Python 3.9 and rejects the stamp when one does not parse: do not nest the same quote inside an f-string, and use no
+syntax newer than 3.9. Before you finish, check every script in your folder:
+`/usr/bin/python3 -B -c "import ast,glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py')]"`.
 
 ## What you stamp (exactly these bytes; record the sha256 of each in `verified_files`)
 - `{{UNSTAMPED_TEX}}`: the full report text. Its four `%%STAMP-...%%` lines are placeholders for your stamp; they are

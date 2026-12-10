@@ -262,6 +262,16 @@ class Builder:
         return self.part('navigation', 'Navigation and good time', vals, tables, figs, pres)
 
     # ---------------------------------------------------------------- P2 selection and the field
+    def _spatial_types(self):
+        """Number of catalogue sources of each spatial model in the run's catalogue XML; None when it is not in this copy."""
+        rel = 'prepare/catalog_roi.xml'
+        if not self.run.exists(rel):
+            return None
+        import xml.etree.ElementTree as ET
+        from collections import Counter
+        self.cited.add(rel)
+        return dict(Counter(s.find('spatialModel').get('type') for s in ET.parse(self.run.path(rel)).getroot().iter('source')))
+
     def p_selection(self):
         ps = 'prepare/prepare_summary.json'
         cmds = self.g(ps, 'commands')
@@ -274,6 +284,7 @@ class Builder:
             'catalog_n_extended_skipped': self.v(ps, 'catalog', 'n_extended_skipped'),
             'catalog_extended_in_field': self.v(ps, 'catalog', 'extended_templates_not_modelled_in_field'),
             'catalog_roi_sha256': self.v(ps, 'catalog', 'sha256'),
+            'catalog_spatial_types': S(self._spatial_types(), 'prepare/catalog_roi.xml (type of each spatialModel)'),
             'gtselect': S({k: _num(v) for k, v in args.items() if k not in ('infile', 'outfile')},
                           f'{ps}#commands/gtselect'),
             'ft1_finding': S(next((f['detail'] for f in self.g('check_data.json', 'findings')
