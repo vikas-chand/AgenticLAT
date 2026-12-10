@@ -399,8 +399,26 @@ def skill_bloat(records, freeze_lines=(), root=REPO):
 
 
 # ------------------------------------------------------------------------------------------------ compute
+def fold_corrections(records):
+    """One record per (burst, kind, wave) for the rates: a later attempt in the same wave corrects the earlier one (a
+    record is never edited, a correction is a new attempt). The kept record takes the order and the skills version of the
+    first attempt, so it stays in the batch, and under the skills, of the analysis it corrects (PI, 10 Dec 2026)."""
+    first, last = {}, {}
+    for r in sorted(records, key=lambda r: (r['attempt'], r['order'])):
+        k = (r['burst'], r['run_kind'], r['wave'])
+        first.setdefault(k, r)
+        last[k] = r
+    out = []
+    for k, r in last.items():
+        if r is first[k]:
+            out.append(r)
+        else:
+            out.append(dict(r, order=first[k]['order'], skills=first[k]['skills'], corrected_attempts=r['attempt'] - 1))
+    return sorted(out, key=lambda r: r['order'])
+
+
 def compute(records, size=10, journal_events=(), reg_set=None, kmax=5, freeze_lines=()):
-    curve = [r for r in records if r['purpose'] == 'campaign' and not r['held_out']]
+    curve = fold_corrections([r for r in records if r['purpose'] in ('campaign', 'correction') and not r['held_out']])
     lr_rows, lr_extra = learning_and_goodturing(curve, size)
     iv_rows, iv_extra = interventions(curve, size, journal_events)
     bursts = burst_outcomes(curve)
@@ -415,7 +433,7 @@ def compute(records, size=10, journal_events=(), reg_set=None, kmax=5, freeze_li
                     learning_event_rate=sum(b['learning_event'] for b in bursts) / len(bursts) if bursts else None,
                     intervention_rate=sum(b['intervention'] for b in bursts) / len(bursts) if bursts else None),
         learning=lr_rows, learning_extra=lr_extra, interventions=iv_rows, interventions_extra=iv_extra,
-        pass_k=pass_k([r for r in records if r['purpose'] != 'demonstration'], kmax),
+        pass_k=pass_k([r for r in records if r['purpose'] not in ('demonstration', 'correction')], kmax),
         regression=regression_status([r for r in records if r['purpose'] != 'demonstration'], reg_set),
         held_out=held_out([r for r in records if r['held_out']]),
         cost=cost(curve, size),

@@ -546,7 +546,7 @@ def main(argv=None):
     r.add_argument('--log', help='default runs/<campaign>/campaign_log.jsonl (the run folder\'s parent)')
     r.add_argument('--ask-pi-log', help='default runs/<campaign>/ask_pi_log.jsonl')
     r.add_argument('--purpose', default='campaign', choices=['campaign', 'repeat', 'regression', 'held_out',
-                                                             'demonstration'])
+                                                             'demonstration', 'correction'])
     r.add_argument('--held-out', action='store_true')
     r.add_argument('--attempt', type=int, default=1)
     r.add_argument('--catalogue', default=str(CATALOGUE))
