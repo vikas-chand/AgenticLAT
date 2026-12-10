@@ -41,8 +41,8 @@ RULE = (D1 + ". LATENT: the frozen result is a finished, verified run. BLIND_FRO
         "mislabelled frozen file is never edited: a dated sidecar literature/P0_status_<UTC>.json carries the corrected "
         "label.")
 MEANING = {
-    'BLIND_FROZEN': 'the engine chose the windows and thresholds itself, so no published value of this burst entered '
-                    'the request',
+    'BLIND_FROZEN': 'the engine chose the windows and thresholds itself; the request used the catalogue trigger time '
+                    'and position of the burst and no other published result',
     'ARCHIVAL_POSTFIT': 'the frozen run is a previous production run; it counts as a prior, not as a blind result',
     'NONBLIND_CONTAMINATED': 'published choices for this burst entered the request, so agreement with their source is '
                              'not independent evidence',

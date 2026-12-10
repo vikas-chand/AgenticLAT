@@ -385,7 +385,7 @@ class Builder:
         vals['photons_meta'] = S(meta, 'report/photons.ecsv#meta')
         vals['n_photon_rows'] = S(len(rows), 'report/photons.ecsv (rows)')
         tables = [
-            {'id': 'top10', 'caption': 'The ten highest-energy photons', 'source': f'{p}#top10',
+            {'id': 'top10', 'caption': 'The photons above the probability threshold, in decreasing energy, up to ten', 'source': f'{p}#top10',
              'columns': [{'key': 't', 'label': 't [s]'}, {'key': 'energy_MeV', 'label': 'Energy [MeV]'},
                          {'key': 'P_GRB', 'label': r'$P_\mathrm{GRB}$'}],
              'rows': self.g(p, 'top10')},

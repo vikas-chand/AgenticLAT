@@ -448,7 +448,11 @@ def sec_selection(p, rec):
     ext = V(p, 'catalog_extended_in_field')
     out.append(f'The FT1 file held {tex(V(p, "ft1_finding"))} (data check). After \\texttt{{gtselect}} and '
                f'\\texttt{{gtmktime}} the selected file holds {V(p, "n_events_selected")} events '
-               f'(SHA-256 \\texttt{{{V(p, "selected_sha256")[:16]}}}\\ldots). The sky model takes '
+               + (f'(SHA-256 \\texttt{{{V(p, "selected_sha256")[:16]}}}\\ldots). '
+                  if (Path(rec['run_folder']) / 'prepare' / 'selected_gti.fits').is_file() else
+                  f'(SHA-256 \\texttt{{{V(p, "selected_sha256")[:16]}}}\\ldots, as the run recorded it; the file is not in '
+                  f'this copy of the run folder, so that hash is not checked here). ')
+               + f'The sky model takes '
                f'{V(p, "catalog_n_point_sources")} point sources from the catalogue; '
                f'{V(p, "catalog_n_extended_skipped")} extended sources with spatial templates are not modelled, and '
                + ('none of them lies in the field' if not ext else 'these lie in the field: ' + tex(lst(ext)))
@@ -640,7 +644,7 @@ def sec_photons(p, rec):
     rows = [[str(i + 1), scol(r['t'], 2), scol(r['energy_MeV'], 1), scol(r['P_GRB'], 4)] for i, r in enumerate(top)]
     out.append(longtable(r'@{}r S[table-format=4.2] S[table-format=4.1] S[table-format=1.4]@{}',
                          ['\\#', '{$t$ [s]}', '{Energy [MeV]}', r'{$P_\mathrm{GRB}$}'], rows,
-                         'The ten highest-energy photons (\\texttt{photons\\_summary.json}, \\texttt{top10}).',
+                         f'The photons with $P>{V(p, "p_min")}$ in decreasing energy, up to ten (\\texttt{{photons\\_summary.json}}, \\texttt{{top10}}).',
                          'tab:top10'))
     on = V(p, 'timing_onset') or {}
     c, a = V(p, 'timing_counts') or {}, V(p, 'timing_aeff_corrected') or {}
@@ -670,6 +674,17 @@ def sec_photons(p, rec):
     out.append(prose(p, 'reading'))
     out.append(sources_line(p))
     return '\n\n'.join(x for x in out if x)
+
+
+def _plan_note(plan):
+    """The reason quotes the estimate for the full map grid; when the full grid is over budget the plan records the
+    smaller grid and its estimate (agenticlat.localize.plan_map). Say so when the two numbers differ (stamp C108)."""
+    m = re.search(r'estimated (\d+) s', str(plan.get('reason', '')))
+    est, npix = plan.get('estimated_s'), plan.get('npix')
+    if not m or est is None or npix is None or abs(float(m.group(1)) - est) < 1:
+        return ''
+    return (f'; the reason quotes the estimate for the full grid, while the recorded estimate, {est:.0f}\\,s, is for '
+            f'the {npix}$\\times${npix} grid the engine would use if a map were needed')
 
 
 def sec_localization(p, rec):
@@ -711,7 +726,7 @@ def sec_localization(p, rec):
                                     f'tool $r_{{68}}$ {deg(V(p, "gtfindsrc_r68_tool_deg"))}, wall time '
                                     f'{V(p, "gtfindsrc_wall_s"):.1f}\\,s, exposure: {words(V(p, "gtfindsrc_exposure"))}'],
             ['TS map plan', ('run' if plan.get('run') else 'not run') + ': '
-             + words(re.sub(r'^not run: ', '', str(plan.get('reason', ''))))],
+             + words(re.sub(r'^not run: ', '', str(plan.get('reason', '')))) + _plan_note(plan)],
             ['Method', words(V(p, 'method'))],
             ['Warnings', tex(lst(V(p, 'warnings')))]]
     out.append(longtable(r'@{}L{0.27\linewidth}L{0.68\linewidth}@{}', ['Quantity', 'Value'], rows,
@@ -1284,8 +1299,12 @@ def sec_provenance(rec, prov, record_name, record_sha):
                f'{matplotlib.__version__}. The report reads the run folder and writes only into its '
                f'\\texttt{{assembled\\_report/}} subfolder. Every value comes from a run file named in the machine '
                f'record {tex_path(record_name)} (SHA-256 \\texttt{{{record_sha[:16]}}}\\ldots), which gives the file and '
-               f'key of each one; the navigation curves of Section~\\ref{{sec:navigation}} are the only numbers computed '
-               f'here, from the run\'s FT2 and for presentation. Table~\\ref{{tab:prov}} lists the SHA-256 (first 16 hex '
+               f'key of each one. The report computes no analysis result; its own arithmetic is for presentation only: '
+               f'the navigation curves of Section~\\ref{{sec:navigation}}, from the run\'s FT2'
+               + (f', and the interval overlaps, comparison metrics and the comparison figure, whose differences are '
+                  f'divided by their tolerances, of Section~\\ref{{sec:literature}}'
+                  if any(q['key'] == 'literature' for q in rec['parts']) else '')
+               + f'. Table~\\ref{{tab:prov}} lists the SHA-256 (first 16 hex '
                f'digits) of every file, hashed at report time; ``recorded\'\' marks a hash the run itself recorded, '
                f'and the state says whether the file still has it. Changed files: {prov["n_changed"]}; missing files: '
                f'{prov["n_missing"]}.')
@@ -1368,13 +1387,15 @@ def closing(rec, parts):
                      r'\texttt{' + r', \allowbreak '.join(tex(n) for n in names) + '}'])
     return '\n\n'.join([
         r'\clearpage', r'\section*{Closing summary}\addcontentsline{toc}{section}{Closing summary}',
-        'This report presents every product of the LATENT run \\texttt{' + tex(rec['run']) + '} for '
-        + tex(rec['event']) + ', in the order of the pipeline. Table~\\ref{tab:closing} lists what each section '
-        'shows; Appendix~\\ref{app:photons} lists every photon and Appendix~\\ref{app:field} every catalogue source of '
-        'the sky model. Nothing in it was refitted or rescaled.',
-        longtable(r'@{}L{0.25\linewidth} c c L{0.5\linewidth}@{}', ['Section', 'Figures', 'Data tables',
+        'This report presents the available products of the LATENT run \\texttt{' + tex(rec['run']) + '} for '
+        + tex(rec['event']) + ', in the order of the pipeline; a product the run did not make is named in its '
+        'section. Table~\\ref{tab:closing} lists what each section shows; Appendix~\\ref{app:photons} lists every '
+        'photon and Appendix~\\ref{app:field} every catalogue source of the sky model. Nothing in it was refitted; '
+        'its presentation arithmetic is named in the provenance section.',
+        longtable(r'@{}L{0.25\linewidth} c c L{0.5\linewidth}@{}', ['Section', 'Figures', 'Record tables',
                                                                  'Files presented'], rows,
-                  'What the report contains: per section, the figures, the data tables behind its typeset tables, '
+                  'What the report contains: per section, the figures, the number of tables the machine record holds '
+                  'for it (a record table can be empty, and some typeset tables are built from single record values), '
                   'and the files presented.', 'tab:closing', size=r'\small'),
         PLACEHOLDERS[3]])
 
