@@ -377,7 +377,7 @@ def sec_navigation(p, rec):
                           f'for presentation from the run\'s FT2 file {tex_path(ft2)} ({P(p, "n_rows")} rows, cadence '
                           f'{P(p, "cadence_s"):g}\\,s). Blue: angle $\\theta$ between the LAT boresight and the request '
                           f'position; red: zenith angle $\\zeta$ of that position; dashed red: $\\zeta+'
-                          f'{V(p, "roi_deg"):g}^\\circ$, the zenith angle of the ROI edge; dotted: the zenith limit of '
+                          f'{V(p, "roi_deg"):g}^\\circ$, the quantity the ROI cut compares with the zenith limit (not an angle on the sky once it exceeds 180$^\\circ$); dotted: the zenith limit of '
                           f'{V(p, "zmax_deg"):g}$^\\circ$. Green bands: the good-time intervals of the run '
                           f'(\\texttt{{gtmktime}}, Table~\\ref{{tab:gtis}}); grey bands: FT2 rows flagged '
                           r'\texttt{IN\_SAA}' + (' (none in this span)' if not P(p, 'saa_intervals_s') else '') + '.',
@@ -1197,7 +1197,7 @@ def sec_literature(p, rec):
                          'tab:litcompare', size=r'\scriptsize\setlength{\tabcolsep}{2pt}'))
     fg = F(p, 'literature')
     if fg:
-        out.append(figure(fg['file'], 'The comparison by eye (P3, L10): for each item with a P3 verdict, this run '
+        out.append(figure(fg['file'], 'The comparison by eye (P3, L10): for each comparable item (verdict AGREE or TENSION; incomparable items are omitted), this run '
                           '(square, at zero) and the aligned published value (circle; red for a tension) as the '
                           'difference published minus ours in units of the item\'s tolerance threshold; the bars are '
                           'each side\'s error (on the side facing the other value) in the same units, where the '
@@ -1296,7 +1296,7 @@ def sec_provenance(rec, prov, record_name, record_sha):
     out.append(f'Made by \\texttt{{bin/agenticlat assemble-report}} (package \\texttt{{latent\\_report}} {__version__}, '
                f'code SHA-256 \\texttt{{{prov["report_code_sha256"][:16]}}}\\ldots) with Python '
                f'{platform.python_version()}, numpy {numpy.__version__}, astropy {astropy.__version__} and matplotlib '
-               f'{matplotlib.__version__}. The report reads the run folder and writes only into its '
+               f'{matplotlib.__version__} (as the build reports them; no file of the run records them). The report reads the run folder and writes only into its '
                f'\\texttt{{assembled\\_report/}} subfolder. Every value comes from a run file named in the machine '
                f'record {tex_path(record_name)} (SHA-256 \\texttt{{{record_sha[:16]}}}\\ldots), which gives the file and '
                f'key of each one. The report computes no analysis result; its own arithmetic is for presentation only: '
@@ -1368,6 +1368,8 @@ def _files_of(p):
     srcs = [sv['source'] for sv in p['values'].values()] + [t['source'] for t in p['tables']]
     srcs += [f['file'] for f in p['figures']]
     for s_ in srcs:
+        if '(absent)' in s_ or '(not written)' in s_:      # a file the run did not write is not presented (stamp C121)
+            continue
         f = s_.split('#')[0].split(' (')[0].split(';')[0].strip()
         if f.startswith('FT2 '):
             f = 'FT2 ' + Path(f[4:].strip()).name + ' (presentation)'

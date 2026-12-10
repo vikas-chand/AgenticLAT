@@ -536,16 +536,18 @@ class Builder:
             if r_['window'] in seen:
                 dup.append(r_['window'])
             seen.add(r_['window'])
+        smh = sm if self.run.path(sm).is_file() else f'{sm} (not written)'   # the table may be absent (stamp C121)
+        smr = f'{sm} (rows) and ' if self.run.path(sm).is_file() else ''
         vals = {'headline': self.v('summary.json', 'headline', 'spectral_models', default=None),
-                'n_rows': S(len(rows), f'{sm} (rows) and fits/<window>_spectra.json'),
-                'repeated_windows': S(dup, f'{sm} (windows listed more than once)'),
+                'n_rows': S(len(rows), f'{smr}fits/<window>_spectra.json'),
+                'repeated_windows': S(dup, f'{smh} (windows listed more than once)'),
                 'windows_from_fit_files': S(from_files, 'fits/<window>_spectra.json (fitted windows the run table omits)'),
                 'shown': S(dict(n_windows=len(rows),
                                 preferred_counts={k: sum(r_['preferred'] == k for r_ in rows) for k in ('PL', 'PLEC', 'BPL')},
                                 windows_preferring_curvature=[r_['window'] for r_ in rows
                                                               if r_['preferred'] not in ('PL', 'none')],
                                 windows_without_valid_baseline=[r_['window'] for r_ in rows if r_['preferred'] == 'none']),
-                           f'{sm} and fits/<window>_spectra.json (counts over the rows shown)')}
+                           f'{smr}fits/<window>_spectra.json (counts over the rows shown)')}
         models = []
         for f in self.run.spectra_files():
             rel = f'fits/{f}'
@@ -563,7 +565,7 @@ class Builder:
             vals['rule'] = self.v(f'fits/{self.run.spectra_files()[0]}', 'rule', default=None)
             vals['preference_note'] = self.v(f'fits/{self.run.spectra_files()[0]}', 'preference_note', default=None)
         tables = [
-            {'id': 'spectral_models', 'caption': 'Spectral model comparison', 'source': sm,
+            {'id': 'spectral_models', 'caption': 'Spectral model comparison', 'source': (sm if self.run.path(sm).is_file() else 'fits/<window>_spectra.json'),
              'columns': [{'key': n, 'label': n} for n in names], 'rows': rows},
             {'id': 'model_parameters', 'caption': 'Parameters of every spectral model in every window',
              'source': 'fits/<window>_spectra.json#models', 'columns': [], 'rows': models},

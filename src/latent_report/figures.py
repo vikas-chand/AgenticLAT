@@ -34,7 +34,7 @@ def navigation(nav, run_gtis, event, path_stem):
     ax.plot(a['t_mid'], a['zenith'], color=COLORS['reference'], lw=1.6, label=r'zenith angle $\zeta$')
     if nav['roicut']:
         ax.plot(a['t_mid'], a['zenith'] + nav['roi_deg'], color=COLORS['reference'], lw=1.0, ls='--',
-                label=rf"ROI edge, $\zeta + {nav['roi_deg']:g}^\circ$")
+                label=rf"ROI-cut quantity, $\zeta + {nav['roi_deg']:g}^\circ$")
     ax.axhline(nav['zmax_deg'], color='k', lw=1.0, ls=':', label=rf"zenith limit {nav['zmax_deg']:g}$^\circ$")
     ax.set_xlim(*nav['span_s'])
     ax.set_ylim(0, 180)
