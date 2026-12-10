@@ -1096,14 +1096,19 @@ the measured index evolution. The simulations include energy dispersion and draw
 weighted by $1-P$. \chg{Because LATENT's fits omit energy dispersion and return indices about 0.15 softer than generated, we harden
 the generated index of every bin by 0.15, an approximation established for one steady index
 (Appendix~\ref{sup:index}); the fits themselves are not corrected. Under either
-null, \tbu{all 100} \sw{PLSuperExpCutoff} fits converged and \tbu{none} reached the observed $\mathrm{TS}_\mathrm{curv}=\chg{5.8}$,
-for which \sw{Index1} is \chg{$-2.83\pm0.22$} and \sw{Cutoff} \chg{$667\pm344$}\,MeV:} the plus-one conditional tail estimate is \tbu{$p\approx0.01$}, the
-smallest resolvable with 100 simulations (95\% upper bound \tbu{0.03}). For \sw{BrokenPowerLaw2}, \tbu{14 of 96} converged
-simulations with a steady index and \tbu{62 of 97} with an evolving index reached the observed value of \chg{6.8}. Almost all of
+null, all 100 \sw{PLSuperExpCutoff} fits converged and none reached the observed $\mathrm{TS}_\mathrm{curv}=\chg{5.8}$,
+for which \sw{Index1} is \chg{$-2.83\pm0.22$} and \sw{Cutoff} \chg{$667\pm344$}\,MeV:} the plus-one conditional tail estimate is $p\approx0.01$, the
+smallest resolvable with 100 simulations (95\% upper bound 0.03). For \sw{BrokenPowerLaw2}, \chg{6 of 100} converged
+simulations with a steady index and \chg{56 of 100} with an evolving index reached the observed value of \chg{6.8}. Almost all of
 these spectra harden above the break, as expected for intrinsic mixtures of power laws with evolving indices; only
-\tbu{one}, under the steady null, softens as the observed spectrum does. Thus the simulations seldom reproduce curvature in
+one, under the steady null, softens as the observed spectrum does. Thus the simulations seldom reproduce curvature in
 the observed direction under these nulls. The cutoff remains a preference, not a detection, and falls below the
 $\Delta\mathrm{AIC}>4$ criterion of \citet{2026arXiv260726129B}.}
+% ROUND 6 (PI approved the numbers, 10 Dec 2026): src runs/curvsim_GRB260226A_INT_r6_steady/calibration.json and
+% ..._r6_evolving/calibration.json (engine v1.0.2 f885b18, jobs 1377040/1377041, 100/100 each; observed TS_curv 5.761
+% PLEC, 6.847 BPL): PLEC n_exceed 0 of n_valid 100 under each null, p 0.0099, tail_upper95 0.0295; BPL n_exceed 6 of 100
+% steady, 56 of 100 evolving; softening above the break: 1 steady, 0 evolving (notes/CURVATURE_r6_results.md). They
+% replace 14 of 96 and 62 of 97 (round 3); the [r4] markers are removed. The round-3 and round-4 notes below are history.
 % v14 Gemini review (G1.3, G3): PLSuperExpCutoff fit restored in \tbu from runs/v10/GRB260226A_auto/fits/INT_spectra.json
 % (models.PLEC: Index1 -2.5579 +- 0.8543, Cutoff 387.28 +- 443.41 MeV, valid, TS_curv 4.125; v13 long text had -2.6 +- 0.9
 % and 387 +- 443 MeV); convergence from runs/curvsim_GRB260226A_INT_r3_{steady,evolving}/calibration.json (PLEC n_valid
@@ -1217,7 +1222,7 @@ mean index of $-3.18\pm0.10$\chg{ (Section~\ref{sec:val-calibration} gives its n
 developed the screen on this burst, the flag is not an independent test.} \chg{For the integrated spectrum, both curved
 models meet the AIC criterion, and LATENT prefers \sw{PLSuperExpCutoff}, which has the lower AIC
 ($\Delta\mathrm{AIC}=3.8$, against 2.8 for \sw{BrokenPowerLaw2}),} with a simulated tail
-probability of about \tbu{0.01} (Section~\ref{sec:val-calibration}). \chg{In the prompt emission,
+probability of about 0.01 (Section~\ref{sec:val-calibration}). \chg{In the prompt emission,
 % v15 ChatGPT final review (7 Dec 2026, C4): both alternatives qualify; src runs/v13/GRB260226A_auto/fits/INT_spectra.json
 % (preferred PLEC; PLEC valid, TS_curv 5.761, delta_AIC_vs_PL 3.761; BPL valid, TS_curv 6.847, delta_AIC_vs_PL 2.847;
 % verify 15 bound, 0 drifted, 7 Dec); it read "The integrated spectrum prefers PLSuperExpCutoff (Delta AIC = 3.8)"
@@ -2051,7 +2056,7 @@ $-3.25$, simulated with dispersion and an incident spectrum starting at 30\,MeV,
 conditions, compared with $-3.24$ when dispersion was omitted and the incident spectrum began at 100\,MeV.
 The steady fit was therefore about 0.15 softer than the generated spectrum.
 \chg{Hardening the steady generated index by 0.15 to $-3.10$ in the simulations of
-Section~\ref{sec:val-calibration} returned \tbu{$-3.24$} (standard deviation \tbu{0.08} across 100 sets), close to the
+Section~\ref{sec:val-calibration} returned $-3.24$ (standard deviation \chg{0.09} across 100 sets), close to the
 observed $-3.25$.} The evolving-index contrast is also about 0.15, but changes dispersion and the incident
 spectrum's lower boundary together. It therefore cannot separate dispersion within the band from migration
 into the band from below 100\,MeV, and we apply no general index correction.}
@@ -2065,6 +2070,8 @@ into the band from below 100\,MeV, and we apply no general index correction.}
 % PL_index_sims_mean -3.2445, sd 0.0836, n 100; PL_index_observed -3.2506); PI decision 3(c) (name the runs);
 % runs/curvsim_*/count_scale.json (incident_min_MeV 30, 30, 100); notes/REVIEW3_round3_adjudication.md (energy-dispersion
 % bias); runs/curvsim_GRB260226A_INT/bkgcheck.json (14.1 of 721 events)
+% ROUND 6 (PI, 10 Dec 2026): runs/curvsim_GRB260226A_INT_r6_steady/calibration.json PL_index_sims_mean -3.2401,
+% PL_index_sims_sd 0.0872, n 100: -3.24 unchanged, sd 0.08 -> 0.09.
 % v15 refresh: the round-3 result -3.24 (sd 0.08) is in \tbu until round 4 (Sect. 4.4 comment); the earlier-round
 % values (-3.40, 0.09, 56; -3.39; -3.24 without dispersion) are records of those simulation rounds and predate the final
 % engine; the observed -3.25 is the INT PowerLaw2 index of runs/v13/GRB260226A_auto/fits/INT_spectra.json (-3.2506,
