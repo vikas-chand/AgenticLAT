@@ -731,7 +731,8 @@ def sec_localization(p, rec):
                              f'cross-check ({tsm[0]["npix"]}$\\times${tsm[0]["npix"]} pixels of {tsm[0]["binsz_deg"]:g}$^\\circ$), '
                              r'contours at $\Delta$TS = 2.30, 4.61 and 5.99 below its maximum (68, 90 and 95\% for two '
                              r'parameters), drawn for presentation.' if tsm else
-                             (' No TS map is drawn here; the maps the run made are listed in Table~\\ref{tab:tsmaps}.' if maps else
+                             (' No TS map is drawn here; the \\texttt{gttsmap} maps of the run are listed in Table~\\ref{tab:tsmaps}, and any other map '
+                              'is recorded in \\texttt{report/localization.json}.' if maps else
                               ' The run made no TS map for this burst (Table~\\ref{tab:loc}).')), 'fig:sky', width=r'0.7\linewidth'))
     pc = V(p, 'parabolic_check') or {}
     plan = V(p, 'gttsmap_plan') or {}
