@@ -76,5 +76,25 @@ class TestLocalizationWindow(unittest.TestCase):
         self.assertEqual(choose_window({'P01': (5.0, None), 'P02': (8.0, None)}, 10.0), 'P02')
 
 
+class TestPhotonFigure(unittest.TestCase):
+    def test_no_photon_after_t0_does_not_stop_the_step(self):
+        try:
+            from astropy.io import fits
+            import numpy as np
+            from agenticlat import photons
+        except ImportError as exc:
+            self.skipTest(str(exc))
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            (out / 'fits').mkdir()
+            (out / 'report').mkdir()
+            cols = [fits.Column(name=n, format='D', array=np.array([])) for n in ('TIME', 'ENERGY', 'GRB')]
+            fits.HDUList([fits.PrimaryHDU(), fits.BinTableHDU.from_columns(cols, name='EVENTS')]).writeto(out / 'p.fits')
+            write_json(out / 'fits' / 'GBM.json', dict(window='GBM', status='ok', TS=0.0, probability_file=str(out / 'p.fits')))
+            req = dict(event=dict(name='GRB000000A', t0_met=0.0), analysis=dict(), _sha256='x')
+            self.assertEqual(photons.run(req, out), 0)
+            self.assertTrue((out / 'report' / 'photons.ecsv').is_file())
+
+
 if __name__ == '__main__':
     unittest.main()
