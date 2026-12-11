@@ -527,6 +527,10 @@ def run(req, out, run_status=None, stages=None):
         summary['warnings'].append('localization: the radius is unreliable (parabolic check failed and no valid TS-map '
                                    'contour from gttsmap or profile_grid; see report/localization.json radius_reason); '
                                    'do not quote it')
+    nl = out / 'localization' / 'not_localized.json'
+    if nl.exists() and not (rep / 'localization.json').exists():
+        summary['localization_status'] = json.loads(nl.read_text())
+        summary['warnings'].append('no position: ' + summary['localization_status']['reason'])
     if failed_parents:
         summary['warnings'].append(f'{len(failed_parents)} parent window(s) failed; their photons are not in the bins: '
                                    + ', '.join(f"{f['name']} ({f['n_events']} events)" for f in failed_parents))

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from agenticlat import binning, likelihood as LK  # noqa: E402
-from agenticlat.localize import choose_window  # noqa: E402
+from agenticlat.localize import choose_window, findsrc_radii, not_localized  # noqa: E402
 from agenticlat.util import write_json  # noqa: E402
 
 
@@ -74,6 +74,18 @@ class TestLocalizationWindow(unittest.TestCase):
 
     def test_falls_back_to_ts(self):
         self.assertEqual(choose_window({'P01': (5.0, None), 'P02': (8.0, None)}, 10.0), 'P02')
+
+
+class TestNoPosition(unittest.TestCase):
+    def test_absurd_radius_is_no_radius(self):
+        for r in (0, 4.9e7, 5.1, float('nan'), float('inf'), None):
+            self.assertIsNone(findsrc_radii(r))
+        self.assertAlmostEqual(findsrc_radii(0.3)['0.68'], 0.3, places=3)
+
+    def test_no_position_is_recorded_not_failed(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(not_localized(d, 'no signal', window='P01'), 0)
+            self.assertIn('no signal', (Path(d) / 'localization' / 'not_localized.json').read_text())
 
 
 class TestPhotonFigure(unittest.TestCase):
