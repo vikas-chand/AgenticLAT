@@ -730,8 +730,9 @@ def sec_localization(p, rec):
                           + (f' Background and blue contours: the \\texttt{{gttsmap}} TS map the run made as a '
                              f'cross-check ({tsm[0]["npix"]}$\\times${tsm[0]["npix"]} pixels of {tsm[0]["binsz_deg"]:g}$^\\circ$), '
                              r'contours at $\Delta$TS = 2.30, 4.61 and 5.99 below its maximum (68, 90 and 95\% for two '
-                             r'parameters), drawn for presentation.' if tsm else ' The run made no TS map for this '
-                             'burst (Table~\\ref{tab:loc}).'), 'fig:sky', width=r'0.7\linewidth'))
+                             r'parameters), drawn for presentation.' if tsm else
+                             (' No TS map is drawn here; the maps the run made are listed in Table~\\ref{tab:tsmaps}.' if maps else
+                              ' The run made no TS map for this burst (Table~\\ref{tab:loc}).')), 'fig:sky', width=r'0.7\linewidth'))
     pc = V(p, 'parabolic_check') or {}
     plan = V(p, 'gttsmap_plan') or {}
     rows = [['Window, energy cut', f'\\texttt{{{tex(V(p, "window"))}}} ({V(p, "window_s")[0]:.2f}--{V(p, "window_s")[1]:.2f}\\,s), '
@@ -1161,7 +1162,7 @@ def sec_literature(p, rec):
     rows = []
     for r in srows:
         ident = ('GCN ' + str(r['gcn'])) if r.get('gcn') else (r.get('bibcode') or r.get('arxiv') or '--')
-        rows.append([tex(r['id']), r'\textbf{' + texu(r['label']) + '}: ' + texu(r['title']), tex_break(ident),
+        rows.append([tex(r['id']), r'\textbf{' + texu(r['label']) + '}: ' + texu(r['title']), tex_break(ident).replace('.', r'.\allowbreak{}'),
                      tex(r['use']), texu('; '.join(r['measures']) or '--')])
     out.append(longtable(r'@{}l L{0.36\linewidth} L{0.17\linewidth} l L{0.3\linewidth}@{}',
                          ['Id', 'Source', 'Identifier', 'Use', 'Measures (from the abstract or circular)'], rows,
