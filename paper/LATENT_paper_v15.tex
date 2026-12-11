@@ -303,20 +303,22 @@ without further approval and stops on a refusal or terminal failure.
 \begin{figure*}[t]
 \centering
 % v10: the TikZ picture of v9 is redrawn as a standalone file (same content, NPP proposal style)
-\includegraphics[width=\textwidth]{figures/v13/fig_architecture.pdf}
-\caption{Division of responsibility in LATENT, its three layers and its three kinds of safeguard. Left: the user, who
-asks and decides on method changes, and the researcher, who sets the method defaults and reviews pull requests. Top:
-the coding agent, which writes the request, runs the engine with one command and reports from \sw{summary.json}.
-Middle: the three layers of LATENT. The skill files are written instructions; executable checks enforce part of them. The
-engine enforces its own checks. The Stop hook acts only under stated conditions, sends a session back once and has not
-been tested in a benchmark pass. Bottom: an extension runs only on a complete run that verifies and joins the engine
-only through a reviewed pull request. Right: the products of a run and its event report, released after a second AI platform has
-stamped it. Solid arrows mark a request or a task, and dashed arrows
-a result returned. An accepted request runs without approval steps; a change of method default needs the user.}
+\includegraphics[width=\textwidth]{figures/v15/fig_architecture_lanes.pdf}
+\caption{\chg{Division of responsibility in LATENT and its safeguards. Time runs from left to right, and each row shows who or what
+acts. The user asks; the coding agent writes the request and starts the run with one command, following the skill files, which
+are written instructions (dotted line). The engine refuses a bad request and otherwise carries out all steps without
+approval. Every product is bound by its SHA-256, which \sw{verify} recomputes. The agent reports numbers from \sw{summary.json}, and
+the event report is released after a second AI platform has stamped it. An extension runs only on a complete run that
+verifies, and it joins the engine only through a reviewed pull request. Filled diamonds mark checks that the engine enforces. The open
+diamond marks the Stop hook, which acts only under stated conditions, sends a session back once and has not been tested in a
+benchmark pass; the double circle marks the stamp. Dashed arrows mark decisions on the method: the researcher sets the defaults, and
+a change of a default needs the user.}}
 \label{fig:roles}
 \end{figure*}
 % src: AGENTS.md; docs/PLUGIN_CONTRACT.md; extensions/README.md; CONTRIBUTING.md; .claude/settings.json;
 % .codex/hooks.json; bin/hooks/verify_before_report.py (docstring: conditions, blocks once, Codex trust)
+% ROUND 11 Dec 2026 (PI: the figure looked too much like AstroGenesis; left to right instead of top to bottom): redrawn as a swim-lane
+% timeline, figures/v15/fig_architecture_lanes.tex; same content as the v13 figure, which is kept in figures/v13.
 % src (v10): paper/figures/v10/fig_architecture.tex (standalone TikZ, compiled to fig_architecture.pdf; content of the v9
 % picture and Sects. 3.1-3.5; style of the NPP proposal Figure 3, fig_harness_flow.tex)
 % v13: figures/v13/fig_architecture.tex = the v10 figure with the skill-file bullet "distilled from 1FLGC, 2FLGC and

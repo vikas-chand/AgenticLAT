@@ -1,0 +1,91 @@
+% LATENT paper, Figure 1 (11 Dec 2026, PI: "maybe not top to bottom but left to right"; the v13 figure looked too much like
+% the AstroGenesis schematic). A swim-lane timeline: rows say who acts, time runs left to right, safeguards are gates on the
+% path. Content unchanged: Sects. 3.1-3.5 (three layers, division of responsibility, three kinds of safeguard, extensions).
+% Native width 180 mm = \textwidth of aastex701; type sizes are the printed ones. Build: pdflatex fig_architecture_lanes.tex
+\documentclass[tikz,border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\definecolor{nv}{HTML}{1F3A5F}  % navy: the path and the engine
+\definecolor{or}{HTML}{C2571A}  % burnt orange: gates
+\definecolor{gy}{HTML}{5B6470}
+\newcommand\fl{\fontsize{7.2}{8.4}\selectfont}
+\newcommand\fb{\fontsize{7.6}{8.8}\selectfont\bfseries}
+\newcommand\fh{\fontsize{8.4}{9.4}\selectfont\scshape}
+\newcommand\fe{\fontsize{6.9}{7.9}\selectfont}
+\newcommand\sw[1]{{\ttfamily\fontsize{6.9}{8.2}\selectfont #1}}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm,>={Stealth[length=1.7mm,width=1.3mm]},
+  path/.style={->,line width=0.9pt,draw=nv},
+  thinp/.style={->,line width=0.6pt,draw=gy,dash pattern=on 1.8pt off 1.3pt},
+  act/.style={inner sep=0pt,font=\fl,align=center,text=black!88},
+  tag/.style={inner sep=0pt,font=\fe,align=left,text=or!82!black},
+  gx/.style={diamond,draw=or!90!black,fill=or!85,line width=0.6pt,minimum size=4.1mm,inner sep=0pt},
+  gc/.style={diamond,draw=or!90!black,fill=white,line width=0.8pt,minimum size=4.1mm,inner sep=0pt},
+  gs/.style={circle,draw=or!90!black,fill=white,double=or!20,double distance=0.5pt,line width=0.7pt,minimum size=3.9mm,inner sep=0pt}]
+\useasboundingbox (0,1) rectangle (180,-91.5);
+% ---------------- lanes
+\foreach \t/\b/\n/\s in {-8/-24/User and\\researcher/, -26/-46/Coding\\agent/Claude Code{,}\\Codex{,} \ldots, -48/-66/LATENT\\engine/, -68/-82/Files of\\the run/}{
+  \fill[nv!5] (21,\t) rectangle (180,\b);
+  \node[inner sep=0pt,font=\fb,text=nv,align=left,anchor=west] (L) at (0.3,{(\t+\b)/2+(\ifx\s\empty 0\else 2.6\fi)}) {\n};
+  \ifx\s\empty\else\node[inner sep=0pt,font=\fe,text=gy,align=left,anchor=north west] at ([yshift=-0.8mm]L.south west) {\s};\fi
+}
+% ---------------- stages
+\foreach \x/\n in {33/Ask, 78/Analyze, 122/Verify, 146/Answer, 169.5/Extend}
+  \node[font=\fh,text=nv,inner sep=0pt,anchor=base] at (\x,-4.6) {\n};
+\draw[nv!45,line width=0.5pt,->] (21,-6.5) -- (180,-6.5);
+\foreach \x in {45,111,133,159}{\draw[white,line width=1.2pt] (\x,-7.6) -- (\x,-82.4);}
+% ---------------- people
+\node[act] (u1) at (33,-16) {the user asks in\\plain language or\\writes a request};
+\node[act] (r1) at (78,-16) {the researcher sets the method defaults;\\the user decides on any change of them};
+\node[act] (u2) at (146,-16) {the user reads it;\\the researcher\\interprets it};
+\node[act] (r2) at (169.5,-16) {the researcher\\reviews the\\pull request};
+% ---------------- agent
+\draw[or!90!black,line width=0.9pt,dash pattern=on 0.1pt off 1.5pt,line cap=round] (22.5,-31.0) -- (178.5,-31.0);
+\node[tag,anchor=south west,inner sep=0pt] at (89,-30.2) {skill files, approved by a LAT expert};
+\node[act] (a1) at (33,-39) {writes the\\request (JSON)};
+\node[act] (a2) at (66,-39) {runs one command;\\asks before a method\\default changes};
+\node[act] (a4) at (146,-39) {reports numbers\\from \sw{summary.json},\\each with its file};
+\node[act] (a5) at (169.5,-39) {may write an\\extension in\\its own folder};
+% ---------------- engine: the steps of one run
+\foreach \x/\w/\n/\q in {46.2/9.6/data\\check/90,55.9/8.4/time\\bins/76,64.4/8.4/flux\\fits/90,72.9/10.4/spectra/76,83.4/9.6/photon\\list/90,93.1/9.6/decay{,}\\timing/76}{
+  \fill[nv!\q] (\x,-52) -- (\x+\w-1.5,-52) -- (\x+\w+0.1,-57) -- (\x+\w-1.5,-62) -- (\x,-62) -- (\x+1.6,-57) -- cycle;
+  \node[inner sep=0pt,font=\fontsize{7.6}{8.8}\selectfont,text=white,align=center,scale=0.86] at (\x+\w/2+0.45,-57) {\n};}
+\fill[nv!90] (102.8,-52) -- (110.2,-52) -- (110.2,-62) -- (102.8,-62) -- (104.4,-57) -- cycle;
+\node[inner sep=0pt,font=\fontsize{7.6}{8.8}\selectfont,text=white,align=center,scale=0.86] at (107.3,-57) {posi-\\tion};
+\node[inner sep=0pt,font=\fe,text=gy,anchor=north] at (78,-62.7) {one run, without approval steps};
+% ---------------- files
+\node[act] (f1) at (33,-75) {the request and\\its SHA-256};
+\node[act] (f2) at (78,-75) {fits, tables, figures and \sw{summary.json},\\with the SHA-256 of the request,\\the inputs and the products};
+\node[act] (f4) at (146,-75) {event report\\(PDF)};
+\node[act] (f5) at (169.5,-75) {results kept\\apart, labeled\\unreviewed};
+% ---------------- the path
+\draw[path] ([yshift=-0.9mm]u1.south) -- ([yshift=0.9mm]a1.north);
+\draw[path] ([yshift=-0.9mm]a1.south) -- ([yshift=0.9mm]f1.north);
+\draw[path] ([xshift=0.9mm]a1.east) -- ([xshift=-0.9mm]a2.west);
+\draw[path] (52,-44.2) -- (52,-51.5);
+\draw[path] (78,-66.3) -- ([yshift=0.9mm]f2.north);
+\draw[nv,line width=0.9pt] ([xshift=0.9mm]f2.east) -- (120,-75) -- (120,-39);
+\draw[path] (120,-39) -- ([xshift=-0.8mm]a4.west);
+\draw[path] ([yshift=0.9mm]a4.north) -- ([yshift=-0.9mm]u2.south);
+\draw[path] (120,-52.5) -- (141.5,-52.5) -- (141.5,-71.2);
+\draw[path] (163,-44.2) -- (163,-69.8);
+\draw[path] ([yshift=0.9mm]a5.north) -- ([yshift=-0.9mm]r2.south);
+\draw[thinp] (66,-20.3) -- (66,-33.7);
+\draw[thinp] (86,-20.3) -- (86,-51.4);
+% ---------------- gates
+\node[gx] at (52,-47.6) {}; \node[tag,anchor=west] at (54.9,-47) {refuses a bad request};
+\node[gx] at (120,-64.5) {}; \node[tag,anchor=west] at (122.6,-64.5) {\sw{verify}\\re-hashes\\products};
+\node[gc] at (120,-39) {}; \node[tag,anchor=east,align=right] at (117.2,-39) {Stop hook: sends the\\session back once\\to run \sw{verify}};
+\node[gs] at (141.5,-60) {}; \node[tag,anchor=west] at (144.3,-60) {a second\\AI checks\\each claim};
+\node[gx] at (163,-57) {}; \node[tag,anchor=west] at (165.8,-57) {verified\\runs only};
+% ---------------- legend
+\begin{scope}[yshift=-87mm]
+\node[inner sep=0pt,font=\fe,text=gy,anchor=west] at (21,0) {Safeguards:};
+\draw[or!90!black,line width=0.6pt,dash pattern=on 0.6pt off 1.3pt,line cap=round] (37,0) -- (43,0); \node[inner sep=0pt,font=\fe,anchor=west] at (44.4,0) {written instruction};
+\node[gx] at (71.5,0) {}; \node[inner sep=0pt,font=\fe,anchor=west] at (74.8,0) {executable check};
+\node[gc] at (99.5,0) {}; \node[inner sep=0pt,font=\fe,anchor=west] at (102.8,0) {conditional hook};
+\node[gs] at (127,0) {}; \node[inner sep=0pt,font=\fe,anchor=west] at (130.3,0) {stamp by another AI platform};
+\end{scope}
+\end{tikzpicture}
+\end{document}
