@@ -520,17 +520,19 @@ def sec_lightcurve(p, rec):
     meta = V(p, 'meta')
     band = meta.get('energy_band_MeV', [None, None])
     fa = F(p, 'figA')
+    has_ref = (Path(rec['run_folder']) / 'report' / 'comparison.ecsv').is_file()     # a request with a reference table
     out.append(figure(RUN_PREFIX + fa['file'],
                       f'Light curve made by the run (\\texttt{{report/figA\\_lightcurve.pdf}}, shown as the run drew '
                       f'it). Top: photon flux in {band[0]:g}--{band[1]:g}\\,MeV of each window from the likelihood fit; '
                       f'bottom: the fitted photon index. Horizontal bars span the windows on a logarithmic time axis; a window that '
                       f'starts at $T_0$ cannot start on that axis, so the run draws its point at half its end time and its bar '
-                      f'from a quarter of its end time to its end. Open squares, where present, are the values of the reference '
-                      f'table the request names (the catalog row for a catalog-window run), shifted by a factor 1.04 in time '
-                      f'for legibility; vertical bars are 1$\\sigma$ '
+                      f'from a quarter of its end time to its end. '
+                      + ('Open squares are the values of the reference table the request names (the catalog row for a '
+                         'catalog-window run), shifted by a factor 1.04 in time for legibility. ' if has_ref else '')
+                      + f'Vertical bars are 1$\\sigma$ '
                       f'errors. Times from $T_0$ = MET {meta.get("T0_MET"):.3f}. Every point of this run is listed in '
-                      r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}; the reference values are those of the request\'s reference '
-                      r'table.', 'fig:figA'))
+                      r'Tables~\ref{tab:lc1} and~\ref{tab:lc2}'
+                      + ("; the reference values are those of the request's reference table." if has_ref else '.'), 'fig:figA'))
     ld = V(p, 'lat_detection')
     ti = V(p, 'time_integrated')
     if not ti or 'window' not in (ld or {}):              # requested windows without INT (campaign lesson S9-4)
