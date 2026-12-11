@@ -671,7 +671,8 @@ def sec_photons(p, rec):
                + (f'first photon above 1\\,GeV at {on["first_above_1GeV_s"]:.2f}\\,s. ' if on.get('first_above_1GeV_s') is not None
                   else 'run has no photon above 1\\,GeV with that probability. ')   # campaign lesson S9-13
                + f'{words(on.get("binning_note", ""))}. The durations are {words(V(p, "timing_estimator"))}.')
-    rows = [['Photon counts', _dur(c, 'T05'), _dur(c, 'T95'), _dur(c, 'T90'), yesno(c.get('T95_is_lower_limit'))],
+    rows = [' & '.join(['Photon counts', _dur(c, 'T05'), _dur(c, 'T95'), _dur(c, 'T90'),
+                        yesno(c.get('T95_is_lower_limit'))]) + r' \\[5pt]',      # room for the errors (Gemini stamp, 11 Dec 2026)
             ['Effective-area corrected', _dur(a, 'T05'), _dur(a, 'T95'), _dur(a, 'T90'),
              yesno(a.get('T95_is_lower_limit'))]]
     out.append(longtable('@{}l c c c c@{}', ['Weighting', '$T_{05}$ [s]', '$T_{95}$ [s]', '$T_{90}$ [s]',
