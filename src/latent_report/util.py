@@ -93,7 +93,10 @@ HOME = str(Path.home())
 def display(s):
     """The form in which a path or tool text is printed: repository-relative inside the repository, the home folder
     written as ~ elsewhere. No local absolute path reaches a report."""
-    return str(s).replace(str(REPO) + '/', '').replace(HOME, '~')
+    s = str(s).replace(str(REPO) + '/', '').replace(HOME, '~')
+    s = re.sub(r'/\S*?/envs/[^/\s]+', '<conda env>', s)                        # no cluster or user folders in a public report
+    s = re.sub(r'/(?:RG|scratch|home|Users)/\S*?/(?:agenticlat|AgenticLAT)(?:/|(?=\s|$))', '', s)
+    return re.sub(r'/(?:Users|home)/[^/\s]+', '~', s)
 
 
 def tex(s):

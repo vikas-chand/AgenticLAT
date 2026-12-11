@@ -252,6 +252,17 @@ class TestGeminiVerifier(unittest.TestCase):
             self.assertTrue(LIMIT.search(s))
 
 
+class TestDisplayPaths(unittest.TestCase):
+    """A public report shows no user or cluster folder (11 Dec 2026)."""
+
+    def test_private_folders_are_not_printed(self):
+        from latent_report.util import display
+        self.assertEqual(display('/RG/group/someone/agenticlat/data/sample/bn1/a.fits'), 'data/sample/bn1/a.fits')
+        self.assertEqual(display('FERMI_DIR=/RG/group/someone/envs/x1/share/fermitools'), 'FERMI_DIR=<conda env>/share/fermitools')
+        self.assertEqual(display('/home/someone/other/file.txt'), '~/other/file.txt')
+        self.assertEqual(display('fits/A01.json'), 'fits/A01.json')
+
+
 class TestNavigation(Base):
     def ft2(self, path, n=200):
         import numpy as np

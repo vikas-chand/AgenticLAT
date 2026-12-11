@@ -73,7 +73,8 @@ line that carries content: each one must be covered by at least one claim's loca
      check that each verdict follows from the stated tolerance. The reconciliation prose is interpretation: PASS only
      when the stated conventions and numbers support it; FAIL a claim that a diagnostic rerun was made when no rerun
      folder is recorded, or one that treats an INCOMPARABLE item as agreement or tension.
-   - **Display rule:** paths are printed repository-relative, with the home folder as `~`; that is not a mismatch.
+   - **Display rule:** paths are printed relative to the repository folder of the machine that made the run, with the home folder as `~` and the conda
+     environment as `<conda env>`; that is not a mismatch.
 3. Record a verdict for each claim: `PASS`, `PASS-WITH-NOTE` (correct, with a caveat worth printing) or `FAIL`
    (wrong, unsupported or unverifiable). Unverifiable counts as FAIL. For each FAIL, state the exact fix.
 
