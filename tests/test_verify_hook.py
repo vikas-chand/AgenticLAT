@@ -48,6 +48,16 @@ class VerifyHookTests(unittest.TestCase):
                                 _say('A05 flux 1.2e-4.')])
         self.assertEqual(code, 2)
 
+    def test_inline_script_is_not_a_path(self):
+        """A long inline script that names report/ crashed the hook with OSError 63 (11 Dec 2026)."""
+        script = "python3 -c '" + 'x = 1\n' * 400 + 'open("a/report/b.txt")\n' + "'"
+        long_name = 'cat ' + 'a' * 600 + '/report/x'
+        code, _, err = self.hook([_tool('Bash', command=script), _tool('Bash', command=long_name), _say('It is 1.25.')])
+        self.assertEqual((code, err), (0, ''))
+        code, _, err = self.hook([_tool('Bash', command=script + '; cat runs_x/R9/report/lightcurve.ecsv'), _say('It is 1.25.')])
+        self.assertEqual(code, 2)                        # a real result path in the same command still counts
+        self.assertIn('runs_x/R9', err)
+
     def test_verified_folder_passes(self):
         code, _, _ = self.hook([_tool('Read', file_path=str(self.run / 'summary.json')),
                                 _tool('Bash', command='bin/agenticlat verify --out runs_x/R9; echo EXIT $?'),

@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 TAIL_BYTES = 30_000_000            # long developer sessions: only the recent part of the transcript is read
+MAX_PATH_CHARS = 1024              # macOS PATH_MAX; a longer string is not a path
 RESULT_PARTS = ('summary.json', 'report', 'fits', 'extensions')   # extension results are checked by verify too
 NUMBER = re.compile(r'(?<![\w.])[-+]?\d+\.\d+(?:[eE][-+]?\d+)?|\b\d+(?:\.\d+)?[eE][-+]?\d+\b')
 
@@ -53,7 +54,10 @@ def _blocks(ev):
 
 def _run_folder(path, cwd):
     """The run folder behind a result path, or None: the parent of summary.json/report/fits, if it holds a
-    summary.json (so ordinary report/ or fits/ folders elsewhere do not count)."""
+    summary.json (so ordinary report/ or fits/ folders elsewhere do not count). An inline script in a shell command is one
+    long token, not a path: None (is_file() raised OSError 63 on it and the hook crashed, 11 Dec 2026)."""
+    if '\n' in str(path) or len(str(path)) > MAX_PATH_CHARS:
+        return None
     p = Path(path)
     if not p.is_absolute():
         p = Path(cwd) / p
@@ -61,9 +65,10 @@ def _run_folder(path, cwd):
     for i in range(len(parts) - 1, 0, -1):
         if parts[i] in RESULT_PARTS:
             folder = Path(*parts[:i])
-            if (folder / 'summary.json').is_file():
-                return str(folder.resolve())
-            return None
+            try:
+                return str(folder.resolve()) if (folder / 'summary.json').is_file() else None
+            except OSError:                             # e.g. one path component over the file system's limit
+                return None
     return None
 
 
