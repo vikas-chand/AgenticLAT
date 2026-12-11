@@ -34,7 +34,8 @@ from the run's files and the FT2, using a different primitive from the report's 
 gives each a verdict: PASS, PASS-WITH-NOTE or FAIL (unverifiable counts as FAIL). It writes `stamp.json` and
 `STAMP.md`. Every call is recorded under `assembled_report/verification/` (prompt, output, command, model, version).
 
-When Codex cannot be called, `--stage stamp --verifier external` writes one upload package for a verifier on the
+When Codex cannot be called, `--stage stamp --verifier gemini` sends the same brief to Gemini through AGy; a Claude model
+served by AGy is refused, because Claude produced the report. `--stage stamp --verifier external` writes one upload package for a verifier on the
 web (ChatGPT with its Python tool): the stamped files, the run's products and inputs with a manifest of package paths
 and sha256 (files over 100 MB are left out and listed with the claims they affect), the code files the provenance
 table hashes, and the brief `skills/latent-report/BRIEF_STAMP_external.md`. The user uploads it with a one-line

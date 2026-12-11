@@ -163,53 +163,81 @@ def prepare_round(paths, producer=PRODUCER):
     return n, rd, rec
 
 
-def run_codex(paths, timeout_s=6 * 3600):
-    """Send the brief to Codex (workspace-write confined to the round folder, network off) and record the call."""
-    if shutil.which('codex') is None:
-        print('stamp: REFUSED: codex is not installed; the report stays unstamped. Do not stamp with the producer\'s '
-              'platform.')
+GEMINI_MODEL = 'gemini-4-hydrogen-high'
+LIMIT = re.compile(r"(You.ve hit your usage limit[^\n]*|[^\n]*(?:quota reached|RESOURCE_EXHAUSTED)[^\n]*)")
+
+
+def verifier_call(verifier, rd, prompt, model=None):
+    """(command, stdin, identity) of the verifier platform's non-interactive call, or (None, reason, None)."""
+    if verifier == 'codex':
+        if shutil.which('codex') is None:
+            return None, 'codex is not installed', None
+        ver, cfg_model, effort = codex_identity()
+        cmd = ['codex', 'exec', '--sandbox', 'workspace-write', '-C', str(rd), '--skip-git-repo-check',
+               '-c', 'sandbox_workspace_write.network_access=false', '-o', str(rd / 'last_message.txt'), '-']
+        return cmd, prompt, dict(verifier='codex', codex_version=ver, model=cfg_model, reasoning_effort=effort,
+                                 sandbox='workspace-write confined to the round folder, network off')
+    if verifier == 'gemini':
+        model = model or GEMINI_MODEL
+        if not model.startswith('gemini'):                # AGy also serves Claude, the producer's platform
+            return None, f'the model {model!r} is not a Gemini model; AGy also serves the producer\'s platform', None
+        if shutil.which('agy') is None:
+            return None, 'agy is not installed', None
+        cmd = ['agy', '-p', prompt, '--model', model, '--mode', 'auto', '--sandbox', '--print-timeout', '0',
+               '--add-dir', str(rd), '--add-dir', str(REPO)]
+        return cmd, None, dict(verifier='gemini', model=model, reasoning_effort=model.rsplit('-', 1)[-1],
+                               sandbox='agy --sandbox; writes outside the round folder are detected by a before/after '
+                                       'snapshot of the run folder; the network is forbidden by the brief, not by the sandbox')
+    return None, f'unknown verifier {verifier!r}', None
+
+
+def run_verifier(paths, verifier='codex', model=None, timeout_s=6 * 3600):
+    """Send the brief to the verifier platform (Codex, or Gemini through AGy) and record the call."""
+    cmd, why, _ = verifier_call(verifier, Path('.'), '', model)
+    if cmd is None:
+        print(f'stamp: REFUSED: {why}; the report stays unstamped. Do not stamp with the producer\'s platform.')
         return 2
-    ver, model, effort = codex_identity()
     n, rd, rec = prepare_round(paths)
     vdir = paths.out / 'verification'
     vdir.mkdir(exist_ok=True)
     prompt = (rd / 'BRIEF_STAMP.md').read_text()
     (vdir / f'round{n}_prompt.md').write_text(prompt)
     before = snapshot(paths.run, rd)                      # taken after our own writes, right before the call
-    cmd = ['codex', 'exec', '--sandbox', 'workspace-write', '-C', str(rd), '--skip-git-repo-check',
-           '-c', 'sandbox_workspace_write.network_access=false', '-o', str(rd / 'last_message.txt'), '-']
+    cmd, stdin, who = verifier_call(verifier, rd, prompt, model)
+    log_name = f'{verifier}_stdout.log'
     started = utc_now().isoformat()
-    print(f'stamp: round {n}: codex ({ver}, model {model}, effort {effort}) working in {rd}')
-    with open(rd / 'codex_stdout.log', 'w') as so:
+    print(f'stamp: round {n}: {verifier} (model {who["model"]}, effort {who["reasoning_effort"]}) working in {rd}')
+    with open(rd / log_name, 'w') as so:
         try:
-            r = subprocess.run(cmd, input=prompt, stdout=so, stderr=subprocess.STDOUT, text=True, timeout=timeout_s)
+            r = subprocess.run(cmd, **({'input': stdin} if stdin is not None else {'stdin': subprocess.DEVNULL}), stdout=so,
+                               stderr=subprocess.STDOUT, text=True, timeout=timeout_s, cwd=rd)
             code = r.returncode
         except subprocess.TimeoutExpired:
             code = 'timeout'
     after = snapshot(paths.run, rd)
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
-    meta = {'round': n, 'command': cmd, 'codex_version': ver, 'model': model, 'reasoning_effort': effort,
+    meta = {'round': n, 'command': ['<the brief>' if c == prompt else c for c in cmd], **who,
             'started_utc': started, 'finished_utc': utc_now().isoformat(), 'exit_code': code,
             'prompt': f'round{n}_prompt.md', 'stdout': f'round{n}_stdout.log',
             'last_message': f'round{n}_last_message.txt', 'files_changed_outside_round': changed}
-    shutil.copy(rd / 'codex_stdout.log', vdir / f'round{n}_stdout.log')
+    shutil.copy(rd / log_name, vdir / f'round{n}_stdout.log')
     if (rd / 'last_message.txt').exists():
         shutil.copy(rd / 'last_message.txt', vdir / f'round{n}_last_message.txt')
     write_json(vdir / f'round{n}_call.json', meta)
-    log = (rd / 'codex_stdout.log').read_text(errors='replace')
-    limit = re.search(r"(You.ve hit your usage limit[^\n]*)", log)
+    log = (rd / log_name).read_text(errors='replace')
+    limit = LIMIT.search(log) if not (rd / 'stamp.json').exists() else None
     if changed:
         print(f'stamp: REFUSED: files outside the round folder changed during the call: {changed[:5]}')
         return 1
     if limit or not (rd / 'stamp.json').exists():
-        why = limit.group(1) if limit else f'codex wrote no stamp.json (exit {code})'
+        why = limit.group(1) if limit else f'{verifier} wrote no stamp.json (exit {code})'
         meta['verifier_unavailable'] = why
         write_json(vdir / f'round{n}_call.json', meta)
         print(f'stamp: the verifier is UNAVAILABLE: {why}\nstamp: the report stays an UNSTAMPED DRAFT; it is never '
               f'signed by the producer\'s platform. Rerun --stage stamp when the verifier is available.')
         return 3
     if code != 0:
-        print(f'stamp: codex exited {code}; see {vdir / f"round{n}_stdout.log"}')
+        print(f'stamp: {verifier} exited {code}; see {vdir / f"round{n}_stdout.log"}')
         return 1
     return 0
 

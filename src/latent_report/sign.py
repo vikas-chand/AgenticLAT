@@ -180,6 +180,8 @@ def verifier_labels(call, model):
     """(label for the receipt, short name for the stamp line) of the platform that stamped a round."""
     if str(call.get('verifier', '')).startswith('external'):
         return f'ChatGPT (OpenAI, {model or "model not stated"})', 'ChatGPT (OpenAI)'
+    if call.get('verifier') == 'gemini':                  # the model the call asked for, not the one the stamp reports
+        return f'Gemini ({call["model"]}, through AGy)', 'gemini'
     return f'Codex ({model or call.get("model") or "model not stated"})', 'codex'
 
 

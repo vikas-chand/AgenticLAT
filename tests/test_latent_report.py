@@ -231,6 +231,27 @@ class TestRender(Base):
         self.assertIn(r'\label{tab:tsmaps}', text)
 
 
+class TestGeminiVerifier(unittest.TestCase):
+    """Gemini through AGy may stamp; a Claude model served by AGy may not (the producer's platform)."""
+
+    def test_claude_through_agy_is_refused(self):
+        from latent_report.stamp import verifier_call
+        cmd, why, _ = verifier_call('gemini', Path('.'), 'x', 'claude-opus-5-5-high')
+        self.assertIsNone(cmd)
+        self.assertIn('not a Gemini model', why)
+
+    def test_label_names_another_platform(self):
+        from latent_report.sign import refuse_same_party, verifier_labels
+        label, short = verifier_labels({'verifier': 'gemini', 'model': 'gemini-4-hydrogen-high'}, 'anything the stamp says')
+        self.assertEqual((label, short), ('Gemini (gemini-4-hydrogen-high, through AGy)', 'gemini'))
+        self.assertIsNone(refuse_same_party(f'report-part-verifier ({label})', 'report-part-generator (Claude Opus 5.5)'))
+
+    def test_quota_messages_are_recognised(self):
+        from latent_report.stamp import LIMIT
+        for s in ("You've hit your usage limit. Try later", 'error: Individual quota reached. Resets in 4h'):
+            self.assertTrue(LIMIT.search(s))
+
+
 class TestNavigation(Base):
     def ft2(self, path, n=200):
         import numpy as np

@@ -19,7 +19,7 @@ own FT2), and they are labelled so in the report.
 ## Inputs
 ```yaml
 run: runs/<EVENT>            # a finished run folder: summary.json run_status complete, verify exit 0
-verifier: codex              # codex (default) | none (stops at an unstamped draft)
+verifier: codex              # codex (default) | gemini (through AGy) | external | none (stops at an unstamped draft)
 producer: "report-part-generator (Claude Opus 5.5)"   # who writes the prose; never the verifier's platform
 ```
 

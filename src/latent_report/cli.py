@@ -1,4 +1,4 @@
-"""bin/agenticlat assemble-report --out <run> [--stage ...] [--verifier codex|none]
+"""bin/agenticlat assemble-report --out <run> [--stage ...] [--verifier codex|gemini|external|none]
 
 Stages (each refuses rather than guesses; the default `all` runs every stage that can run):
   freeze    the literature step (skills/latent-literature/SKILL.md; step 9 of the Two_Breaks harness): bind the
@@ -13,7 +13,7 @@ Stages (each refuses rather than guesses; the default `all` runs every stage tha
             scaffold (assembled_report/prose.json) with the intent of every slot
   render    lint the prose (filled slots, LaTeX-ready, every number in the part's data), write the machine record
             LATENT_report_<event>.json, the unstamped LaTeX and the DRAFT PDF
-  stamp     send the stamp brief to the verifier platform (Codex), which re-derives every claim with its own code and
+  stamp     send the stamp brief to the verifier platform (Codex, or Gemini through AGy), which re-derives every claim with its own code and
             writes stamp/round<N>/stamp.json and STAMP.md; every call is recorded under verification/.
             With --verifier external: write the upload package stamp/round<N>/LATENT_stamp_package_<event>_round<N>.zip
             for a verifier the code cannot call (ChatGPT on the web) and stop
@@ -229,7 +229,7 @@ def main(argv=None):
     ap.add_argument('--label', choices=['ARCHIVAL_POSTFIT', 'NONBLIND_CONTAMINATED'],
                     help='freeze: lower the derived blindness label (never raises it); needs a --note saying why')
     ap.add_argument('--catalogue', help='lessons: the campaign catalogue (default notes/CAT231_LESSONS.md)')
-    ap.add_argument('--verifier', default='codex', choices=['codex', 'external', 'none'])
+    ap.add_argument('--verifier', default='codex', choices=['codex', 'gemini', 'external', 'none'])
     ap.add_argument('--from', dest='from_zip', help='import-stamp: the zip the external verifier returned')
     ap.add_argument('--report-dir', help=f'write here instead of <run>/{OUT_DIRNAME}')
     ap.add_argument('--round', type=int, help='stamp round to validate or release (default: the latest)')
@@ -280,7 +280,7 @@ def main(argv=None):
                 print(f'stamp: instruction for the verifier: {meta["instruction"]}')
                 print(f'stamp: then: --stage import-stamp --round {n} --from stamp_round{n}.zip')
                 return 0 if a.stage == 'stamp' else 5
-            code = ST.run_codex(paths)
+            code = ST.run_verifier(paths, a.verifier)
             if code or a.stage == 'stamp':
                 return code
         if a.stage in ('validate', 'all'):
