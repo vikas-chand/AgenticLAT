@@ -6,7 +6,8 @@ radius (ported from the PI's earlier single-burst analysis). Statistical radii o
 
 Steps and tools. Each gt tool is run as a command line with key=value arguments through subprocess, as prepare.py and
 likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
-1. Window: by default the highest-TS window among INT and the probability parents (automatic binning), else among all.
+1. Window: by default, among INT and the probability parents (automatic binning; else all windows) with TS >= ts_detect,
+   the one with the most expected burst photons above emin_loc (sum of P(GRB)); the highest TS if none qualifies.
 2. gtselect + gtexpmap (unchanged): keep the window's photons above emin_loc (default 200 MeV) and recompute their
    unbinned exposure map, because the LAT on-orbit IRF paper (2012ApJS..203....4A) warns of a localisation bias near
    100 MeV.
@@ -408,6 +409,27 @@ def _read_tsmap(path):
     return ts, ra, dec
 
 
+def burst_photons(d, emin_loc):
+    """Expected burst photons above emin_loc in a fitted window: the sum of P(GRB) over its photons (gtsrcprob), or None."""
+    from astropy.io import fits
+    pf = d.get('probability_file')
+    if not pf or not Path(pf).is_file():
+        return None
+    ev = fits.getdata(pf, 'EVENTS')
+    return float(np.sum(np.asarray(ev['GRB'], float)[np.asarray(ev['ENERGY'], float) > emin_loc]))
+
+
+def choose_window(cands, ts_min):
+    """The localization window from {name: (TS, expected burst photons above emin_loc)}: among the windows with TS >= ts_min,
+    the one with the most expected burst photons; TS alone can pick a window whose signal lies below emin_loc (campaign
+    lesson CAT-016), and the plain number of photons a long background window (CAT-017). Ties and missing numbers fall back
+    to TS."""
+    ok = {k: v for k, v in cands.items() if v[0] >= ts_min and v[1] is not None}
+    if not ok:
+        return max(cands, key=lambda k: cands[k][0])
+    return max(ok, key=lambda k: (round(ok[k][1], 2), ok[k][0]))
+
+
 def run(req, out, window=None, emin_loc=200.0):
     out = Path(out).resolve()
     fits_dir = out / 'fits'
@@ -423,7 +445,9 @@ def run(req, out, window=None, emin_loc=200.0):
         return 1
     from .likelihood import helper_windows
     pool = [k for k in cands if k in helper_windows(out)] or list(cands)   # INT and the parents, if any
-    name = window or max(pool, key=lambda k: cands[k].get('TS') or 0)
+    ts_min = float(req['analysis']['ts_detect'])
+    weight = {k: burst_photons(cands[k], emin_loc) for k in pool}
+    name = window or choose_window({k: (cands[k].get('TS') or 0, weight[k]) for k in pool}, ts_min)
     d = cands[name]
     summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     ev = req['event']
@@ -580,7 +604,9 @@ def run(req, out, window=None, emin_loc=200.0):
         warnings.append(f'radius unreliable: {why}')
     s2 = radii['0.68'] ** 2 / chi2_2dof(0.68)
     result = dict(made_utc=utc_now(), window=name, window_s=[d['row']['tstart_s'], d['row']['tstop_s']],
-                  emin_MeV=emin_loc, n_events=n_loc, best_ra_deg=float(ra), best_dec_deg=float(dec),
+                  emin_MeV=emin_loc, n_events=n_loc, n_burst_photons_expected=weight.get(name),
+                  window_choice={k: dict(TS=cands[k].get('TS'), n_burst_photons_expected=weight[k]) for k in pool},
+                  best_ra_deg=float(ra), best_dec_deg=float(dec),
                   peak_TS=ts_best, TS_at_request_position=ts_req, delta_TS_request=dts,
                   request_position_deg=[ra0, dec0], offset_from_request_deg=off,
                   offset_over_r90=off / radii['0.9'], stat_radii_deg=radii,

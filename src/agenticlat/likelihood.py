@@ -167,11 +167,22 @@ def _fit(req, row, work, summary):
             if not np.isfinite(response) or response <= 0:
                 return dict(status='no_source_exposure', TS=None, reason='nonpositive source response')
             warnings, covariance = [], True
+            start = LikelihoodState(like)
+            index_par = like['GRB'].funcs['Spectrum'].getParam('Index')
+            zero_flux = fitrec = None
             try:
                 neglog, fitrec = robust_fit(like, ladder=n != 0)
-            except RuntimeError:
-                if n != 0:
+            except RuntimeError as exc:
+                if n != 0 and not (isinstance(exc, FitFailed) and index_par.isFree() and source_at_zero(like)):
                     raise
+                zero_flux = exc if n != 0 else None
+            if zero_flux is not None:
+                first = list(zero_flux.attempts)
+                neglog, fitrec = fit_zero_flux(like, start, ULIDX)
+                fitrec = dict(fitrec, attempts_index_free=first)
+                warnings.append(f'the burst flux is zero in this window: no optimiser converged with a free index, refitted '
+                                f'with the index fixed at {ULIDX:g}')
+            elif fitrec is None:                               # zero events and no converged fit
                 like.optimize(verbosity=0)
                 covariance = False
                 neglog = float(like())
@@ -218,7 +229,8 @@ def _fit(req, row, work, summary):
                     return None
 
             out = dict(status='ok', optimizer=fitrec['optimizer'], optimizer_return_code=code,
-                       fit_attempts=fitrec['attempts'],
+                       fit_attempts=fitrec['attempts'], index_fixed_zero_flux=zero_flux is not None,
+                       fit_attempts_index_free=fitrec.get('attempts_index_free'),
                        covariance_available=covariance, negative_log_likelihood=neglog,
                        photon_flux=float(like.flux('GRB', EMIN, EMAX)),
                        photon_flux_err=error(lambda: like.fluxError('GRB', EMIN, EMAX)),
@@ -432,6 +444,27 @@ def robust_fit(like, ladder=True, covar=True, tol=None):
     raise FitFailed('no optimiser converged: ' + '; '.join(
         f"{t['optimizer']} {'code ' + str(t['return_code']) if 'return_code' in t else t['error']}" for t in tried),
         tried)
+
+
+def source_at_zero(like, src='GRB', par='Integral'):
+    """True when the source normalisation sits at its lower bound: the window holds no flux of the source, and its index
+    is unconstrained."""
+    p = like[like.par_index(src, par)]
+    lo = p.getBounds()[0]
+    return bool(p.getValue() - lo <= 1e-5)               # scaled units; the fits start at 0.01
+
+
+def fit_zero_flux(like, start, ul_index, src='GRB'):
+    """After every optimiser failed with the source flux at zero: the photon index has no effect on the likelihood there, so
+    the error matrix is singular and no optimiser returns code 0. Refit from the start values with the index fixed at
+    ul_index, the convention of the upper limits (campaign: 41 parent windows of 37 bursts, 11 Dec 2026). Same ladder, code
+    0 only. Returns (-logL, record)."""
+    start.restore()
+    i = like.par_index(src, 'Index')
+    like[i].setValue(ul_index)
+    like[i].setFree(False)
+    like.syncSrcParams(src)
+    return robust_fit(like)
 
 
 PROFILE_POINTS = 21

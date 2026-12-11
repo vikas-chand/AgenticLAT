@@ -151,6 +151,8 @@ def collect_parent_probabilities(prow, out, T0):
         fj = Path(out) / 'fits' / f"{r['name']}.json"
         d = json.loads(fj.read_text()) if fj.exists() else {}
         pf = d.get('probability_file')
+        if d.get('status') in ('no_exposure', 'no_source_exposure'):
+            continue                                  # the burst was outside the field of view: no photon of it is lost
         if d.get('status') != 'ok' or not pf or not Path(pf).is_file():
             failed.append(dict(name=r['name'], tstart_s=r['tstart_s'], tstop_s=r['tstop_s'], n_events=r['n_events'],
                                reason=d.get('status') or 'no result', error=(d.get('error') or '')[:200]))
@@ -207,6 +209,9 @@ def run(req, out, jobs=4):
         print('bin: refused (saved parent fits belong to another request); use a new --out folder')
         return 2
     t_all, p, used, failed = collect_parent_probabilities(prow, out, T0)
+    unseen = [r['name'] for r in prow if r['status'] == 'ready' and r['name'] not in {x['name'] for x in used + failed}]
+    if unseen:
+        print(f"bin: {len(unseen)} parent window(s) without exposure to the burst set aside: {', '.join(unseen)}")
     if failed:
         print(f"bin: {len(failed)} parent window(s) failed (fit exit {fit_code}); their photons are NOT in the bins: "
               + ', '.join(f"{f['name']} {f['tstart_s']:.0f}-{f['tstop_s']:.0f} s ({f['n_events']} events)" for f in failed))
@@ -250,6 +255,7 @@ def run(req, out, jobs=4):
     write_json(target, dict(step='bin', utc=utc_now(), request_sha256=req['_sha256'], effective_sha256=effective_sha256(req),
                             params=b, n_min_used=None if bb else n_min, n_photons_P_gt_pmin=int(len(t_hp)),
                             bayesian_blocks=bb, probabilities_from_parents=used, failed_parents=failed,
+                            parents_without_source_exposure=unseen,
                             status='partial' if failed else 'complete', windows=rows))
     print(f"bin: {len(t_hp)} photons with P>{b['p_min']} from {len(used)} parent windows -> {len(rows)} bins "
           + (f"(scheme bblocks, {bb['tool']} on {bb['n_input']} {bb['input']})" if bb else
