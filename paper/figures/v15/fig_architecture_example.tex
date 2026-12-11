@@ -1,0 +1,99 @@
+% LATENT paper, Figure 1 (11 Dec 2026, second redraw, PI: "you can do better"): one real analysis passing through LATENT, left to
+% right. Values and data: runs/pilot_v13/bn130427324_auto (GRB 130427A, engine 9b93263, verified 15 bound, 0 drifted); request
+% runs/pilot_requests_v10/bn130427324_auto.json (abbreviated); data/lc_130427A.dat and data/ph_130427A.dat exported from its
+% report/lightcurve.ecsv and photons.ecsv. Colour = who acts. Native width 180 mm. Build: pdflatex fig_architecture_example.tex
+\documentclass[tikz,border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{pgfplots}\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\definecolor{hum}{HTML}{A8650B}   % people
+\definecolor{agt}{HTML}{1F5FA8}   % coding agent
+\definecolor{eng}{HTML}{173B3F}   % LATENT engine
+\definecolor{sec}{HTML}{7A3E8E}   % second AI
+\definecolor{chk}{HTML}{C0392B}   % checks
+\definecolor{ln}{HTML}{8A9299}
+\newcommand\T{\sffamily\bfseries\fontsize{8.6}{10}\selectfont}
+\newcommand\B{\sffamily\fontsize{7.6}{9.3}\selectfont}
+\newcommand\Sm{\sffamily\fontsize{7}{8.5}\selectfont}
+\newcommand\M{\ttfamily\fontsize{6.6}{8.5}\selectfont}
+\newcommand\q[1]{\textcolor{agt!85!black}{#1}}
+\newcommand\vv[1]{\textcolor{chk!85!black}{#1}}
+% card: {left}{right}{top}{bottom}{colour}
+\newcommand\card[5]{\fill[white] (#1,#3) rectangle (#2,#4); \draw[ln!55,line width=0.4pt] (#1,#3) rectangle (#2,#4); \fill[#5] (#1,#3) rectangle (#2,#3+1.1);}
+\pgfplotsset{ax/.style={scale only axis,width=45mm,axis line style={line width=0.5pt},every tick/.style={line width=0.5pt,black},
+  tick label style={font=\sffamily\fontsize{6.2}{7}\selectfont},label style={font=\sffamily\fontsize{6.8}{8}\selectfont},
+  xmin=0.8,xmax=60000,xtick={1,10,100,1000,10000},xtick pos=both,ytick pos=both,tick align=inside,
+  minor tick length=0.6mm,major tick length=1.1mm,every axis y label/.style={at={(-0.165,0.5)},rotate=90,anchor=center,inner sep=0pt,font=\sffamily\fontsize{6.8}{8}\selectfont},every axis x label/.style={at={(0.5,-0.19)},anchor=north,inner sep=0pt,font=\sffamily\fontsize{6.8}{8}\selectfont}}}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm,>={Stealth[length=2mm,width=1.6mm]},
+  main/.style={->,line width=1.2pt,draw=black!70},
+  side/.style={->,line width=0.8pt,draw=black!55},
+  dec/.style={->,line width=0.8pt,draw=hum,dash pattern=on 2pt off 1.4pt},
+  gate/.style={diamond,fill=chk,draw=white,line width=0.9pt,minimum size=4.4mm,inner sep=0pt},
+  n/.style={inner sep=0pt,align=left,anchor=north west}]
+\useasboundingbox (0,6.5) rectangle (180,-84.5);
+% ============================== the path of one analysis ==============================
+% ---- 1 the user
+\node[inner sep=0pt,anchor=base west,text=hum] at (0,2.8) {\T 1\ \ User asks};
+\card{0}{29}{0}{-27}{hum}
+\node[n,text width=25mm] at (2,-3.2) {\fontsize{9}{11.6}\selectfont\itshape ``Analyze the LAT emission of GRB\,130427A without fixed time bins.''};
+% ---- 2 the agent writes the request
+\node[inner sep=0pt,anchor=base west,text=agt] at (37,2.8) {\T 2\ \ Agent writes a request};
+\card{37}{76}{0}{-27}{agt}
+\node[n,font=\M] at (38.6,-2.6) {\{\q{"event"}: \{\\ \ \q{"name"}: "GRB130427A",\\ \ \q{"t0\_met"}: 388741629.42,\\ \ \q{"ra\_deg"}: 173.14,\\ \ \q{"dec\_deg"}: 27.73\},\\ \ \q{"analysis"}: \{\\ \ \ \q{"windows"}: "auto"\}\}};
+% ---- 3 the engine
+\node[inner sep=0pt,anchor=base west,text=eng] at (84,2.8) {\T 3\ \ LATENT engine runs every step};
+\card{84}{142}{0}{-50}{eng}
+\begin{scope}[shift={(94.4,-18.4)}]
+\begin{loglogaxis}[ax,height=14.6mm,ymin=0.07,ymax=300,xticklabels={},ytick={0.1,1,10,100},yticklabels={0.1,1,10,100},ylabel={energy (GeV)}]
+\addplot[only marks,mark=*,mark size=0.55pt,eng!60,opacity=0.75] table[x=t,y=E]{data/ph_130427A.dat};
+\addplot[only marks,mark=star,mark size=2.9pt,chk,line width=0.9pt] coordinates {(243.13,94.116)};
+\end{loglogaxis}
+\node[inner sep=0pt,anchor=west,text=chk,font=\sffamily\fontsize{6.8}{8}\selectfont] at (25.6,12.4) {94.1\,GeV};
+\end{scope}
+\begin{scope}[shift={(94.4,-38.8)}]
+\begin{loglogaxis}[ax,height=18mm,ymin=2e-8,ymax=8e-3,ytick={1e-7,1e-5,1e-3},xlabel={time since trigger (s)},ylabel={photon flux},yticklabels={$10^{-7}$,$10^{-5}$,$10^{-3}$},xticklabels={1,10,$10^2$,$10^3$,$10^4$}]
+\addplot[only marks,mark=*,mark size=0.7pt,eng,line width=0.7pt,error bars/.cd,x dir=both,x explicit,y dir=both,y explicit,error mark=none,error bar style={line width=0.7pt,eng}]
+ table[x=t,y=F,x error minus=tm,x error plus=tp,y error minus=Fm,y error plus=Fp]{data/lc_130427A.dat};
+\end{loglogaxis}
+\end{scope}
+\node[inner sep=0pt,anchor=south,text=black!75] at (113,-49.2) {\Sm time bins, fits, spectra, photons, decay, position};
+% ---- 4 the agent answers
+\node[inner sep=0pt,anchor=base west,text=agt] at (150,2.8) {\T 4\ \ Agent reports};
+\card{150}{180}{0}{-27}{agt}
+\node[n,text width=27.5mm] at (151.5,-2.9) {\fontsize{8.4}{10.2}\selectfont\itshape ``Its most energetic\\photon, 94.1\,GeV,\\arrived 243\,s after\\the trigger.''};
+\draw[ln!55,line width=0.3pt] (151.5,-20.3) -- (178.5,-20.3); \node[inner sep=0pt,anchor=north west,align=left,font=\M,text=black!65] at (151.5,-21) {summary.json\\event report (PDF)};
+% ---- path arrows and gates
+\draw[main] (29.6,-13.5) -- (36.4,-13.5);
+\draw[main] (76.2,-13.5) -- (83.9,-13.5);
+\draw[main] (142.2,-13.5) -- (149.9,-13.5);
+\node[gate] (g1) at (79.2,-13.5) {};
+\node[gate] (g2) at (145.2,-13.5) {};
+% ============================== what keeps it reliable ==============================
+\draw[chk,line width=0.6pt] (79.2,-16.2) -- (79.2,-31.6); \draw[chk,line width=0.6pt] (145.2,-16.2) -- (145.2,-31.6);
+\node[n,font=\B,anchor=north east,align=right] at (80.4,-32.4) {{\T\textcolor{chk}{Check}}\\[0.4mm] a bad request or bad\\data is refused};
+\node[n,font=\B] at (144.6,-32.4) {{\T\textcolor{chk}{Check}}\\[0.4mm] \texttt{verify} re-hashes\\every product; a Stop\\hook sends the agent\\back once to run it};
+% ---- lower row: who stands behind each step
+\def\yt{-57}\def\yb{-76}
+\card{0}{29}{\yt}{\yb}{hum}
+\node[n,font=\B] at (1.8,\yt-2.6) {{\T\textcolor{hum}{User}}\\[0.6mm] decides on any\\change of a\\method default};
+\card{37}{76}{\yt}{\yb}{hum}
+\node[n,font=\B] at (38.8,\yt-2.6) {{\T\textcolor{hum}{LAT expert}}\\[0.6mm] approves the skill files,\\the written instructions\\that the agent follows};
+\card{84}{111.6}{\yt}{\yb}{hum}
+\node[n,font=\B] at (85.8,\yt-2.6) {{\T\textcolor{hum}{Researcher}}\\[0.6mm] sets the defaults,\\interprets results,\\reviews new code};
+\card{114.4}{142}{\yt}{\yb}{agt}
+\node[n,font=\B] at (116.2,\yt-2.6) {{\T\textcolor{agt}{Extensions}}\\[0.6mm] new code, kept\\apart; runs only on\\a verified run};
+\card{150}{180}{\yt}{\yb}{sec}
+\node[n,font=\B] at (151.8,\yt-2.6) {{\T\textcolor{sec}{Second AI}}\\[0.6mm] checks every claim\\of the event report\\before its release};
+\draw[dec] (14.5,\yt+1.8) -- (14.5,-40) -- (43.5,-40) -- (43.5,-27.8);
+\draw[dec] (49,\yt+1.8) -- (49,-27.8);
+\draw[dec] (97.8,\yt+1.8) -- (97.8,-50.8);
+\draw[side,draw=agt] (128.2,-50.6) -- (128.2,\yt+1.9);
+\draw[side,draw=sec] (175,\yt+1.8) -- (175,-27.8);
+% ---- legend
+\node[inner sep=0pt,anchor=west] at (0,-81.8) {\Sm\textcolor{black!65}{Color shows who acts:}};
+\foreach \x/\c/\t in {33/hum/people,50/agt/coding agent,74.5/eng/LATENT engine,102/sec/second AI platform}{\fill[\c] (\x,-82.9) rectangle (\x+2.6,-80.8); \node[inner sep=0pt,anchor=west] at (\x+3.9,-81.8) {\Sm \t};}
+\node[gate,minimum size=4mm,line width=0.4pt] at (136.5,-81.8) {}; \node[inner sep=0pt,anchor=west] at (139.8,-81.8) {\Sm automatic check};
+\end{tikzpicture}
+\end{document}
