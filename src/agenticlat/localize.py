@@ -448,6 +448,15 @@ def run(req, out, window=None, emin_loc=200.0):
     ts_min = float(req['analysis']['ts_detect'])
     weight = {k: burst_photons(cands[k], emin_loc) for k in pool}
     name = window or choose_window({k: (cands[k].get('TS') or 0, weight[k]) for k in pool}, ts_min)
+    if window is None and max((cands[k].get('TS') or 0) for k in pool) < ts_min:
+        # no window reaches the detection threshold: there is no burst signal to localize. Recorded, not a failed step
+        # (campaign issues pass: 9 of 13 automatic runs whose localize step failed had no window with TS >= 10)
+        work = out / 'localization'
+        work.mkdir(parents=True, exist_ok=True)
+        write_json(work / 'not_localized.json', dict(made_utc=utc_now(), reason=f'no fitted window has TS >= {ts_min:g}',
+                                                     TS={k: cands[k].get('TS') for k in pool}))
+        print(f'localize: not done: no fitted window has TS >= {ts_min:g}, so there is no burst signal to localize')
+        return 0
     d = cands[name]
     summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     ev = req['event']
