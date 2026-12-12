@@ -23,6 +23,11 @@ defects at the named commits; it does not certify the code.
 | Simulated background drawn from three events | background check of the simulations | all events weighted by 1 − P (round 3) | fe1a2a8 |
 | A rejected NewMinuit polish returned Minuit's earlier −lnL with refitted parameters | code review of 7 Dec 2026 | the refit's own −lnL returned (v1.0.1) | 0b1ca25 |
 | The v1.0.1 refit failed good starts: Minuit restarted at its own minimum returned code 1 at the same −lnL | round 5 of the curvature simulations (51 BrokenPowerLaw2 starts in 45 of 200 simulations) | no refit: Minuit's own converged fit is restored (values, errors, covariance) and must give back its −lnL | v1.0.2 |
+| A window whose burst flux is zero failed when no optimiser converged | catalog campaign: 53 of 54 faint-burst automatic runs partial (CAT-016) | refit with the index fixed at `ul_index`; the window gives an upper limit | v1.1.0 |
+| A parent window without exposure to the burst made the run partial | catalog campaign (CAT-017) | the window is set aside and recorded; the run stays complete | v1.1.0 |
+| Position radii up to 10^7 deg recorded as reliable; a burst without a measurable position failed the step | 7 campaign runs; windows without photons above `emin_loc` | radii above 5 deg rejected; `not_localized.json` and `summary.json` `localization_status` give the reason | v1.1.0 |
+| The position window was the highest-TS window, even when it held few photons above `emin_loc` (GRB 170115B 1.7 deg from the catalog) | test reruns of 54 faint bursts, 11 Dec 2026 | the window with the most expected burst photons above `emin_loc` among windows with TS >= `ts_detect` | v1.1.0 |
+| The photon figure stopped the run when no photon followed T0 | campaign lesson S1-24 | the figure is drawn without them | v1.1.0 |
 
 Notes. Since: the commit that introduced the check. All checks are in the code of the v6 paper runs (1167cde); the
 last is in the simulation scripts.

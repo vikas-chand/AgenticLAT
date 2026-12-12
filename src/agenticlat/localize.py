@@ -6,7 +6,8 @@ radius (ported from the PI's earlier single-burst analysis). Statistical radii o
 
 Steps and tools. Each gt tool is run as a command line with key=value arguments through subprocess, as prepare.py and
 likelihood.py run gtselect, gtmktime, gtexpmap and gtsrcprob.
-1. Window: by default the highest-TS window among INT and the probability parents (automatic binning), else among all.
+1. Window: by default, among INT and the probability parents (automatic binning; else all windows) with TS >= ts_detect,
+   the one with the most expected burst photons above emin_loc (sum of P(GRB)); the highest TS if none qualifies.
 2. gtselect + gtexpmap (unchanged): keep the window's photons above emin_loc (default 200 MeV) and recompute their
    unbinned exposure map, because the LAT on-orbit IRF paper (2012ApJS..203....4A) warns of a localisation bias near
    100 MeV.
@@ -161,8 +162,23 @@ def parse_findsrc(text):
                 separation_deg=sep, trials=trials)
 
 
+MAX_R68_DEG = 5.0        # a larger gtfindsrc radius is a flat likelihood, not a position (the largest TS map is 5 deg wide)
+
+
+def not_localized(out, reason, **info):
+    """Record that the burst has no measurable position. This is a result of the step, not a failed step."""
+    d = Path(out) / 'localization'
+    d.mkdir(parents=True, exist_ok=True)
+    write_json(d / 'not_localized.json', dict(made_utc=utc_now(), reason=reason, **info))
+    print(f'localize: no position: {reason}')
+    return 0
+
+
 def findsrc_radii(r68_tool):
-    """Radii at CL_LEVELS from gtfindsrc's radius (a circular paraboloid, 1-sigma s = r / 1.51)."""
+    """Radii at CL_LEVELS from gtfindsrc's radius (a circular paraboloid, 1-sigma s = r / 1.51); None when the tool gave no
+    radius or one above MAX_R68_DEG (campaign: 7 runs recorded radii of 1e5 to 3e7 deg as reliable)."""
+    if not r68_tool or not np.isfinite(r68_tool) or r68_tool > MAX_R68_DEG:
+        return None
     s = r68_tool / FINDSRC_R68
     return {str(cl): s * math.sqrt(chi2_2dof(cl)) for cl in CL_LEVELS}
 
@@ -408,6 +424,27 @@ def _read_tsmap(path):
     return ts, ra, dec
 
 
+def burst_photons(d, emin_loc):
+    """Expected burst photons above emin_loc in a fitted window: the sum of P(GRB) over its photons (gtsrcprob), or None."""
+    from astropy.io import fits
+    pf = d.get('probability_file')
+    if not pf or not Path(pf).is_file():
+        return None
+    ev = fits.getdata(pf, 'EVENTS')
+    return float(np.sum(np.asarray(ev['GRB'], float)[np.asarray(ev['ENERGY'], float) > emin_loc]))
+
+
+def choose_window(cands, ts_min):
+    """The localization window from {name: (TS, expected burst photons above emin_loc)}: among the windows with TS >= ts_min,
+    the one with the most expected burst photons; TS alone can pick a window whose signal lies below emin_loc (campaign
+    lesson CAT-016), and the plain number of photons a long background window (CAT-017). Ties and missing numbers fall back
+    to TS."""
+    ok = {k: v for k, v in cands.items() if v[0] >= ts_min and v[1] is not None}
+    if not ok:
+        return max(cands, key=lambda k: cands[k][0])
+    return max(ok, key=lambda k: (round(ok[k][1], 2), ok[k][0]))
+
+
 def run(req, out, window=None, emin_loc=200.0):
     out = Path(out).resolve()
     fits_dir = out / 'fits'
@@ -423,7 +460,14 @@ def run(req, out, window=None, emin_loc=200.0):
         return 1
     from .likelihood import helper_windows
     pool = [k for k in cands if k in helper_windows(out)] or list(cands)   # INT and the parents, if any
-    name = window or max(pool, key=lambda k: cands[k].get('TS') or 0)
+    ts_min = float(req['analysis']['ts_detect'])
+    weight = {k: burst_photons(cands[k], emin_loc) for k in pool}
+    name = window or choose_window({k: (cands[k].get('TS') or 0, weight[k]) for k in pool}, ts_min)
+    if window is None and max((cands[k].get('TS') or 0) for k in pool) < ts_min:
+        # no window reaches the detection threshold: there is no burst signal to localize. Recorded, not a failed step
+        # (campaign issues pass: 9 of 13 automatic runs whose localize step failed had no window with TS >= 10)
+        return not_localized(out, f'no fitted window has TS >= {ts_min:g}, so there is no burst signal to localize',
+                             TS={k: cands[k].get('TS') for k in pool})
     d = cands[name]
     summ = json.loads((out / 'prepare' / 'prepare_summary.json').read_text())
     ev = req['event']
@@ -450,6 +494,8 @@ def run(req, out, window=None, emin_loc=200.0):
                             'clobber=no'], check=True)
     from astropy.io import fits
     n_loc = len(fits.getdata(evf, 'EVENTS'))
+    if n_loc == 0:
+        return not_localized(out, f'window {name} holds no photon above {emin_loc:g} MeV', window=name)
     # every tool output of this attempt in its own folder: never overwrite, never reuse a half-finished attempt
     att = work / f"attempt_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}_{uuid.uuid4().hex[:6]}"
     att.mkdir()
@@ -474,16 +520,17 @@ def run(req, out, window=None, emin_loc=200.0):
         return 1
     fs = parse_findsrc(fs_out.read_text())
     ra, dec = fs['ra'], fs['dec']
-    fs_radii = findsrc_radii(fs['r68_tool']) if fs['r68_tool'] else None
+    fs_radii = findsrc_radii(fs['r68_tool'])
     if fs_radii is None:
-        warnings.append('gtfindsrc could not estimate an error radius (it wrote 0)')
+        warnings.append(f"gtfindsrc gave no usable error radius (it wrote {fs['r68_tool']:g} deg; the limit is {MAX_R68_DEG:g})")
 
     # pyLikelihood TS at the gtfindsrc position and at the request position (the window fits' model and priors)
     import pyLikelihood as pl
     from UnbinnedAnalysis import UnbinnedAnalysis, UnbinnedObs
     obs = UnbinnedObs(evf, ft2, expMap=expmap, expCube=None if an['exposure'] == 'direct' else d['livetime_cube'],
                       irfs=summ['irf'])
-    from .likelihood import robust_fit
+    from LikelihoodState import LikelihoodState
+    from .likelihood import FitFailed, fit_zero_flux, robust_fit, source_at_zero
     like = UnbinnedAnalysis(obs, srcModel=d['best_xml'], optimizer='Minuit')
     if an.get('diffuse') == 'isotropic_prior' and 'IsotropicTemplate' in like.sourceNames():
         like[like.par_index('IsotropicTemplate', 'Normalization')].addGaussianPrior(1.0, 0.15)
@@ -506,10 +553,13 @@ def run(req, out, window=None, emin_loc=200.0):
         s = state['src']
         s.setDir(float(ra_), float(dec_), True, False)
         like.addSource(s)
+        start = LikelihoodState(like)
         try:
             _, rec = robust_fit(like, covar=False, tol=1e-5)
         except RuntimeError as exc:
-            raise RuntimeError(f'optimizer failed at {ra_}, {dec_}: {exc}') from None
+            if not (isinstance(exc, FitFailed) and source_at_zero(like)):
+                raise RuntimeError(f'optimizer failed at {ra_}, {dec_}: {exc}') from None
+            _, rec = fit_zero_flux(like, start, float(an['ul_index']))          # no burst flux at this position: TS 0
         used[rec['optimizer']] = used.get(rec['optimizer'], 0) + 1
         v = 2 * (float(like.logLike.value()) - null)
         state['src'] = pl.PointSource_cast(like.deleteSource('GRB'))
@@ -517,6 +567,9 @@ def run(req, out, window=None, emin_loc=200.0):
         return v
 
     ts_best = ts_at(ra, dec)
+    if ts_best < 1e-3:
+        return not_localized(out, f'no burst signal above {emin_loc:g} MeV in window {name} (TS {ts_best:.1g} at the best position)',
+                             window=name, n_events=n_loc, attempt_dir=str(att))
     ts_req = ts_at(ra0, dec0)
     dts = ts_best - ts_req
     off = float(angsep_deg(ra, dec, ra0, dec0))
@@ -574,13 +627,15 @@ def run(req, out, window=None, emin_loc=200.0):
         write_json(att / 'localization_failed.json', dict(made_utc=utc_now(), window=name, step='radius', reason=why,
                                                            gtfindsrc=dict(fs, command=fcmd), gttsmap=maps,
                                                            profile_grid=pg_maps))
-        print(f'localize: no radius ({why}); details in {att}')
-        return 1
+        return not_localized(out, f'the position is not constrained: {why}', window=name, n_events=n_loc, best_ra_deg=float(ra),
+                             best_dec_deg=float(dec), peak_TS=ts_best, attempt_dir=str(att))
     if not reliable:
         warnings.append(f'radius unreliable: {why}')
     s2 = radii['0.68'] ** 2 / chi2_2dof(0.68)
     result = dict(made_utc=utc_now(), window=name, window_s=[d['row']['tstart_s'], d['row']['tstop_s']],
-                  emin_MeV=emin_loc, n_events=n_loc, best_ra_deg=float(ra), best_dec_deg=float(dec),
+                  emin_MeV=emin_loc, n_events=n_loc, n_burst_photons_expected=weight.get(name),
+                  window_choice={k: dict(TS=cands[k].get('TS'), n_burst_photons_expected=weight[k]) for k in pool},
+                  best_ra_deg=float(ra), best_dec_deg=float(dec),
                   peak_TS=ts_best, TS_at_request_position=ts_req, delta_TS_request=dts,
                   request_position_deg=[ra0, dec0], offset_from_request_deg=off,
                   offset_over_r90=off / radii['0.9'], stat_radii_deg=radii,

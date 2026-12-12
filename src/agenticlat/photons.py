@@ -82,8 +82,12 @@ def run(req, out, p_min=0.9):
         m = summ['max_energy']
         ax.scatter([m['t']], [m['energy_MeV'] / 1e3], s=220, marker='*', facecolors='none', edgecolors='#c0392b',
                    lw=1.6, zorder=4, label=rf"max. energy ($P>{p_min}$): {m['energy_MeV'] / 1e3:.2f} GeV at {m['t']:.1f} s")
-    ax.set_xscale('log')
-    ax.set_yscale('log')
+    if np.any((np.asarray(ph['t'], float) > 0) & (np.asarray(ph['energy_MeV'], float) > 0)):
+        ax.set_xscale('log')
+        ax.set_yscale('log')
+    else:                                            # a log axis without a positive value stops the run (as S1-24)
+        ax.text(0.5, 0.5, 'no photon after $T_0$ in the fitted windows', ha='center', va='center', transform=ax.transAxes)
+        ax.set_ylim(0.1, 1.0)
     ax.set_xlabel(rf'$t - T_0$ [s]   ($T_0$ = MET {T0:.3f})')
     ax.set_ylabel('Photon energy [GeV]')
     cb = fig.colorbar(sc, ax=ax, pad=0.02)

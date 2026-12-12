@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agenticlat"
-version = "1.0.2"
+version = "1.1.0"
 description = "Agent-run Fermi-LAT analysis of one transient event per run"
 readme = "README.md"
 requires-python = ">=3.9"
